@@ -17,12 +17,14 @@ public sealed class QwenClient
 {
     private const int MaxPlanTokens = 700;
     private const int MaxChoiceTokens = 20;
+    private const int MaxTalkTokens = 300;
     private const string ChoiceField = "option";
     private const int NoAnswer = 0;
 
     private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
     private static readonly string PlanSchema = ReadResource("plan-schema.json");
     private static readonly string AnswerPrompt = ReadResource("answer-prompt.txt");
+    private static readonly string TalkPrompt = ReadResource("talk-prompt.txt");
 
     private readonly HttpClient _http;
     private readonly Uri _endpoint;
@@ -52,6 +54,13 @@ public sealed class QwenClient
 
     public Task<string> CompleteAsync(string phrase, CancellationToken cancellation) =>
         AskAsync(SystemPrompt, phrase, "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
+
+    public async Task<TalkDecision> TalkAsync(TalkQuestion question, CancellationToken cancellation)
+    {
+        var schema = TalkDecision.SchemaFor(question.Actions);
+        var content = await AskAsync(TalkPrompt, question.Describe(), "talk", schema, MaxTalkTokens, cancellation).ConfigureAwait(false);
+        return TalkDecision.Parse(content, question.Actions);
+    }
 
     private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation)
     {

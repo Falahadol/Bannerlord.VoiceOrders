@@ -4,6 +4,8 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public interface ITalkMenu
 {
+    IReadOnlyList<TalkOption> Visible { get; }
+
     IReadOnlyList<TalkOption> Options { get; }
 
     bool IsOpen { get; }

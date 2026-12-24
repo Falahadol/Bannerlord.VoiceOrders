@@ -47,6 +47,12 @@ public sealed class SpeechInterpreter
         return await AskAsync("Qwen", phrase, ChooseAsync(answers, answer, deadline.Token), cancellation).ConfigureAwait(false);
     }
 
+    public async Task<Interpretation<TalkDecision>> InterpretTalkAsync(TalkQuestion question, CancellationToken cancellation)
+    {
+        using var deadline = StartDeadline(cancellation);
+        return await AskAsync("Qwen", question.Phrase, _qwen.TalkAsync(question, deadline.Token), cancellation).ConfigureAwait(false);
+    }
+
     private Task<VoicePlan> PlanAsync(string order, CancellationToken deadline) =>
         SimpleOrders.Find(order) is { } plan ? Task.FromResult(plan) : _qwen.PlanAsync(order, deadline);
 

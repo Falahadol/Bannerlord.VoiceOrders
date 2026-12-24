@@ -35,6 +35,12 @@ public sealed class LordTalk
         }
     }
 
+    public void ChooseNamed(TalkOption visibleOption, ITalkMenu menu)
+    {
+        Forget();
+        ChooseVisible(visibleOption, menu);
+    }
+
     public bool TryAnswerQuestion(string phrase)
     {
         if (_question is not { } question)
@@ -82,7 +88,6 @@ public sealed class LordTalk
 
     private void Choose(TalkOption option, ITalkMenu menu)
     {
-        _report($"answering \"{option.Answer.Text}\"");
         if (option.Door is { } door)
         {
             _passage = new Passage(menu, option);
@@ -90,7 +95,21 @@ public sealed class LordTalk
         }
         else
         {
+            ChooseVisible(option, menu);
+        }
+    }
+
+    private void ChooseVisible(TalkOption option, ITalkMenu menu)
+    {
+        var answer = option.Answer;
+        if (answer.IsAvailable)
+        {
+            _report($"answering \"{answer.Text}\"");
             menu.Choose(option);
+        }
+        else
+        {
+            _report(answer.Hint.Length > 0 ? $"\"{answer.Text}\" is unavailable: {answer.Hint}" : $"\"{answer.Text}\" is unavailable");
         }
     }
 
@@ -101,13 +120,9 @@ public sealed class LordTalk
         {
             _report($"\"{wanted.Answer.Text}\" is not offered any more");
         }
-        else if (!found.Answer.IsAvailable)
-        {
-            _report($"\"{found.Answer.Text}\" is unavailable: {found.Answer.Hint}");
-        }
         else
         {
-            room.Choose(found);
+            ChooseVisible(found, room);
         }
     }
 

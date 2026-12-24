@@ -22,15 +22,16 @@ internal sealed class TalkMenu : ITalkMenu
 
     private readonly ConversationMenu _answers;
     private readonly MissionConversationVM _screen;
-    private readonly List<TalkOption> _visible;
 
-    private TalkMenu(ConversationMenu answers, MissionConversationVM screen, List<TalkOption> visible, IReadOnlyList<TalkOption> options)
+    private TalkMenu(ConversationMenu answers, MissionConversationVM screen, IReadOnlyList<TalkOption> visible, IReadOnlyList<TalkOption> options)
     {
         _answers = answers;
         _screen = screen;
-        _visible = visible;
+        Visible = visible;
         Options = options;
     }
+
+    public IReadOnlyList<TalkOption> Visible { get; }
 
     public IReadOnlyList<TalkOption> Options { get; }
 
@@ -62,7 +63,7 @@ internal sealed class TalkMenu : ITalkMenu
         return new TalkMenu(answers, screen, visible, options);
     }
 
-    public void Choose(TalkOption visibleOption) => _answers.Choose(_visible.IndexOf(visibleOption));
+    public void Choose(TalkOption visibleOption) => _answers.Choose(Visible.TakeWhile(option => option != visibleOption).Count());
 
     private static List<TalkOption> LookBehindDoor(ConversationManager manager)
     {

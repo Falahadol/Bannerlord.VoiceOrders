@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
-internal static class PlainText
+public static class PlainText
 {
     private const string Ellipsis = "…";
 
