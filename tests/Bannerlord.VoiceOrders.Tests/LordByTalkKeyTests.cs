@@ -18,7 +18,7 @@ public sealed class LordByTalkKeyTests
         var key = new FakeTalkKey();
         var models = new FakeModels { QwenAnswer = """{"asks":"","action":0,"reply":"Терпимо.","mood":0}""" };
         models.Hears("Как дела?");
-        var lord = new Lord();
+        var lord = new FakeLord { Partner = "лорд" };
         var isAnswerAsked = false;
         var voice = new ConversationVoice(
             new PushToTalk(key, recorder => new FakeMicrophone(recorder), _ => { }),
@@ -44,22 +44,5 @@ public sealed class LordByTalkKeyTests
             TimeSpan.FromSeconds(10)).Should().BeTrue();
         isAnswerAsked.Should().BeFalse();
         conversation.Clicked.Should().BeEmpty();
-    }
-
-    private sealed class Lord : IConversationLord
-    {
-        public FakeTalkMenu Menu { get; } = new(new TalkOption("bye", new AnswerOption("Прощай.", true, "")));
-
-        public object Partner => this;
-
-        public ITalkMenu FindMenu() => Menu;
-
-        public LordFacts ReadFacts() => new() { Name = "Дертерт" };
-
-        public LordState ReadState() => new();
-
-        public LordMemory? OpenMemory() => null;
-
-        public string? TakeOutcome() => null;
     }
 }

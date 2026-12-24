@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Plans;
 using Bannerlord.VoiceOrders.Core.Settings;
@@ -18,6 +19,7 @@ public sealed class QwenClient
 {
     private const int MaxPlanTokens = 700;
     private const int MaxChoiceTokens = 20;
+    private const int MaxWarmUpTokens = 1;
     private const string ChoiceField = "option";
     private const int NoAnswer = 0;
     private const int MaxTalkTokens = 300;
@@ -41,8 +43,7 @@ public sealed class QwenClient
         _endpoint = new Uri(serverUrl, "/v1/chat/completions");
     }
 
-    public async Task<VoicePlan> PlanAsync(string phrase, CancellationToken cancellation) =>
-        VoicePlan.Parse(await CompleteAsync(phrase, cancellation).ConfigureAwait(false));
+    public static VoicePlan ReadPlan(string answer) => LostNumbers.Restore(VoicePlan.Parse(answer));
 
     public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
     {
@@ -58,8 +59,14 @@ public sealed class QwenClient
         return number == NoAnswer ? AnswerChoice.None : AnswerChoice.Of(number - 1);
     }
 
-    public Task<string> CompleteAsync(string phrase, CancellationToken cancellation) =>
-        AskAsync(SystemPrompt, phrase, "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
+    public Task WarmUpForPlansAsync(CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, "", "plan", JObject.Parse(PlanSchema), MaxWarmUpTokens, cancellation);
+
+    public Task WarmUpForChoicesAsync(CancellationToken cancellation) =>
+        AskAsync(AnswerPrompt, "", "choice", ChoiceSchema(1), MaxWarmUpTokens, cancellation);
+
+    public Task<string> CompleteAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, BattleReportText.Before(phrase, report), "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
 
     public async Task<TalkDecision> TalkAsync(TalkQuestion question, CancellationToken cancellation)
     {

@@ -17,6 +17,8 @@ internal sealed class FakeBattlefield : IBattlefield
 
     public List<FakeTroop> OutOfCommand { get; } = new();
 
+    public ISiege? Siege { get; set; }
+
     public IReadOnlyList<ITroop> CommandedTroops => Own.Except(OutOfCommand).ToList();
 
     public IReadOnlyList<ITroop> FriendlyTroops => Own;
@@ -78,4 +80,6 @@ internal sealed class IssuedOrder
     public bool IsCorrection { get; set; }
 
     public ITroop? Target { get; set; }
+
+    public ISiegeObject? Object { get; set; }
 }

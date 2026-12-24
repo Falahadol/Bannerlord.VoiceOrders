@@ -13,7 +13,7 @@ internal sealed class ConversationLord : IConversationLord
 
     public LordState ReadState() => LordFactsReader.ReadState(Hero.OneToOneConversationHero);
 
-    public LordMemory? OpenMemory() => LordMeetingsBehavior.Current?.OpenMemory(Hero.OneToOneConversationHero);
+    public LordMemory? OpenMemory() => LordMeetings.Current?.OpenMemory(Hero.OneToOneConversationHero);
 
-    public string? TakeOutcome() => LordMeetingsBehavior.Current?.TakeOutcome();
+    public string? TakeOutcome() => LordMeetings.Current?.TakeOutcome();
 }

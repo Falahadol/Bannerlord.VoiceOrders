@@ -19,6 +19,7 @@ public sealed class EveryOrderTests
     private readonly PlanExecutor _executor;
     private readonly FakeTroop _cavalry = new(FormationKind.Cavalry, -60, 0);
     private readonly FakeTroop _enemy = new(FormationKind.Infantry, 0, 500) { Facing = FakeTroop.South };
+    private readonly FakeSiegeObject _stones;
     private float _now;
 
     public EveryOrderTests()
@@ -31,6 +32,13 @@ public sealed class EveryOrderTests
             new FakeTroop(FormationKind.HorseArcher, 60, 0) { MissileRange = 80 }
         });
         _field.Enemies.Add(_enemy);
+        var siege = new FakeSiege(_field) { IsDefense = true };
+        siege.Add(SiegeObjectKind.Catapult);
+        siege.Add(SiegeObjectKind.Trebuchet, isOurs: false);
+        _stones = siege.Add(SiegeObjectKind.Stones);
+        siege.Add(SiegeObjectKind.Gate).State = SiegeObjectState.Open;
+        siege.Add(SiegeObjectKind.Gate).State = SiegeObjectState.Closed;
+        _field.Siege = siege;
         _executor = new PlanExecutor(_field, _messages.Add);
     }
 
@@ -59,26 +67,33 @@ public sealed class EveryOrderTests
         { OrderKind.LookAtEnemy, nameof(IBattlefield.Issue), false },
         { OrderKind.LookAtDirection, nameof(IBattlefield.LookAt), false },
         { OrderKind.AIControlOn, nameof(IBattlefield.Issue), true },
-        { OrderKind.AIControlOff, nameof(IBattlefield.Issue), false }
+        { OrderKind.AIControlOff, nameof(IBattlefield.Issue), false },
+        { OrderKind.Man, nameof(ISiege.Man), true },
+        { OrderKind.Leave, nameof(ISiege.Leave), true },
+        { OrderKind.Destroy, nameof(ISiege.Destroy), true },
+        { OrderKind.CloseGate, nameof(ISiege.SwitchGate), true },
+        { OrderKind.OpenGate, nameof(ISiege.SwitchGate), true },
+        { OrderKind.Guard, nameof(IBattlefield.Move), true }
     };
 
     [Fact]
     public void No_order_is_left_without_a_test() =>
         Orders.Select(row => (OrderKind)row[0]).Should().BeEquivalentTo(
-            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>(),
-            "a new order has to be described in the table above");
+            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Where(order => order != OrderKind.ShootAt),
+            "a new order has to be described in the table above, and ShootAt names targets for the guns instead of moving a troop");
 
     [Theory]
     [MemberData(nameof(Orders))]
     public void Reaches_the_named_troops_and_nobody_else(OrderKind order, string call, bool endsMarch)
     {
         _ = endsMarch;
+        StandAtTheStonesToLeave(order);
 
         Start(Step(order));
         Wait(5);
 
         var issued = _field.Orders.Should().ContainSingle().Subject;
-        issued.Order.Should().Be(order);
+        issued.Order.Should().Be(Given(order));
         issued.Call.Should().Be(call);
         issued.Troops.Should().Equal(_cavalry);
         _messages.Should().BeEmpty();
@@ -89,10 +104,11 @@ public sealed class EveryOrderTests
     public void Only_orders_that_move_the_troop_stop_the_pursuit_of_a_target(OrderKind order, string call, bool endsMarch)
     {
         _ = call;
+        StandAtTheStonesToLeave(order);
 
         Start($$"""{"order":"MoveTo",{{EnemyInfantry}},"distance":100}""", Step(order, "\"waitFor\":{\"event\":\"Elapsed\",\"seconds\":1}"));
         Wait(1);
-        _field.Orders.Select(issued => issued.Order).Should().Equal(OrderKind.MoveTo, order);
+        _field.Orders.Select(issued => issued.Order).Should().Equal(OrderKind.MoveTo, Given(order));
 
         _enemy.Position += new FieldVector(200, 0);
         Wait(4);
@@ -129,11 +145,27 @@ public sealed class EveryOrderTests
         _field.Orders.Should().ContainSingle().Which.Troops.Select(troop => troop.Kind.ToString()).Should().Equal(kinds);
     }
 
+    private void StandAtTheStonesToLeave(OrderKind order)
+    {
+        if (order == OrderKind.Leave)
+        {
+            _stones.Users.Add(_cavalry);
+        }
+    }
+
     private static string Step(OrderKind order, string? wait = null)
     {
-        var target = order == OrderKind.MoveTo ? $",{EnemyInfantry}" : "";
-        return $$"""{"order":"{{order}}"{{target}}{{(wait is null ? "" : $",{wait}")}}}""";
+        var details = order switch
+        {
+            OrderKind.MoveTo => $",{EnemyInfantry}",
+            OrderKind.Man or OrderKind.Guard => ",\"object\":{\"kind\":\"Catapult\"}",
+            OrderKind.Destroy => ",\"object\":{\"kind\":\"Trebuchet\"}",
+            _ => ""
+        };
+        return $$"""{"order":"{{order}}"{{details}}{{(wait is null ? "" : $",{wait}")}}}""";
     }
+
+    private static OrderKind Given(OrderKind order) => order == OrderKind.Guard ? OrderKind.Move : order;
 
     private void Start(params string[] steps) =>
         _executor.Start(VoicePlan.Parse($$"""{"groups":[{"formations":["Cavalry"],"steps":[{{string.Join(",", steps)}}]}]}"""), Hill, 0);

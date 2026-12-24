@@ -8,7 +8,7 @@ namespace Bannerlord.VoiceOrders.Core.Execution;
 
 internal sealed class RouteToEnemy : IRoute
 {
-    private const float ShareOfMissileRange = 0.9f;
+    public const float ShareOfMissileRange = 0.9f;
     private const float DefaultGap = 40;
 
     private readonly IBattlefield _field;

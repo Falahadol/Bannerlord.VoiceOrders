@@ -4,47 +4,42 @@ using System.Linq;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
+using TaleWorlds.Core;
 using TaleWorlds.Library;
 
 namespace Bannerlord.VoiceOrders;
 
-internal sealed class LordMeetingsBehavior : CampaignBehaviorBase
+internal sealed class LordMeetings
 {
-    private const string SaveId = "Bannerlord.VoiceOrders.LordMeetings";
-    private const string KnownMeetingsKey = "knownMeetings";
     private const string UserFolder = "VoiceOrders";
     private const string LordsFolder = "Lords";
 
     private readonly Queue<string> _outcomes = new();
-    private KnownMeetings _known = new();
+    private CampaignMeetings? _meetings;
 
-    public LordMeetingsBehavior()
-        : base(SaveId)
+    private LordMeetings()
     {
     }
 
-    public static LordMeetingsBehavior? Current => Campaign.Current?.GetCampaignBehavior<LordMeetingsBehavior>();
+    public static LordMeetings? Current { get; private set; }
 
-    public override void RegisterEvents()
-    {
-        CampaignEvents.OnBarterAcceptedEvent.AddNonSerializedListener(this, OnBarterAccepted);
-        CampaignEvents.OnBarterCanceledEvent.AddNonSerializedListener(this, OnBarterCanceled);
-    }
+    private CampaignMeetings Meetings => _meetings ??= new CampaignMeetings(FindFolder(), GameLog.Show);
 
-    public override void SyncData(IDataStore dataStore)
+    public static void FollowNewCampaign()
     {
-        var savedIds = _known.Save();
-        dataStore.SyncData(KnownMeetingsKey, ref savedIds);
-        if (dataStore.IsLoading)
-        {
-            _known = new KnownMeetings(savedIds);
-        }
+        var current = new LordMeetings();
+        CampaignEvents.OnBarterAcceptedEvent.AddNonSerializedListener(current, current.OnBarterAccepted);
+        CampaignEvents.OnBarterCanceledEvent.AddNonSerializedListener(current, current.OnBarterCanceled);
+        CampaignEvents.OnGameLoadedEvent.AddNonSerializedListener(current, _ => current.Meetings.Load(MBSaveLoad.ActiveSaveSlotName, CampaignTime.Now.ToDays));
+        CampaignEvents.OnBeforeSaveEvent.AddNonSerializedListener(current, () => current.Meetings.StartSaving(CampaignTime.Now.ToDays));
+        CampaignEvents.OnSaveOverEvent.AddNonSerializedListener(current, (isSuccessful, saveName) => current.Meetings.FinishSaving(isSuccessful, saveName));
+        Current = current;
     }
 
     public LordMemory OpenMemory(Hero lord)
     {
         _outcomes.Clear();
-        return new LordMemory(new MeetingArchive(FindFolder()), _known, lord.StringId, CampaignTime.Now.ToDays, GameLog.Show);
+        return Meetings.Open(lord.StringId, CampaignTime.Now.ToDays);
     }
 
     public string? TakeOutcome() => _outcomes.Count > 0 ? _outcomes.Dequeue() : null;

@@ -23,4 +23,10 @@ public interface ITroop
     bool HasArrived { get; }
 
     bool IsInMelee { get; }
+
+    bool IsShooting { get; }
+
+    bool IsFollowingPlayer { get; }
+
+    bool IsMoving { get; }
 }

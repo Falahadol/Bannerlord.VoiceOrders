@@ -52,9 +52,9 @@ public sealed class MissionBattlefieldTests
 
     [Fact]
     public void No_order_is_left_without_a_test() =>
-        Orders.Select(row => (OrderKind)row[0]).Should().BeEquivalentTo(
+        Orders.Select(row => (OrderKind)row[0]).Concat(MissionSiegeTests.Orders.Select(row => (OrderKind)row[0])).Should().BeEquivalentTo(
             Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>(),
-            "a new order has to be described in the table above");
+            "a new order has to be described in the table above or in the tests of the siege");
 
     [Theory]
     [MemberData(nameof(Orders))]
@@ -203,6 +203,27 @@ public sealed class MissionBattlefieldTests
 
         Received.Should().HaveCount(2);
         Received[1].Formations.Should().Equal(_battle.Cavalry);
+    }
+
+    [Fact]
+    public void Report_tells_where_the_troops_are_and_what_they_do()
+    {
+        _battle.StandAt(0, 100);
+        _battle.Shoot(_battle.Archers, 0.4f);
+        _battle.HitInMelee(_battle.HorseArchers);
+        _battle.Cavalry.With("CachedCurrentVelocity", new Vec2(0, 3));
+        _battle.FollowThePlayer(_battle.Infantry);
+
+        var report = _battle.Field.ReportToPlayer()!;
+
+        report.Troops.Select(troop => (troop.Kind, troop.Bearing, troop.Activity)).Should().Equal(
+            (FormationKind.Infantry, Bearing.Behind, TroopActivity.FollowingPlayer),
+            (FormationKind.Ranged, Bearing.Behind, TroopActivity.Shooting),
+            (FormationKind.Cavalry, Bearing.BehindLeft, TroopActivity.Moving),
+            (FormationKind.HorseArcher, Bearing.BehindRight, TroopActivity.Fighting));
+        report.Troops[1].Distance.Should().Be(120);
+        report.Enemy!.Bearing.Should().Be(Bearing.Ahead);
+        report.Enemy.Distance.Should().Be(200);
     }
 
     [Fact]

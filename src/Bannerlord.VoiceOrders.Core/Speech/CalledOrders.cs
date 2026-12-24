@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Plans;
 
 namespace Bannerlord.VoiceOrders.Core.Speech;
@@ -24,24 +25,27 @@ public sealed class CalledOrders
         _keyword = keyword;
     }
 
-    public Task<Interpretation<VoicePlan>?> HearAsync(SpokenPhrase phrase, CancellationToken cancellation)
+    public Task<Interpretation<VoicePlan>?> HearAsync(SpokenPhrase phrase, BattleReport? report, CancellationToken cancellation)
     {
         var previous = _lastSearch;
         var search = Task.Run(() => FindOrderAsync(previous, phrase, cancellation), cancellation);
         _lastSearch = search;
-        return InterpretAsync(search, cancellation);
+        return InterpretAsync(search, report, cancellation);
     }
 
-    private async Task<Interpretation<VoicePlan>?> InterpretAsync(Task<Interpretation<string>?> search, CancellationToken cancellation)
+    private async Task<Interpretation<VoicePlan>?> InterpretAsync(Task<Interpretation<string>?> search, BattleReport? report, CancellationToken cancellation)
     {
         if (await search.ConfigureAwait(false) is not { } found)
         {
             return null;
         }
 
-        return found.Meaning is { } order
-            ? await _interpreter.InterpretOrderAsync(found.Phrase, order, cancellation).ConfigureAwait(false)
-            : Interpretation<VoicePlan>.Failed(found.Phrase, found.Problem!);
+        return found switch
+        {
+            { Meaning: { } order } => await _interpreter.InterpretOrderAsync(found.Phrase, order, report, cancellation).ConfigureAwait(false),
+            { IsUnfinished: true } => Interpretation<VoicePlan>.Unfinished(found.Phrase, found.Problem!),
+            _ => Interpretation<VoicePlan>.Failed(found.Phrase, found.Problem!)
+        };
     }
 
     private async Task<Interpretation<string>?> FindOrderAsync(Task previous, SpokenPhrase phrase, CancellationToken cancellation)
@@ -78,7 +82,7 @@ public sealed class CalledOrders
         {
             case "":
                 _calledAt = phrase.EndedAt;
-                return Interpretation<string>.Failed(text, "say the order");
+                return Interpretation<string>.Unfinished(text, "say the order");
             case { } order:
                 return Interpretation<string>.Understood(text, order);
             default:

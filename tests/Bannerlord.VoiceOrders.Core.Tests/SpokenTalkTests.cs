@@ -55,7 +55,7 @@ public sealed class SpokenTalkTests : IDisposable
     public async Task Save_loaded_in_the_middle_of_an_answer_starts_from_a_clean_page()
     {
         var known = new KnownMeetings();
-        var savedBefore = known.Save();
+        var savedBefore = known.Ids;
         _lord.Memory = Open(known, 10);
         var talk = Start(false);
         Say(talk, "Дай мне коня.", 1);
@@ -67,7 +67,7 @@ public sealed class SpokenTalkTests : IDisposable
         talk.Tick(Seconds(3));
 
         _lord.Menu.LordLine.Should().Be("Что вам угодно?", "the answer belongs to the abandoned campaign");
-        loaded.Save().Should().BeEmpty("the talk has not happened in the loaded save");
+        loaded.Ids.Should().BeEmpty("the talk has not happened in the loaded save");
         Open(loaded, 9).Past.DescribeLast().Should().BeEmpty();
 
         _models.QwenAnswer = Reply("Кто ты?");

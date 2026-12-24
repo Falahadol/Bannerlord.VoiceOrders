@@ -26,12 +26,13 @@ internal sealed class GameBattle
     static GameBattle()
     {
         var library = typeof(NativeObject).Assembly.GetType("TaleWorlds.DotNet.LibraryApplicationInterface", true);
-        StubEngine(library, "IManaged", new() { ["GetClassTypeDefinitionCount"] = _ => 0 });
+        StubEngine(library, "IManaged", new() { ["GetClassTypeDefinitionCount"] = _ => 0, ["IncreaseReferenceCount"] = _ => null });
         StubEngine("IMBAnimation", new() { ["GetActionCodeWithName"] = _ => 0 });
         StubEngine("IMBTeam", new() { ["IsEnemy"] = call => !Equals(call[1], call[2]) });
         StubEngine("IMBMission", new()
         {
             ["GetCameraFrame"] = _ => MatrixFrame.Identity,
+            ["SetRandomDecideTimeOfAgents"] = _ => null,
             ["IsPositionInsideBoundaries"] = call => IsInside((Vec2)call[1]!),
             ["GetClosestBoundaryPosition"] = call => Clamp((Vec2)call[1]!)
         });
@@ -60,6 +61,8 @@ internal sealed class GameBattle
         teams.With("_playerTeam", _ownTeam);
         Internals.SetStatic(typeof(Mission), "_current", _mission);
         _mission.With("Scene", Internals.CreateWithoutEngine<Scene>()).With("Teams", teams).With("_mainAgent", _player);
+
+        StandAt(0, 0);
 
         Infantry = AddOwn(FormationClass.Infantry, 0, 0);
         Archers = AddOwn(FormationClass.Ranged, 0, -20);
@@ -102,6 +105,13 @@ internal sealed class GameBattle
 
     public void SetTime(float seconds) => _mission.With("_cachedMissionTime", seconds);
 
+    public void StandAt(float x, float y) => _player.With("_positionPointer", AllocatePosition(x, y));
+
+    public void FollowThePlayer(Formation followers) =>
+        followers.With("_movementOrder", ((object)default(MovementOrder)).With("OrderEnum", MovementOrder.MovementOrderEnum.Follow).With("_targetAgent", _player));
+
+    public void Shoot(Formation shooters, float shareOfUnits) => shooters.QuerySystem.With("_makingRangedAttackRatio", new QueryData<float>(() => shareOfUnits, 1));
+
     public void HitInMelee(Formation attackers) => attackers.DetachedUnits[0].With("LastMeleeHitTime", _mission.CurrentTime);
 
     public void SelectSilently(params Formation[] formations)
@@ -134,7 +144,7 @@ internal sealed class GameBattle
                 ["get_Depth"] = _ => 4f,
                 ["GetAllUnits"] = _ => new MBList<IFormationUnit>()
             }))
-            .With("QuerySystem", Internals.CreateWithoutEngine<FormationQuerySystem>().With("_missileRangeAdjusted", new QueryData<float>(() => 0, 1)))
+            .With("QuerySystem", Internals.CreateWithoutEngine<FormationQuerySystem>().With("_missileRangeAdjusted", new QueryData<float>(() => 0, 1)).With("_makingRangedAttackRatio", new QueryData<float>(() => 0, 1)))
             .With("CachedAveragePosition", position)
             .With("CachedMedianPosition", new WorldPosition(null, UIntPtr.Zero, new Vec3(x, y), true))
             .With("_orderPosition", new WorldPosition(null, UIntPtr.Zero, new Vec3(x, y), true))
@@ -170,7 +180,7 @@ internal sealed class GameBattle
     private static void StubEngine(string name, Dictionary<string, Func<object?[], object?>> answers) =>
         StubEngine(typeof(MBAPI), name, answers);
 
-    private static void StubEngine(Type owner, string name, Dictionary<string, Func<object?[], object?>> answers) =>
+    internal static void StubEngine(Type owner, string name, Dictionary<string, Func<object?[], object?>> answers) =>
         Internals.SetStatic(owner, name, Stub.Of(Internals.TypeOfField(owner, name), answers));
 
     private static UIntPtr AllocateState(int value)
@@ -178,6 +188,13 @@ internal sealed class GameBattle
         var state = Marshal.AllocHGlobal(sizeof(int));
         Marshal.WriteInt32(state, value);
         return new UIntPtr((ulong)state.ToInt64());
+    }
+
+    private static UIntPtr AllocatePosition(float x, float y)
+    {
+        var position = Marshal.AllocHGlobal(Marshal.SizeOf<Vec3>());
+        Marshal.StructureToPtr(new Vec3(x, y), position, false);
+        return new UIntPtr((ulong)position.ToInt64());
     }
 
     private static bool IsInside(Vec2 point) => Math.Abs(point.x) <= HalfField && Math.Abs(point.y) <= HalfField;

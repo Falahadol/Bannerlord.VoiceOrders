@@ -8,6 +8,8 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public sealed class MeetingArchive
 {
+    private const string Extension = ".jsonl";
+
     private readonly string _folder;
 
     public MeetingArchive(string folder) => _folder = folder;
@@ -15,16 +17,21 @@ public sealed class MeetingArchive
     public IReadOnlyList<Meeting> Read(string lordId)
     {
         var path = PathOf(lordId);
-        return File.Exists(path)
-            ? File.ReadLines(path).Select(Parse).OfType<Meeting>().ToList()
-            : Array.Empty<Meeting>();
+        return File.Exists(path) ? ReadFile(path) : Array.Empty<Meeting>();
     }
+
+    public IReadOnlyList<Meeting> ReadAll() =>
+        Directory.Exists(_folder)
+            ? Directory.GetFiles(_folder, $"*{Extension}").SelectMany(ReadFile).ToList()
+            : Array.Empty<Meeting>();
 
     public void Add(string lordId, Meeting meeting)
     {
         Directory.CreateDirectory(_folder);
         File.AppendAllText(PathOf(lordId), $"\n{JsonConvert.SerializeObject(meeting)}\n");
     }
+
+    private static IReadOnlyList<Meeting> ReadFile(string path) => File.ReadLines(path).Select(Parse).OfType<Meeting>().ToList();
 
     private static Meeting? Parse(string line)
     {
@@ -38,5 +45,5 @@ public sealed class MeetingArchive
         }
     }
 
-    private string PathOf(string lordId) => Path.Combine(_folder, $"{Uri.EscapeDataString(lordId)}.jsonl");
+    private string PathOf(string lordId) => Path.Combine(_folder, $"{Uri.EscapeDataString(lordId)}{Extension}");
 }

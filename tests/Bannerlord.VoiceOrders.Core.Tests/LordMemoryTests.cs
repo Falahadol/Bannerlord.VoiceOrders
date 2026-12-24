@@ -61,23 +61,7 @@ public sealed class LordMemoryTests : IDisposable
     {
         Open(_known, 10).Keep(new[] { Said("Привет.") });
 
-        Open(new KnownMeetings(), 12).Past.DescribeLast().Should().BeEmpty("campaigns from old saves share one folder");
-    }
-
-    [Fact]
-    public void Lord_knows_only_the_meetings_of_the_loaded_save()
-    {
-        Open(_known, 10).Keep(new[] { Said("Первая встреча.") });
-        var earlySave = _known.Save();
-        Open(_known, 20).Keep(new[] { Said("Вторая встреча.") });
-        var lateSave = _known.Save();
-
-        var early = new KnownMeetings(earlySave);
-        Open(early, 30).Past.DescribeLast().Should().Contain("Первая").And.NotContain("Вторая", "it has not happened in this save, even after its day has passed");
-        Open(early, 30).Past.DescribeFound("Вторая встреча").Should().BeEmpty();
-        Open(early, 30).Keep(new[] { Said("Другая встреча.") });
-
-        Open(new KnownMeetings(lateSave), 30).Past.DescribeLast().Should().Contain("Вторая", "the late save lost nothing");
+        Open(new KnownMeetings(), 12).Past.DescribeLast().Should().BeEmpty("campaigns begun in very old game versions share one folder");
     }
 
     [Fact]

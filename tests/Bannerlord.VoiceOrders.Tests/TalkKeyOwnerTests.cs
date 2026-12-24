@@ -1,6 +1,7 @@
 using System;
 using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
@@ -30,7 +31,7 @@ public sealed class TalkKeyOwnerTests
                 return new FakeMicrophone(recorder);
             },
             _ => { });
-        _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, talk, interpreter).With("Mission", _battle.Mission);
+        _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, talk, interpreter, new OrderJournal(_ => { }, () => default)).With("Mission", _battle.Mission);
     }
 
     [Fact]

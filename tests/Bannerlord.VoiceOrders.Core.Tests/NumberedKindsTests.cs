@@ -83,7 +83,7 @@ public sealed class NumberedKindsTests
     }
 
     [Fact]
-    public void Commanded_and_friendly_troops_are_counted_separately()
+    public void Number_means_the_same_troop_for_the_addressee_and_the_target()
     {
         _field.OutOfCommand.Add(_firstArchers);
 
@@ -92,7 +92,36 @@ public sealed class NumberedKindsTests
             """{"formations":["Cavalry"],"steps":[{"order":"MoveTo","target":{"side":"Own","formation":"Ranged1"},"approach":"Rear"}]}""");
 
         Numbers(_field.Orders.Single(order => order.Order == OrderKind.HoldFire)).Should().Equal(5);
-        _field.Orders.Single(order => order.Order == OrderKind.MoveTo).Point.X.Should().BeApproximately(_firstArchers.Position.X, 0.1f);
+        _field.Orders.Single(order => order.Order == OrderKind.MoveTo).Point.X.Should().BeApproximately(_secondArchers.Position.X, 0.1f);
+    }
+
+    [Theory]
+    [InlineData("Arrived")]
+    [InlineData("Engaged")]
+    public void Awaited_number_is_counted_among_the_commanded_troops(string awaited)
+    {
+        _field.OutOfCommand.Add(_firstArchers);
+        _firstArchers.IsInMelee = true;
+        _secondArchers.HasArrived = false;
+        Start(Waiting(awaited));
+        _field.Orders.Should().BeEmpty("the archers of another commander do not count");
+
+        _secondArchers.HasArrived = true;
+        _secondArchers.IsInMelee = true;
+        _executor.Tick(1);
+
+        _field.Orders.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Kind_without_a_number_still_means_any_friendly_troop()
+    {
+        _field.OutOfCommand.Add(_infantry);
+
+        Start("""{"formations":["Cavalry"],"steps":[{"order":"MoveTo","target":{"side":"Own","formation":"Infantry"},"approach":"Rear"}]}""");
+
+        _field.Orders.Should().ContainSingle();
+        _messages.Should().BeEmpty();
     }
 
     [Theory]

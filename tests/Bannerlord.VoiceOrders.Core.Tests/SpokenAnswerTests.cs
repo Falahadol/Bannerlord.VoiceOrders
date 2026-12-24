@@ -29,11 +29,11 @@ public sealed class SpokenAnswerTests
     public SpokenAnswerTests() => _answer = new SpokenAnswer(Interpret, _messages.Add);
 
     [Fact]
-    public void Chooses_the_matching_answer_once()
+    public async Task Chooses_the_matching_answer_once()
     {
-        Hear().Understand("бывай", AnswerChoice.Of(3));
+        (await Hear()).Understand("бывай", AnswerChoice.Of(3));
 
-        TickUntilReported();
+        await TickUntilReported();
         _answer.Tick();
 
         _menu.Chosen.Should().Equal(3);
@@ -41,15 +41,15 @@ public sealed class SpokenAnswerTests
     }
 
     [Fact]
-    public void Asks_about_the_answers_without_markup()
+    public async Task Asks_about_the_answers_without_markup()
     {
-        Hear().Answers.Should().Equal("Есть ли у вас работа?", "Я хочу присягнуть.", "Отдай замок.", "Мне пора идти.");
+        (await Hear()).Answers.Should().Equal("Есть ли у вас работа?", "Я хочу присягнуть.", "Отдай замок.", "Мне пора идти.");
     }
 
     [Fact]
-    public void Waits_for_the_model()
+    public async Task Waits_for_the_model()
     {
-        Hear();
+        await Hear();
 
         _answer.Tick();
 
@@ -58,11 +58,11 @@ public sealed class SpokenAnswerTests
     }
 
     [Fact]
-    public void Chooses_nothing_when_nothing_matches()
+    public async Task Chooses_nothing_when_nothing_matches()
     {
-        Hear().Understand("какая сегодня погода", AnswerChoice.None);
+        (await Hear()).Understand("какая сегодня погода", AnswerChoice.None);
 
-        TickUntilReported();
+        await TickUntilReported();
 
         _menu.Chosen.Should().BeEmpty();
         _messages.Should().Equal("heard \"какая сегодня погода\"", "no answer matches");
@@ -71,11 +71,11 @@ public sealed class SpokenAnswerTests
     [Theory]
     [InlineData(1, "\"Я хочу присягнуть.\" is unavailable: Нужен второй уровень клана.")]
     [InlineData(2, "\"Отдай замок.\" is unavailable")]
-    public void Explains_why_a_greyed_out_answer_is_not_chosen(int index, string explanation)
+    public async Task Explains_why_a_greyed_out_answer_is_not_chosen(int index, string explanation)
     {
-        Hear().Understand("фраза", AnswerChoice.Of(index));
+        (await Hear()).Understand("фраза", AnswerChoice.Of(index));
 
-        TickUntilReported();
+        await TickUntilReported();
 
         _menu.Chosen.Should().BeEmpty();
         _messages.Should().Equal("heard \"фраза\"", explanation);
@@ -84,9 +84,9 @@ public sealed class SpokenAnswerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Drops_the_choice_when_the_answers_change_meanwhile(bool isModelReady)
+    public async Task Drops_the_choice_when_the_answers_change_meanwhile(bool isModelReady)
     {
-        var question = Hear();
+        var question = await Hear();
         if (isModelReady)
         {
             question.Understand("бывай", AnswerChoice.Of(3));
@@ -116,57 +116,55 @@ public sealed class SpokenAnswerTests
     }
 
     [Fact]
-    public void Newer_speech_replaces_the_older_one()
+    public async Task Newer_speech_replaces_the_older_one()
     {
-        var older = Hear();
-        var newer = Hear();
+        var older = await Hear();
+        var newer = await Hear();
         older.Understand("есть работа?", AnswerChoice.Of(0));
         _answer.Tick();
         newer.Understand("бывай", AnswerChoice.Of(3));
 
-        TickUntilReported();
+        await TickUntilReported();
 
         _menu.Chosen.Should().Equal(3);
         older.Cancellation.IsCancellationRequested.Should().BeTrue();
     }
 
     [Fact]
-    public void Reports_a_problem_of_the_model()
+    public async Task Reports_a_problem_of_the_model()
     {
-        Hear().Result.SetResult(Interpretation<AnswerChoice>.Failed("бывай", "Qwen failed: connection refused"));
+        (await Hear()).Result.SetResult(Interpretation<AnswerChoice>.Failed("бывай", "Qwen failed: connection refused"));
 
-        TickUntilReported();
+        await TickUntilReported();
 
         _menu.Chosen.Should().BeEmpty();
         _messages.Should().Equal("heard \"бывай\"", "Qwen failed: connection refused");
     }
 
     [Fact]
-    public void Reports_an_unexpected_failure()
+    public async Task Reports_an_unexpected_failure()
     {
-        Hear().Result.SetException(new InvalidOperationException("broken"));
+        (await Hear()).Result.SetException(new InvalidOperationException("broken"));
 
-        TickUntilReported();
+        await TickUntilReported();
 
         _messages.Should().Equal("unexpected failure: broken");
     }
 
-    private Question Hear()
+    private async Task<Question> Hear()
     {
         var count = _questions.Count;
         _answer.Hear(Speech, _menu);
-        SpinWait.SpinUntil(() => Volatile.Read(ref _questionCount) > count, TimeSpan.FromSeconds(10)).Should().BeTrue();
+        (await Eventually.IsTrue(() => Volatile.Read(ref _questionCount) > count)).Should().BeTrue();
         return _questions[count];
     }
 
-    private void TickUntilReported() =>
-        SpinWait.SpinUntil(
-            () =>
-            {
-                _answer.Tick();
-                return _messages.Count > 0;
-            },
-            TimeSpan.FromSeconds(10)).Should().BeTrue();
+    private async Task TickUntilReported() =>
+        (await Eventually.IsTrue(() =>
+        {
+            _answer.Tick();
+            return _messages.Count > 0;
+        })).Should().BeTrue();
 
     private Task<Interpretation<AnswerChoice>?> Interpret(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation)
     {

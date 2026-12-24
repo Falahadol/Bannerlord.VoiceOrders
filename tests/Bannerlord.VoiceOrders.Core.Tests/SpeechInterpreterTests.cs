@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Plans;
 using Bannerlord.VoiceOrders.Core.Speech;
@@ -20,6 +21,7 @@ public sealed class SpeechInterpreterTests
     private static readonly Utterance Speech = new(new byte[SpeechFormat.BytesPerSecond]);
 
     private readonly StubServer _server = new();
+    private BattleReport? _report;
 
     [Fact]
     public async Task Simple_order_needs_no_model()
@@ -45,6 +47,26 @@ public sealed class SpeechInterpreterTests
         result.Problem.Should().BeNull();
         result.Phrase.Should().Be("Конница, атакуйте врага");
         result.Meaning!.Describe().Should().Be("Cavalry: Charge");
+    }
+
+    [Fact]
+    public async Task Model_gets_the_report_before_the_order_and_unchanged_rules()
+    {
+        Hears("Те, кто справа, в атаку");
+        Completes("""{"groups":[{"formations":["Group1"],"steps":[{"order":"Charge"}]}]}""");
+        await InterpretAsync();
+        var plain = JObject.Parse(_server.LastRequestTo(QwenPath));
+
+        var field = new FakeBattlefield();
+        field.Own.Add(new FakeTroop(FormationKind.Infantry, 50, 0) { Number = 1 });
+        _report = BattleReport.Of(field, new Viewpoint(new FieldVector(0, 0), FakeTroop.North));
+        await InterpretAsync();
+        var informed = JObject.Parse(_server.LastRequestTo(QwenPath));
+
+        plain.SelectToken("messages[1].content")!.Value<string>().Should().Be("Те, кто справа, в атаку");
+        informed.SelectToken("messages[1].content")!.Value<string>().Should().Be("Отряды:\n1 — пехота, 50 чел., справа 50 м, стоит\n\nПриказ: Те, кто справа, в атаку");
+        informed["messages"]![1]!["content"] = plain.SelectToken("messages[1].content");
+        JToken.DeepEquals(informed, plain).Should().BeTrue("the server reads the rules again if anything before the report changes");
     }
 
     [Theory]
@@ -182,7 +204,7 @@ public sealed class SpeechInterpreterTests
         _server.Answer(path, _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.ToString()) }));
 
     private Task<Interpretation<VoicePlan>> InterpretAsync(TimeSpan? timeout = null) =>
-        Interpreter(timeout ?? TimeSpan.FromSeconds(30)).InterpretOrderAsync(Speech, CancellationToken.None);
+        Interpreter(timeout ?? TimeSpan.FromSeconds(30)).InterpretOrderAsync(Speech, _report, CancellationToken.None);
 
     private Task<Interpretation<AnswerChoice>> ChooseAsync(params string[] answers) =>
         Interpreter(TimeSpan.FromSeconds(30)).InterpretAnswerAsync(Speech, answers, CancellationToken.None);

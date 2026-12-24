@@ -30,10 +30,12 @@ internal static class TroopQueries
     public static ITroop NearestTo(this IEnumerable<ITroop> troops, FieldVector position) =>
         troops.OrderBy(troop => TroopArea.Of(troop).DistanceTo(position)).First();
 
+    public static bool IsShooter(this ITroop troop) => troop.MissileRange > 0 && troop.Kind is FormationKind.Ranged or FormationKind.HorseArcher;
+
     public static float MissileRange(this IReadOnlyCollection<ITroop> troops)
     {
         var armed = troops.Where(troop => troop.MissileRange > 0).ToList();
-        var shooters = armed.Where(troop => troop.Kind is FormationKind.Ranged or FormationKind.HorseArcher).ToList();
+        var shooters = armed.Where(IsShooter).ToList();
         return (shooters.Count > 0 ? shooters : armed).Select(troop => troop.MissileRange).DefaultIfEmpty(0).Min();
     }
 }
