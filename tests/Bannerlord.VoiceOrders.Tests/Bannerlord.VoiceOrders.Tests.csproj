@@ -14,6 +14,6 @@
     <ProjectReference Include="..\..\src\Bannerlord.VoiceOrders\Bannerlord.VoiceOrders.csproj" />
     <Reference Include="$(GameBinaries)\TaleWorlds.*.dll" Exclude="$(GameBinaries)\TaleWorlds.Native.dll" />
     <Reference Include="System.Net.Http" />
-    <Compile Include="..\Bannerlord.VoiceOrders.Core.Tests\FakeTalkKey.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeMicrophone.cs;..\Bannerlord.VoiceOrders.Core.Tests\StubServer.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeModels.cs;..\Bannerlord.VoiceOrders.Core.Tests\Sound.cs" LinkBase="Shared" />
+    <Compile Include="..\Bannerlord.VoiceOrders.Core.Tests\FakeTalkKey.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeMicrophone.cs;..\Bannerlord.VoiceOrders.Core.Tests\StubServer.cs;..\Bannerlord.VoiceOrders.Core.Tests\Eventually.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeModels.cs;..\Bannerlord.VoiceOrders.Core.Tests\Sound.cs" LinkBase="Shared" />
   </ItemGroup>
 </Project>

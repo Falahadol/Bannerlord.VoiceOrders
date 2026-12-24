@@ -181,7 +181,7 @@ public sealed class CalledOrdersTests
         _models.Hears(() => keyword.Task);
         var first = _orders.HearAsync(Phrase(0), CancellationToken.None);
         var second = Hear("Конница, атакуйте врага.", 2);
-        SpinWait.SpinUntil(() => _models.UnusedTranscripts < 2, TimeSpan.FromSeconds(10));
+        await Eventually.IsTrue(() => _models.UnusedTranscripts < 2);
         await Task.Delay(100);
         _models.UnusedTranscripts.Should().Be(1, "the second phrase waits for the first one");
 
