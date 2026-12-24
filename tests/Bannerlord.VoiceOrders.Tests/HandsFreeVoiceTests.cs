@@ -54,6 +54,16 @@ public sealed class HandsFreeVoiceTests : IDisposable
     }
 
     [Fact]
+    public void Model_learns_where_the_troops_are()
+    {
+        Say("Приказ, кто слева, проскочите к ним за спину.");
+
+        TickUntil(() => _battle.Orders.Received.Count > 0);
+
+        _models.LastQuestion.Should().Contain("3 — конница, 10 чел., слева 60 м, стоит").And.EndWith("Приказ: Кто слева, проскочите к ним за спину.");
+    }
+
+    [Fact]
     public void Talk_in_a_battle_leaves_no_trace()
     {
         Say("Конница, в атаку.");

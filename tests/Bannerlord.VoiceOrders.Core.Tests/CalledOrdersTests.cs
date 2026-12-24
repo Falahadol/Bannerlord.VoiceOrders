@@ -179,7 +179,7 @@ public sealed class CalledOrdersTests
     {
         var keyword = new TaskCompletionSource<string>();
         _models.Hears(() => keyword.Task);
-        var first = _orders.HearAsync(Phrase(0), CancellationToken.None);
+        var first = _orders.HearAsync(Phrase(0), null, CancellationToken.None);
         var second = Hear("Конница, атакуйте врага.", 2);
         await Eventually.IsTrue(() => _models.UnusedTranscripts < 2);
         await Task.Delay(100);
@@ -204,13 +204,13 @@ public sealed class CalledOrdersTests
     private Task<Interpretation<VoicePlan>?> Hear(string transcript, double startsAt, TimeSpan? voice = null)
     {
         _models.Hears(transcript);
-        return _orders.HearAsync(Phrase(startsAt, voice), CancellationToken.None);
+        return _orders.HearAsync(Phrase(startsAt, voice), null, CancellationToken.None);
     }
 
     private Task<Interpretation<VoicePlan>?> HearFailure(double startsAt)
     {
         _models.WhisperFails();
-        return _orders.HearAsync(Phrase(startsAt), CancellationToken.None);
+        return _orders.HearAsync(Phrase(startsAt), null, CancellationToken.None);
     }
 
     private static SpokenPhrase Phrase(double startsAt, TimeSpan? voice = null) =>

@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Plans;
 using Newtonsoft.Json;
@@ -34,8 +35,8 @@ public sealed class QwenClient
         _endpoint = new Uri(serverUrl, "/v1/chat/completions");
     }
 
-    public async Task<VoicePlan> PlanAsync(string phrase, CancellationToken cancellation) =>
-        LostNumbers.Restore(VoicePlan.Parse(await CompleteAsync(phrase, cancellation).ConfigureAwait(false)));
+    public async Task<VoicePlan> PlanAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
+        LostNumbers.Restore(VoicePlan.Parse(await CompleteAsync(BattleReportText.Before(phrase, report), cancellation).ConfigureAwait(false)));
 
     public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
     {
@@ -57,8 +58,8 @@ public sealed class QwenClient
     public Task WarmUpForChoicesAsync(CancellationToken cancellation) =>
         AskAsync(AnswerPrompt, "", "choice", ChoiceSchema(1), MaxWarmUpTokens, cancellation);
 
-    public Task<string> CompleteAsync(string phrase, CancellationToken cancellation) =>
-        AskAsync(SystemPrompt, phrase, "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
+    private Task<string> CompleteAsync(string question, CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, question, "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
 
     private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation)
     {

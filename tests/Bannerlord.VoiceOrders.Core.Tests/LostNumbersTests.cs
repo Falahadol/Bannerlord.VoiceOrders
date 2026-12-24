@@ -385,7 +385,7 @@ public sealed class LostNumbersTests
     private async Task<VoicePlan> Understand(string answer)
     {
         _models.QwenAnswer = answer;
-        var result = await _models.Interpreter.InterpretOrderAsync("the phrase", "the phrase", CancellationToken.None);
+        var result = await _models.Interpreter.InterpretOrderAsync("the phrase", "the phrase", null, CancellationToken.None);
         result.Problem.Should().BeNull();
         return result.Meaning!;
     }

@@ -206,6 +206,27 @@ public sealed class MissionBattlefieldTests
     }
 
     [Fact]
+    public void Report_tells_where_the_troops_are_and_what_they_do()
+    {
+        _battle.StandAt(0, 100);
+        _battle.Shoot(_battle.Archers, 0.4f);
+        _battle.HitInMelee(_battle.HorseArchers);
+        _battle.Cavalry.With("CachedCurrentVelocity", new Vec2(0, 3));
+        _battle.FollowThePlayer(_battle.Infantry);
+
+        var report = _battle.Field.ReportToPlayer()!;
+
+        report.Troops.Select(troop => (troop.Kind, troop.Bearing, troop.Activity)).Should().Equal(
+            (FormationKind.Infantry, Bearing.Behind, TroopActivity.FollowingPlayer),
+            (FormationKind.Ranged, Bearing.Behind, TroopActivity.Shooting),
+            (FormationKind.Cavalry, Bearing.BehindLeft, TroopActivity.Moving),
+            (FormationKind.HorseArcher, Bearing.BehindRight, TroopActivity.Fighting));
+        report.Troops[1].Distance.Should().Be(120);
+        report.Enemy!.Bearing.Should().Be(Bearing.Ahead);
+        report.Enemy.Distance.Should().Be(200);
+    }
+
+    [Fact]
     public void Troops_out_of_the_players_command_get_nothing()
     {
         var foreign = _battle.AddOwn(FormationClass.Infantry, 100, 0, isCommanded: false);

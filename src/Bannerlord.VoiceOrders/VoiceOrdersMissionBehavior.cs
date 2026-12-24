@@ -66,8 +66,8 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         _executor.Tick(Mission.CurrentTime);
     }
 
-    public void Hear(Func<CancellationToken, Task<Interpretation<VoicePlan>?>> interpret) =>
-        _spokenOrders.Enqueue(new SpokenOrder(interpret(_missionEnd.Token), _battlefield.FindPointUnderCrosshair(), _battlefield.FindSiegeObjectUnderCrosshair()));
+    public void Hear(Func<BattleReport?, CancellationToken, Task<Interpretation<VoicePlan>?>> interpret) =>
+        _spokenOrders.Enqueue(new SpokenOrder(interpret(_battlefield.ReportToPlayer(), _missionEnd.Token), _battlefield.FindPointUnderCrosshair(), _battlefield.FindSiegeObjectUnderCrosshair()));
 
     public override void OnRemoveBehavior()
     {
@@ -87,7 +87,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 
         if (talk.Listen(CanPlayerGiveOrders) is { } utterance)
         {
-            Hear(cancellation => Task.Run(async () => (Interpretation<VoicePlan>?)await _interpreter.InterpretOrderAsync(utterance, cancellation), cancellation));
+            Hear((report, cancellation) => Task.Run(async () => (Interpretation<VoicePlan>?)await _interpreter.InterpretOrderAsync(utterance, report, cancellation), cancellation));
         }
 
         if (Mission.Mode == MissionMode.Deployment && talk.IsKeyPressed)

@@ -46,6 +46,11 @@ internal sealed class MissionBattlefield : IBattlefield
             .Select(TroopOf)
             .ToList();
 
+    public BattleReport? ReportToPlayer() =>
+        _mission.MainAgent is { } player
+            ? BattleReport.Of(this, new Viewpoint(player.Position.AsVec2.ToField(), _mission.GetCameraFrame().rotation.s.AsVec2.ToField().Left.DirectionOr(new FieldVector(0, 1))))
+            : null;
+
     public GroundPoint? FindPointUnderCrosshair() => LookThroughCrosshair().Ground;
 
     public ISiegeObject? FindSiegeObjectUnderCrosshair()

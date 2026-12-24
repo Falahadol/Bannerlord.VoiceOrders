@@ -52,7 +52,7 @@ internal sealed class HandsFreeVoice : IVoice
         var battle = Mission.Current.GetMissionBehavior<VoiceOrdersMissionBehavior>();
         foreach (var phrase in phrases)
         {
-            battle.Hear(cancellation => _orders.HearAsync(phrase, cancellation));
+            battle.Hear((report, cancellation) => _orders.HearAsync(phrase, report, cancellation));
         }
     }
 }

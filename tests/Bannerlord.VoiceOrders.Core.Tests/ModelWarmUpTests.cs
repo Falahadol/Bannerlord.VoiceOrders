@@ -148,7 +148,7 @@ public sealed class ModelWarmUpTests
 
     private Task Speak(bool isOrder) =>
         isOrder
-            ? _interpreter.InterpretOrderAsync(Speech, CancellationToken.None)
+            ? _interpreter.InterpretOrderAsync(Speech, null, CancellationToken.None)
             : _interpreter.InterpretAnswerAsync(Speech, new[] { "Да.", "Нет." }, CancellationToken.None);
 
     private JObject QwenRequest() => JObject.Parse(_server.LastRequestTo(QwenPath));
