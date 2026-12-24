@@ -16,6 +16,11 @@ public sealed class VoicePlan
     [JsonProperty("groups", Required = Required.Always)]
     public IReadOnlyList<GroupPlan> Groups { get; private set; } = [];
 
+    [JsonProperty("awaitsOrder")]
+    public bool AwaitsOrder { get; private set; }
+
+    internal static VoicePlan OfTroopsAwaitingOrder { get; } = new() { AwaitsOrder = true };
+
     public static VoicePlan Parse(string json) =>
         JsonConvert.DeserializeObject<VoicePlan>(json, SerializerSettings)
         ?? throw new JsonSerializationException("The plan is empty.");

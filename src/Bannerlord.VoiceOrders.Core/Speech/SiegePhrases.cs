@@ -51,6 +51,10 @@ internal static class SiegePhrases
     public static string Crew { get; } =
         $"(?:(?:(?:(?:все|те) )?кто|войска|войско|отряды|отряд|люди|бойцы|солдаты)(?: (?:стоит|стоят))? (?:с {Crewed(GrammaticalCase.Instrumental)}|(?:у|возле|около) {Crewed(GrammaticalCase.Genitive)}|(?:на|при) {Crewed(GrammaticalCase.Prepositional)})|(?:расчет|расчеты) {SiegeObjectWords.In(GrammaticalCase.Genitive, Engines)})";
 
+    public static string Everyone { get; } = $"{SimpleOrders.Everyone}(?<{Except}> кроме {TroopNames.Existing.OneOrSeveralExcepted})?";
+
+    public static string Troops { get; } = $"(?:{Everyone}|(?<All>войско)|{TroopNames.Existing.OneOrSeveral})";
+
     private static readonly Regex Phrase = BuildPhrase();
     private static readonly Regex Aim = new($"^(?:{Target.Replace(" ", ",? ")})$", RegexOptions.CultureInvariant);
 
@@ -88,9 +92,7 @@ internal static class SiegePhrases
     private static Regex BuildPhrase()
     {
         var command = OrderWords.AnyOf(Commands.Select((item, index) => $"(?<{NameOf(index)}>{item.Words})"));
-        var everyone = $"{SimpleOrders.Everyone}(?<{Except}> кроме {TroopNames.Existing.OneOrSeveralExcepted})?";
-        var troops = $"(?:{everyone}|(?<All>войско)|{TroopNames.Existing.OneOrSeveral})";
-        var phrase = $"(?:{troops} )?{command}|{command}{TroopNames.Comma}{troops}|{command} {everyone}";
+        var phrase = $"(?:{Troops} )?{command}|{command}{TroopNames.Comma}{Troops}|{command} {Everyone}";
         return new Regex($"^(?:{phrase.Replace(" ", ",? ")})$", RegexOptions.CultureInvariant);
     }
 

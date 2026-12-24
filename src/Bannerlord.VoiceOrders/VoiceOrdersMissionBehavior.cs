@@ -17,6 +17,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 {
     private readonly PushToTalk? _talk;
     private readonly SpeechInterpreter _interpreter;
+    private readonly PressedOrders _pressedOrders;
     private readonly MissionBattlefield _battlefield;
     private readonly PlanExecutor _executor;
     private readonly CancellationTokenSource _missionEnd = new();
@@ -29,6 +30,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         _executor = new PlanExecutor(_battlefield, GameLog.Show);
         _talk = talk;
         _interpreter = interpreter;
+        _pressedOrders = new PressedOrders(interpreter);
     }
 
     public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
@@ -87,7 +89,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 
         if (talk.Listen(CanPlayerGiveOrders) is { } utterance)
         {
-            Hear((report, cancellation) => Task.Run(async () => (Interpretation<VoicePlan>?)await _interpreter.InterpretOrderAsync(utterance, report, cancellation), cancellation));
+            Hear((report, cancellation) => _pressedOrders.HearAsync(utterance, report, cancellation));
         }
 
         if (Mission.Mode == MissionMode.Deployment && talk.IsKeyPressed)

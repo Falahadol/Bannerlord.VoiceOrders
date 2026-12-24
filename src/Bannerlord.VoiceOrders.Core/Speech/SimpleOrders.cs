@@ -12,6 +12,10 @@ public static class SimpleOrders
     private static readonly Regex Order = BuildOrder();
     private static readonly Regex CrewOrder = new($"^(?:{$"{SiegePhrases.Crew} {Command}".Replace(" ", ",? ")})$", RegexOptions.CultureInvariant);
 
+    private static readonly Regex Troops = new($"^{SiegePhrases.Troops.Replace(" ", ",? ")}$", RegexOptions.CultureInvariant);
+
+    public static bool NamesOnlyTroops(string phrase) => Troops.IsMatch(SpokenText.Normalize(phrase));
+
     public static VoicePlan? Find(string phrase)
     {
         if (SpokenText.IsQuestion(phrase))

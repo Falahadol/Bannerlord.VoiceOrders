@@ -10,6 +10,22 @@ namespace Bannerlord.VoiceOrders.Core.Tests;
 
 public sealed class SimpleOrdersTests
 {
+    [Theory]
+    [InlineData("Первые лучники…", true)]
+    [InlineData("Первые лучники?", true)]
+    [InlineData("Пехота и конница.", true)]
+    [InlineData("Третья группа.", true)]
+    [InlineData("Второй отряд лучников", true)]
+    [InlineData("Все", true)]
+    [InlineData("Все, кроме первых лучников", true)]
+    [InlineData("Лучники, огонь", false)]
+    [InlineData("Те, кто у тарана", false)]
+    [InlineData("Лучники вчера", false)]
+    [InlineData("Огонь", false)]
+    [InlineData("", false)]
+    public void Name_without_an_order_is_told_from_an_order(string phrase, bool isName) =>
+        SimpleOrders.NamesOnlyTroops(phrase).Should().Be(isName);
+
     public static IEnumerable<object[]> Phrases =>
         PhraseSets.Orders.Select(plan => plan.Phrase).Distinct().Select(phrase => new object[] { phrase });
 

@@ -45,7 +45,13 @@ public sealed class SpeechInterpreter
     public Task WarmUpForAnswersAsync() => Task.WhenAll(WarmUpWhisperAsync(), _qwenWarmth.WarmUpAsync(Answers, _qwen.WarmUpForChoicesAsync));
 
     public Task<Interpretation<VoicePlan>> InterpretOrderAsync(Utterance utterance, BattleReport? report, CancellationToken cancellation) =>
-        InterpretAsync(utterance, (phrase, deadline) => PlanAsync(phrase, report, deadline), cancellation);
+        InterpretOrderAsync(utterance, Task.FromResult, report, cancellation);
+
+    public async Task<Interpretation<VoicePlan>> InterpretOrderAsync(Utterance utterance, Func<string, Task<string>> complete, BattleReport? report, CancellationToken cancellation) =>
+        AwaitOrder(await InterpretAsync(
+            utterance,
+            async (phrase, deadline) => await PlanAsync(await complete(phrase).ConfigureAwait(false), report, deadline).ConfigureAwait(false),
+            cancellation).ConfigureAwait(false));
 
     public Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation) =>
         InterpretAsync(utterance, (phrase, deadline) => ChooseAsync(answers, phrase, deadline), cancellation);
@@ -59,7 +65,7 @@ public sealed class SpeechInterpreter
     public async Task<Interpretation<VoicePlan>> InterpretOrderAsync(string phrase, string order, BattleReport? report, CancellationToken cancellation)
     {
         using var deadline = StartDeadline(cancellation);
-        return await AskAsync("Qwen", phrase, PlanAsync(order, report, deadline.Token), cancellation).ConfigureAwait(false);
+        return AwaitOrder(await AskAsync("Qwen", phrase, PlanAsync(order, report, deadline.Token), cancellation).ConfigureAwait(false));
     }
 
     public async Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(string phrase, string answer, IReadOnlyList<string> answers, CancellationToken cancellation)
@@ -69,7 +75,13 @@ public sealed class SpeechInterpreter
     }
 
     private Task<VoicePlan> PlanAsync(string order, BattleReport? report, CancellationToken deadline) =>
-        SimpleOrders.Find(order) is { } plan ? Task.FromResult(plan) : AskQwenAsync(Orders, () => _qwen.PlanAsync(order, report, deadline));
+        FindPlan(order) is { } plan ? Task.FromResult(plan) : AskQwenAsync(Orders, () => _qwen.PlanAsync(order, report, deadline));
+
+    private static VoicePlan? FindPlan(string order) =>
+        SimpleOrders.NamesOnlyTroops(order) ? VoicePlan.OfTroopsAwaitingOrder : SimpleOrders.Find(order);
+
+    private static Interpretation<VoicePlan> AwaitOrder(Interpretation<VoicePlan> interpretation) =>
+        interpretation.Meaning is { AwaitsOrder: true } ? Interpretation<VoicePlan>.Unfinished(interpretation.Phrase, OrderBeginning.Hint) : interpretation;
 
     private Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken deadline) =>
         NumberedAnswers.Find(answers, phrase) is { } choice ? Task.FromResult(choice) : AskQwenAsync(Answers, () => _qwen.ChooseAsync(answers, phrase, deadline));

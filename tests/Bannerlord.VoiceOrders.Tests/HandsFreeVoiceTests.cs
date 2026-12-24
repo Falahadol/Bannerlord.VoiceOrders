@@ -54,6 +54,18 @@ public sealed class HandsFreeVoiceTests : IDisposable
     }
 
     [Fact]
+    public void Troop_named_before_a_pause_gets_the_order_said_after_it()
+    {
+        Say("Приказ, конница…");
+        TickUntil(() => _messages.Contains("Voice Orders: say the order"));
+
+        Say("Стоять!");
+        TickUntil(() => _battle.Orders.Received.Count > 0);
+
+        _battle.Orders.Received.Should().ContainSingle().Which.Formations.Should().Equal(_battle.Cavalry);
+    }
+
+    [Fact]
     public void Model_learns_where_the_troops_are()
     {
         Say("Приказ, кто слева, проскочите к ним за спину.");
