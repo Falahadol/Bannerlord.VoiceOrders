@@ -52,5 +52,10 @@
   {"text": "Все, кроме второй и пятой групп, сомкнуть ряды", "expected": [{"formations": ["All"], "except": ["Group2", "Group5"], "order": "ArrangementCloseOrder"}]},
   {"text": "Всем, кроме второго отряда конницы, спешиться", "expected": [{"formations": ["All"], "except": ["Cavalry2"], "order": "Dismount"}]},
   {"text": "Третья группа, ждите, пока вторая ввяжется в бой, и атакуйте", "expected": [{"formations": ["Group3"], "steps": [{"order": "Charge", "waitFor": {"event": "Engaged", "formation": "Group2"}}]}]},
-  {"text": "Конница, обойди врага справа и ударь, как только пехота вступит в бой", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Right"}, {"order": "Charge", "waitFor": {"event": "Engaged", "formation": "Infantry"}}]}]}
+  {"text": "Конница, обойди врага справа и ударь, как только пехота вступит в бой", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Right"}, {"order": "Charge", "waitFor": {"event": "Engaged", "formation": "Infantry"}}]}]},
+  {"text": "Сначала конница, обойдите их слева, потом пехота, вперёд", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Left"}]}, {"formations": ["Infantry"], "order": "Charge"}]},
+  {"text": "Лучники, сначала отойдите, потом огонь", "expected": [{"formations": ["Ranged"], "steps": [{"order": "FallBack"}, {"order": "FireAtWill"}]}]},
+  {"text": "Первый отряд конницы, обойди их справа, второй, жди", "expected": [{"formations": ["Cavalry1"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Right"}]}, {"formations": ["Cavalry2"], "order": "StandYourGround"}]},
+  {"text": "Первые копейщики, сомкнуть щиты, вторые, в атаку", "expected": [{"formations": ["Infantry1"], "order": "ArrangementCloseOrder"}, {"formations": ["Infantry2"], "order": "Charge"}]},
+  {"text": "Третья группа, огонь, четвёртая, за мной", "expected": [{"formations": ["Group3"], "order": "FireAtWill"}, {"formations": ["Group4"], "order": "FollowMe"}]}
 ]

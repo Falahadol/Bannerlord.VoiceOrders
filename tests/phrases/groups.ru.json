@@ -57,5 +57,10 @@
   {"text": "Все, кроме пехоты, спешиться", "expected": [{"formations": ["Ranged", "Cavalry", "HorseArcher"], "order": "Dismount"}]},
   {"text": "Вторая группа, обойди их слева и ударь, когда первая сойдётся", "expected": [{"formations": ["Group2"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Left"}, {"order": "Charge", "waitFor": {"event": "Engaged", "formation": "Group1"}}]}]},
   {"text": "Первая группа, в атаку, а конница, когда первая группа вступит в бой, ударьте в тыл", "expected": [{"formations": ["Group1"], "order": "Charge"}, {"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Rear", "waitFor": {"event": "Engaged", "formation": "Group1"}}, {"order": "Charge"}]}]},
-  {"text": "Лучники, когда пехота сцепится с врагом, прекратить огонь", "expected": [{"formations": ["Ranged"], "steps": [{"order": "HoldFire", "waitFor": {"event": "Engaged", "formation": "Infantry"}}]}]}
+  {"text": "Лучники, когда пехота сцепится с врагом, прекратить огонь", "expected": [{"formations": ["Ranged"], "steps": [{"order": "HoldFire", "waitFor": {"event": "Engaged", "formation": "Infantry"}}]}]},
+  {"text": "Сначала лучники, огонь", "expected": [{"formations": ["Ranged"], "order": "FireAtWill"}]},
+  {"text": "Сначала пехота, в атаку, потом конница", "expected": [{"formations": ["Infantry"], "order": "Charge"}, {"formations": ["Cavalry"], "order": "Charge"}]},
+  {"text": "Первая пехота, в атаку, вторая, стоять", "expected": [{"formations": ["Infantry1"], "order": "Charge"}, {"formations": ["Infantry2"], "order": "StandYourGround"}]},
+  {"text": "Первая группа лучников, ко мне, вторая, прекратить огонь", "expected": [{"formations": ["Ranged1"], "order": "FollowMe"}, {"formations": ["Ranged2"], "order": "HoldFire"}]},
+  {"text": "Первая группа, назад, вторая, в клин", "expected": [{"formations": ["Group1"], "order": "FallBack"}, {"formations": ["Group2"], "order": "ArrangementVee"}]}
 ]
