@@ -9,14 +9,14 @@ namespace Bannerlord.VoiceOrders;
 
 internal sealed class HandsFreeVoice : IVoice
 {
-    private readonly HandsFreeListening _listening;
+    private readonly MicrophoneSwitch _microphone;
     private readonly CalledOrders _orders;
     private readonly HandsFreeAnswers _answers;
     private ConversationMenu? _menu;
 
-    public HandsFreeVoice(HandsFreeListening listening, SpeechInterpreter interpreter, Keyword keyword)
+    public HandsFreeVoice(MicrophoneSwitch microphone, SpeechInterpreter interpreter, Keyword keyword)
     {
-        _listening = listening;
+        _microphone = microphone;
         _orders = new CalledOrders(interpreter, keyword);
         _answers = new HandsFreeAnswers(interpreter, keyword, GameLog.Show);
     }
@@ -24,8 +24,8 @@ internal sealed class HandsFreeVoice : IVoice
     public void Tick()
     {
         var expected = SpeechExpectation.Current;
-        var now = _listening.Now;
-        var phrases = _listening.Listen(expected != ExpectedSpeech.Nothing);
+        var now = _microphone.Now;
+        var phrases = _microphone.Listen(expected != ExpectedSpeech.Nothing);
 
         if (expected == ExpectedSpeech.Order)
         {
@@ -43,7 +43,7 @@ internal sealed class HandsFreeVoice : IVoice
 
     public void Close()
     {
-        _listening.Close();
+        _microphone.Close();
         _answers.Forget();
     }
 

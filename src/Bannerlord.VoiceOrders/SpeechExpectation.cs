@@ -20,5 +20,7 @@ internal static class SpeechExpectation
         }
     }
 
+    public static bool IsPlaceToSpeak => Conversation.FocusedScreen is not null || Current == ExpectedSpeech.Order;
+
     private static bool IsGamePaused => MBCommon.IsPaused || GameStateManager.Current is { ActiveStateDisabledByUser: true };
 }

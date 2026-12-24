@@ -1,0 +1,23 @@
+<Prefab>
+  <Window>
+    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true" DoNotPassEventsToChildren="true">
+      <Children>
+        <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="28" SuggestedHeight="28" HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="27" MarginBottom="2">
+          <Children>
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteCircle" Color="#2E9E3FFF" IsVisible="@IsOn" />
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteCircle" Color="#8E1B1BFF" IsHidden="@IsOn" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="8" SuggestedHeight="8" MarginLeft="10" MarginTop="4" Sprite="BlankWhiteCircle" Color="#FFFFFFFF" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="8" SuggestedHeight="6" MarginLeft="10" MarginTop="8" Sprite="BlankWhiteSquare" Color="#FFFFFFFF" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="8" SuggestedHeight="8" MarginLeft="10" MarginTop="10" Sprite="BlankWhiteCircle" Color="#FFFFFFFF" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="8" MarginLeft="7" MarginTop="11" Sprite="BlankWhiteSquare" Color="#FFFFFFFF" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="8" MarginLeft="19" MarginTop="11" Sprite="BlankWhiteSquare" Color="#FFFFFFFF" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="14" SuggestedHeight="2" MarginLeft="7" MarginTop="19" Sprite="BlankWhiteSquare" Color="#FFFFFFFF" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="4" MarginLeft="13" MarginTop="21" Sprite="BlankWhiteSquare" Color="#FFFFFFFF" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="5" SuggestedHeight="24" HorizontalAlignment="Center" VerticalAlignment="Center" Rotation="45" PivotX="0.5" PivotY="0.5" Sprite="BlankWhiteSquare" Color="#8E1B1BFF" IsHidden="@IsOn" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="24" HorizontalAlignment="Center" VerticalAlignment="Center" Rotation="45" PivotX="0.5" PivotY="0.5" Sprite="BlankWhiteSquare" Color="#FFFFFFFF" IsHidden="@IsOn" />
+          </Children>
+        </Widget>
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

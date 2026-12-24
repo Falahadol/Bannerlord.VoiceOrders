@@ -21,6 +21,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     private readonly FakeModels _models = new() { QwenAnswer = Charge };
     private readonly List<string> _messages = new();
     private readonly VoiceOrdersMissionBehavior _behavior;
+    private readonly MicrophoneSwitch _switch;
     private readonly HandsFreeVoice _voice;
     private volatile FakeMicrophone? _microphone;
 
@@ -31,7 +32,8 @@ public sealed class HandsFreeVoiceTests : IDisposable
         _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, null, _models.Interpreter).With("Mission", _battle.Mission);
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { _behavior });
         var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show);
-        _voice = new HandsFreeVoice(listening, _models.Interpreter, new Keyword("приказ"));
+        _switch = new MicrophoneSwitch(listening);
+        _voice = new HandsFreeVoice(_switch, _models.Interpreter, new Keyword("приказ"));
     }
 
     public void Dispose()
@@ -51,6 +53,19 @@ public sealed class HandsFreeVoiceTests : IDisposable
 
         _battle.Orders.Received.Should().ContainSingle().Which.Type.Should().Be(OrderType.Charge);
         _messages.Should().Contain("Voice Orders: heard \"Приказ, конница, в атаку.\"");
+    }
+
+    [Fact]
+    public void Order_already_given_is_obeyed_after_the_microphone_goes_off()
+    {
+        Say("Приказ, конница, в атаку.");
+        _voice.Tick();
+
+        _switch.Toggle();
+        TickUntil(() => _battle.Orders.Received.Count > 0);
+
+        _battle.Orders.Received.Should().ContainSingle().Which.Type.Should().Be(OrderType.Charge);
+        _microphone!.IsDisposed.Should().BeTrue();
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using Newtonsoft.Json;
 using TaleWorlds.InputSystem;
 using TaleWorlds.ModuleManager;
 using TaleWorlds.MountAndBlade;
+using TaleWorlds.ScreenSystem;
 
 namespace Bannerlord.VoiceOrders;
 
@@ -22,6 +23,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private ITalkKey? _talkKey;
     private SpeechInterpreter? _interpreter;
     private IVoice? _voice;
+    private MicrophoneControl? _microphoneControl;
     private ConversationWarmUp? _conversationWarmUp;
     private string? _startupProblem;
 
@@ -37,9 +39,19 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
                 new WhisperClient(_http, settings.WhisperUrl),
                 new QwenClient(_http, settings.QwenUrl),
                 InterpretationTimeout);
-            _voice = settings.MicrophoneMode == MicrophoneMode.Keyword
-                ? new HandsFreeVoice(new HandsFreeListening(OpenMicrophone, GameLog.Show), _interpreter, new Keyword(settings.Keyword))
-                : CreateConversationVoice(_interpreter, _talkKey = new KeyboardTalkKey(ReadTalkKey(settings)));
+            var key = new KeyboardTalkKey(ReadTalkKey(settings));
+            if (settings.MicrophoneMode == MicrophoneMode.Keyword)
+            {
+                var microphone = new MicrophoneSwitch(new HandsFreeListening(OpenMicrophone, GameLog.Show));
+                _microphoneControl = new MicrophoneControl(microphone, key, IsTyping, new MicrophoneIcon());
+                _voice = new HandsFreeVoice(microphone, _interpreter, new Keyword(settings.Keyword));
+            }
+            else
+            {
+                _talkKey = key;
+                _voice = CreateConversationVoice(_interpreter, key);
+            }
+
             _conversationWarmUp = new ConversationWarmUp(_interpreter.WarmUpForAnswersAsync);
         }
         catch (Exception exception) when (exception is IOException or JsonException or NotSupportedException or ArgumentException)
@@ -58,6 +70,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     {
         base.OnApplicationTick(dt);
         _conversationWarmUp?.Tick();
+        _microphoneControl?.Tick();
         _voice?.Tick();
     }
 
@@ -84,6 +97,8 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private static PushToTalk CreatePushToTalk(ITalkKey key) => new(key, OpenMicrophone, GameLog.Show);
 
     private static IMicrophone OpenMicrophone(IAudioSink sink) => new Microphone(sink);
+
+    private static bool IsTyping() => ScreenManager.FocusedLayer is { } layer && layer.IsFocusedOnInput();
 
     private static InputKey ReadTalkKey(VoiceOrdersSettings settings) =>
         Enum.TryParse<InputKey>(settings.PushToTalkKey, out var key) && Enum.IsDefined(typeof(InputKey), key)
