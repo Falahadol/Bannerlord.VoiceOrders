@@ -34,7 +34,7 @@ public sealed class QwenClient
     }
 
     public async Task<VoicePlan> PlanAsync(string phrase, CancellationToken cancellation) =>
-        VoicePlan.Parse(await CompleteAsync(phrase, cancellation).ConfigureAwait(false));
+        LostNumbers.Restore(VoicePlan.Parse(await CompleteAsync(phrase, cancellation).ConfigureAwait(false)));
 
     public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
     {

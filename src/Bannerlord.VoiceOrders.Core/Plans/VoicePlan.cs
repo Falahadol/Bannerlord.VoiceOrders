@@ -25,6 +25,15 @@ public sealed class VoicePlan
 
 public sealed class GroupPlan
 {
+    [JsonProperty("to")]
+    public string? To { get; private set; }
+
+    [JsonIgnore]
+    public bool NamesNobody { get; private set; }
+
+    [JsonIgnore]
+    public bool IsKindImplied { get; private set; }
+
     [JsonProperty("formations", Required = Required.Always)]
     public IReadOnlyList<FormationKind> Formations { get; private set; } = [];
 
@@ -35,6 +44,26 @@ public sealed class GroupPlan
     public IReadOnlyList<PlanStep> Steps { get; private set; } = [];
 
     internal static GroupPlan Of(IReadOnlyList<FormationKind> formations, PlanStep step) => new() { Formations = formations, Steps = [step] };
+
+    internal void Name(IReadOnlyList<FormationKind> formations) => Formations = formations;
+
+    internal void NameByNumbers(IReadOnlyList<FormationKind> formations)
+    {
+        Formations = formations;
+        IsKindImplied = true;
+    }
+
+    internal void NameEveryoneExcept(IReadOnlyList<FormationKind> excepted)
+    {
+        Formations = [FormationKind.All];
+        Except = excepted;
+    }
+
+    internal void NameNobody()
+    {
+        NamesNobody = true;
+        Except = [];
+    }
 
     [OnDeserialized]
     private void ReadSpokenRetreat(StreamingContext context) => SpokenRetreat.ReadAsFallBack(Steps);

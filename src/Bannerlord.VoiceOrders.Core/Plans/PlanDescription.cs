@@ -11,7 +11,16 @@ public static class PlanDescription
         group.Except.Count == 0 ? Named(group) : $"{Named(group)} except {string.Join(", ", group.Except)}";
 
     private static string Named(GroupPlan group) =>
-        group.Formations.Count == 0 ? nameof(FormationKind.All) : string.Join(", ", group.Formations);
+        group switch
+        {
+            { NamesNobody: true } => $"\"{group.To}\"",
+            { Formations.Count: 0 } => nameof(FormationKind.All),
+            { IsKindImplied: true } => string.Join(", ", group.Formations.Select(WithReplacement)),
+            _ => string.Join(", ", group.Formations)
+        };
+
+    private static string WithReplacement(FormationKind formation) =>
+        formation.AsGroup() is { } replacement && replacement != formation ? $"{formation} or {replacement}" : formation.ToString();
 
     private static string Describe(GroupPlan group) => $"{group.Addressee()}: {string.Join(" > ", group.Steps.Select(Describe))}";
 

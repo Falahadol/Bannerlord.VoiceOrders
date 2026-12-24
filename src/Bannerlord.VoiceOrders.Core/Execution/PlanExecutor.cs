@@ -61,24 +61,51 @@ public sealed class PlanExecutor
 
     private List<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> Assign(VoicePlan plan)
     {
-        var named = plan.Groups.Where(group => !IsBroad(group)).Select(group => (Group: group, Troops: Named(group))).ToList();
+        foreach (var group in plan.Groups.Where(group => group.NamesNobody))
+        {
+            _report($"{group.Addressee()}: there is no such troop");
+        }
+
+        var groups = plan.Groups.Where(group => !group.NamesNobody).ToList();
+        var named = FindNamed(groups.Where(group => !IsBroad(group)).ToList());
         var movedSeparately = named
             .Where(assignment => assignment.Group.Steps.Any(step => step.Order.ChangesPosition()))
             .SelectMany(assignment => assignment.Troops)
             .ToList();
         var others = _field.CommandedTroops.OfKind(FormationKind.All).Except(movedSeparately).ToList();
-        return plan.Groups.Where(IsBroad).Select(group => (group, WithoutExcepted(group, others))).Concat(named).ToList();
+        return groups.Where(IsBroad).Select(group => (group, WithoutExcepted(group, others))).Concat(named).ToList();
     }
 
     private IReadOnlyList<ITroop> WithoutExcepted(GroupPlan group, IReadOnlyList<ITroop> troops) =>
         troops.Except(group.Except.SelectMany(_field.CommandedTroops.Called)).ToList();
 
-    private IReadOnlyList<ITroop> Named(GroupPlan group)
+    private List<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> FindNamed(IReadOnlyList<GroupPlan> groups)
+    {
+        var occupied = groups.SelectMany(group => WithoutExcepted(group, group.Formations.SelectMany(kind => FindExactly(group, kind)).ToList())).ToList();
+        return groups.Select(group => (group, Named(group, occupied))).ToList();
+    }
+
+    private IReadOnlyList<ITroop> FindExactly(GroupPlan group, FormationKind kind) =>
+        group.IsKindImplied && kind.GroupNumber() is not null ? [] : _field.CommandedTroops.Called(kind);
+
+    private IReadOnlyList<ITroop> FindReplacement(FormationKind kind, List<ITroop> occupied)
+    {
+        var found = kind.AsGroup() is { } replacement ? _field.CommandedTroops.Called(replacement).Except(occupied).ToList() : [];
+        occupied.AddRange(found);
+        return found;
+    }
+
+    private IReadOnlyList<ITroop> Named(GroupPlan group, List<ITroop> occupied)
     {
         var troops = new List<ITroop>();
         foreach (var kind in group.Formations.Distinct())
         {
-            var found = _field.CommandedTroops.Called(kind);
+            var found = FindExactly(group, kind);
+            if (found.Count == 0 && group.IsKindImplied)
+            {
+                found = FindReplacement(kind, occupied);
+            }
+
             if (found.Count == 0)
             {
                 _report($"{kind}: no such troops under your command");
