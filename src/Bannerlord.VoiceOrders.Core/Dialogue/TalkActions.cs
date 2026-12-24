@@ -1,0 +1,30 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Bannerlord.VoiceOrders.Core.Dialogue;
+
+public sealed class TalkActions
+{
+    private readonly IReadOnlyList<TalkOption> _unavailable;
+
+    public TalkActions(IReadOnlyList<TalkOption> options)
+    {
+        Available = options.Where(option => option.Answer.IsAvailable).ToList();
+        _unavailable = options.Where(option => !option.Answer.IsAvailable).ToList();
+    }
+
+    public IReadOnlyList<TalkOption> Available { get; }
+
+    public string Describe()
+    {
+        var lines = new List<string> { "Действия:" };
+        lines.AddRange(Available.Select((option, index) => $"{index + 1}. {option.Answer.Text}"));
+        if (_unavailable.Count > 0)
+        {
+            lines.Add("Сейчас нельзя:");
+            lines.AddRange(_unavailable.Select(option => option.Answer.Hint.Length > 0 ? $"- {option.Answer.Text} ({option.Answer.Hint})" : $"- {option.Answer.Text}"));
+        }
+
+        return string.Join("\n", lines);
+    }
+}
