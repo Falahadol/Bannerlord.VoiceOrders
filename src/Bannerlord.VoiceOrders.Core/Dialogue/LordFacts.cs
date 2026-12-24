@@ -37,6 +37,12 @@ public sealed class LordFacts
 
     public string? HeadingTo { get; set; }
 
+    public string? BesiegedBy { get; set; }
+
+    public string? Besieging { get; set; }
+
+    public EnemyTroop? EnemyNearby { get; set; }
+
     public IReadOnlyList<NewsItem> News { get; set; } = Array.Empty<NewsItem>();
 
     public PlayerFacts Player { get; set; } = new();

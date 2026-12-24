@@ -6,6 +6,8 @@ using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Newtonsoft.Json;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.Core;
 using TaleWorlds.InputSystem;
 using TaleWorlds.ModuleManager;
 using TaleWorlds.MountAndBlade;
@@ -51,6 +53,15 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     {
         base.OnBeforeInitialModuleScreenSetAsRoot();
         GameLog.Show(_startupProblem is null ? "loaded" : $"disabled, {_startupProblem}");
+    }
+
+    protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
+    {
+        base.OnGameStart(game, gameStarterObject);
+        if (gameStarterObject is CampaignGameStarter campaign)
+        {
+            campaign.AddBehavior(new LordMeetingsBehavior());
+        }
     }
 
     protected override void OnApplicationTick(float dt)

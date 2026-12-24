@@ -6,10 +6,15 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 public sealed class LordTalk
 {
     private readonly Action<string> _report;
+    private readonly Action<string> _addOutcome;
     private Question? _question;
     private Passage? _passage;
 
-    public LordTalk(Action<string> report) => _report = report;
+    public LordTalk(Action<string> report, Action<string> addOutcome)
+    {
+        _report = report;
+        _addOutcome = addOutcome;
+    }
 
     public bool IsWaitingForAgreement => _question is not null;
 
@@ -96,6 +101,7 @@ public sealed class LordTalk
             _question = null;
             question.TakeBack();
             _report($"\"{question.Option.Answer.Text}\" is cancelled");
+            _addOutcome($"игрок не подтвердил: «{question.Option.Answer.Text}»");
         }
     }
 
@@ -118,6 +124,11 @@ public sealed class LordTalk
         if (answer.IsAvailable)
         {
             _report($"answering \"{answer.Text}\"");
+            if (Confirmation.QuestionFor(option) is not null)
+            {
+                _addOutcome($"решено: «{answer.Text}»");
+            }
+
             menu.Choose(option);
         }
         else

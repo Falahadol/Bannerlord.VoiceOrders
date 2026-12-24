@@ -58,21 +58,7 @@ public sealed class Keyword
     }
 
     private bool IsKeyword(string heard) =>
-        heard == _keyword || (_keyword.Length >= ShortestWordWithSlips && !IsAnotherForm(heard) && DiffersByOneLetter(heard));
+        heard == _keyword || (_keyword.Length >= ShortestWordWithSlips && !IsAnotherForm(heard) && SpokenWords.DifferByOneLetter(heard, _keyword));
 
     private bool IsAnotherForm(string heard) => heard.StartsWith(_keyword, StringComparison.Ordinal);
-
-    private bool DiffersByOneLetter(string heard)
-    {
-        var shorter = heard.Length < _keyword.Length ? heard : _keyword;
-        var longer = heard.Length < _keyword.Length ? _keyword : heard;
-        if (longer.Length - shorter.Length > 1)
-        {
-            return false;
-        }
-
-        var same = shorter.TakeWhile((letter, index) => letter == longer[index]).Count();
-        var skipped = shorter.Length == longer.Length ? 1 : 0;
-        return string.CompareOrdinal(shorter, same + skipped, longer, same + 1, longer.Length) == 0;
-    }
 }

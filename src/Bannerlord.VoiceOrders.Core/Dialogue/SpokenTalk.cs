@@ -49,11 +49,20 @@ public sealed class SpokenTalk
         {
             Forget();
             _partner = partner;
+            if (partner is not null)
+            {
+                _conversation.Meet(_lord.OpenMemory());
+            }
         }
 
         if (partner is null)
         {
             return;
+        }
+
+        while (_lord.TakeOutcome() is { } outcome)
+        {
+            _conversation.AddOutcome(outcome);
         }
 
         if (!CanTalk)

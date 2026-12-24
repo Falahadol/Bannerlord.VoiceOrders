@@ -9,4 +9,8 @@ public interface IConversationLord
     LordFacts ReadFacts();
 
     LordState ReadState();
+
+    LordMemory? OpenMemory();
+
+    string? TakeOutcome();
 }

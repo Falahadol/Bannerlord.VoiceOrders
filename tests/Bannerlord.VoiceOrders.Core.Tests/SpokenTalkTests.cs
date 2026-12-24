@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
@@ -10,7 +11,7 @@ using Xunit;
 
 namespace Bannerlord.VoiceOrders.Core.Tests;
 
-public sealed class SpokenTalkTests
+public sealed class SpokenTalkTests : IDisposable
 {
     private static readonly TalkOption Work = Option("hero_give_issue", "Есть работа?");
     private static readonly TalkOption Surrender = Option("player_is_leaving_surrender", "Мы сдаёмся.");
@@ -19,6 +20,61 @@ public sealed class SpokenTalkTests
     private readonly FakeModels _models = new() { QwenAnswer = Reply("Терпимо.") };
     private readonly FakeLord _lord = new();
     private readonly List<string> _messages = new();
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, true);
+        }
+    }
+
+    [Fact]
+    public async Task Next_meeting_starts_with_the_memory_of_the_last_one()
+    {
+        var known = new KnownMeetings();
+        _lord.Memory = Open(known, 10);
+        var talk = Start(false);
+        Say(talk, "Дай мне коня.", 1);
+        await Reach(talk, () => _lord.Menu.LordLine == "Терпимо.");
+        _lord.Outcomes.Enqueue("торг сорвался");
+        Part(talk);
+
+        _lord.Meet(Open(known, 13));
+        talk.Tick(Seconds(2));
+        _models.QwenAnswer = Reply("Опять ты.");
+        Say(talk, "Это снова я.", 3);
+        (await Reach(talk, () => _lord.Menu.LordLine == "Опять ты.", 3)).Should().BeTrue();
+
+        _models.LastQuestion.Should().Contain("Прошлая встреча с игроком, 3 дн. назад:")
+            .And.Contain("Игрок: Дай мне коня.").And.Contain("Ты: Терпимо.").And.Contain("Итог: торг сорвался");
+    }
+
+    [Fact]
+    public async Task Save_loaded_in_the_middle_of_an_answer_starts_from_a_clean_page()
+    {
+        var known = new KnownMeetings();
+        var savedBefore = known.Save();
+        _lord.Memory = Open(known, 10);
+        var talk = Start(false);
+        Say(talk, "Дай мне коня.", 1);
+        (await Reach(talk, () => _lord.Menu.LordLine.EndsWith("обдумывает ваши слова"))).Should().BeTrue();
+
+        var loaded = new KnownMeetings(savedBefore);
+        _lord.Meet(Open(loaded, 9));
+        talk.Tick(Seconds(2));
+        talk.Tick(Seconds(3));
+
+        _lord.Menu.LordLine.Should().Be("Что вам угодно?", "the answer belongs to the abandoned campaign");
+        loaded.Save().Should().BeEmpty("the talk has not happened in the loaded save");
+        Open(loaded, 9).Past.DescribeLast().Should().BeEmpty();
+
+        _models.QwenAnswer = Reply("Кто ты?");
+        Say(talk, "Здравствуй.", 4);
+        (await Reach(talk, () => _lord.Menu.LordLine == "Кто ты?", 4)).Should().BeTrue();
+        _models.LastQuestion.Should().NotContain("коня");
+    }
 
     [Theory]
     [InlineData(true)]
@@ -96,6 +152,7 @@ public sealed class SpokenTalkTests
         {
             _models.WhisperFails();
             talk.Hear(Speech, Seconds(second));
+            (await Eventually.IsTrue(() => _models.UnusedTranscripts == 0)).Should().BeTrue("the next speech must not take this transcript");
         }
 
         _models.Hears("Как дела?");
@@ -127,6 +184,15 @@ public sealed class SpokenTalkTests
         return talk;
     }
 
+    private LordMemory Open(KnownMeetings known, double today) => new(new MeetingArchive(_folder), known, "lord_1_1", today, _messages.Add);
+
+    private void Part(SpokenTalk talk)
+    {
+        talk.Tick(Seconds(1));
+        _lord.Partner = null;
+        talk.Tick(Seconds(1));
+    }
+
     private void Say(SpokenTalk talk, string phrase, double startedAt)
     {
         _models.Hears(phrase);
@@ -135,13 +201,28 @@ public sealed class SpokenTalkTests
 
     private sealed class FakeLord : IConversationLord
     {
-        public FakeTalkMenu Menu { get; } = new(Work, Surrender);
+        public FakeTalkMenu Menu { get; private set; } = new(Work, Surrender);
+
+        public LordMemory? Memory { get; set; }
+
+        public Queue<string> Outcomes { get; } = new();
 
         public object? Partner { get; set; } = "лорд";
 
         public int FactsRead { get; private set; }
 
         public int StatesRead { get; private set; }
+
+        public void Meet(LordMemory memory)
+        {
+            Partner = new object();
+            Memory = memory;
+            Menu = new FakeTalkMenu(Work, Surrender);
+        }
+
+        public LordMemory? OpenMemory() => Memory;
+
+        public string? TakeOutcome() => Outcomes.Count > 0 ? Outcomes.Dequeue() : null;
 
         public ITalkMenu? FindMenu() => Menu.IsOpen ? Menu : null;
 

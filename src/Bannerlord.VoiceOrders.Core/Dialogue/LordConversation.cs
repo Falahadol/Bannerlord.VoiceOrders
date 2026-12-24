@@ -18,6 +18,7 @@ public sealed class LordConversation
     private readonly LordTalk _talk;
     private readonly ProblemReports _problems = new();
     private readonly TalkHistory _history = new();
+    private LordMemory? _memory;
     private Request? _request;
 
     public LordConversation(TalkInterpreter interpret, Action<string> report, MicrophoneMode microphone)
@@ -25,7 +26,7 @@ public sealed class LordConversation
         _interpret = interpret;
         _report = report;
         _microphone = microphone;
-        _talk = new LordTalk(report);
+        _talk = new LordTalk(report, _history.AddOutcome);
     }
 
     public bool IsThinking => _request is not null;
@@ -33,6 +34,10 @@ public sealed class LordConversation
     public bool IsWaitingForAgreement => _talk.IsWaitingForAgreement;
 
     private bool HearsOthers => _microphone == MicrophoneMode.Keyword;
+
+    public void Meet(LordMemory? memory) => _memory = memory;
+
+    public void AddOutcome(string outcome) => _history.AddOutcome(outcome);
 
     public void Say(string phrase, ITalkMenu menu, LordFacts facts, LordState state)
     {
@@ -55,6 +60,7 @@ public sealed class LordConversation
 
         if (named is not null)
         {
+            _history.AddPlayer(named.Answer.Text);
             _talk.ChooseNamed(named, menu);
             return;
         }
@@ -85,6 +91,12 @@ public sealed class LordConversation
     {
         StopThinking();
         _talk.Forget();
+        if (_history.Lines.Any(line => line.Speaker != TalkSpeaker.Lord))
+        {
+            _memory?.Keep(_history.Lines.ToList());
+        }
+
+        _memory = null;
         _history.Clear();
     }
 
@@ -104,7 +116,15 @@ public sealed class LordConversation
     {
         var lineBefore = menu.LordLine;
         _history.AddLord(lineBefore);
-        var question = new TalkQuestion(LordBrief.Describe(facts), _history.Describe(), LordBrief.Describe(state), new TalkActions(menu.Options), phrase, _microphone);
+        var question = new TalkQuestion(
+            LordBrief.Describe(facts),
+            _memory?.Past.DescribeLast() ?? "",
+            _history.Describe(),
+            _memory?.Past.DescribeFound(phrase) ?? "",
+            LordBrief.Describe(state),
+            new TalkActions(menu.Options),
+            phrase,
+            _microphone);
         if (!HearsOthers)
         {
             _history.AddPlayer(phrase);

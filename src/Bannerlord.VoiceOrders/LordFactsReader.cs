@@ -36,6 +36,9 @@ internal static class LordFactsReader
             InSettlement = TextOrNull(lord.CurrentSettlement?.Name),
             NearSettlement = TextOrNull(lord.LastKnownClosestSettlement?.Name),
             HeadingTo = lord.IsPrisoner ? null : TextOrNull(lord.PartyBelongedTo?.TargetSettlement?.Name),
+            BesiegedBy = TextOrNull(lord.CurrentSettlement?.SiegeEvent?.BesiegerCamp?.LeaderParty?.Name),
+            Besieging = TextOrNull(lord.PartyBelongedTo?.BesiegedSettlement?.Name),
+            EnemyNearby = FindEnemyNearby(lord),
             News = ReadNews(lord),
             Player = new PlayerFacts
             {
@@ -92,6 +95,33 @@ internal static class LordFactsReader
             .Select(enemy => Text(enemy.Name))
             .ToList()
         ?? new List<string>();
+
+    private static EnemyTroop? FindEnemyNearby(Hero lord)
+    {
+        if (MobileParty.MainParty is not { } player || lord.MapFaction is not { } side)
+        {
+            return null;
+        }
+
+        var ownTroops = lord.PartyBelongedTo is { } own ? CountTroops(own) : 0;
+        var enemies = new List<MobileParty>();
+        var search = MobileParty.StartFindingLocatablesAroundPosition(player.GetPosition2D, player.SeeingRange);
+        while (MobileParty.FindNextLocatable(ref search) is { } party)
+        {
+            if (party != player && party.IsVisible && party.IsLordParty && party.AttachedTo is null && side.IsAtWarWith(party.MapFaction))
+            {
+                enemies.Add(party);
+            }
+        }
+
+        var strongest = enemies.OrderByDescending(CountTroops).FirstOrDefault();
+        return strongest is not null && CountTroops(strongest) >= ownTroops
+            ? new EnemyTroop(Text(strongest.Army?.Name ?? strongest.Name), CountTroops(strongest))
+            : null;
+    }
+
+    private static int CountTroops(MobileParty party) =>
+        party.Army is { } army && army.LeaderParty == party ? army.TotalManCount : party.MemberRoster.TotalManCount;
 
     private static IReadOnlyList<NewsItem> ReadNews(Hero lord)
     {

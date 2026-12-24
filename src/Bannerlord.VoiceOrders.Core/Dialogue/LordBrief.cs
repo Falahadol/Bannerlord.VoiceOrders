@@ -36,6 +36,7 @@ public static class LordBrief
             Line("Твоя семья", List(lord.Family)),
             $"Сейчас: {lord.Date}.",
             $"Ты {DescribePlace(lord)}.",
+            DescribeDanger(lord),
             $"Собеседник: {lord.Player.Name}, клан: {lord.Player.Clan}, ранг {lord.Player.ClanTier}.",
             lord.Player.HasMetLord ? "Вы знакомы." : "Раньше вы не встречались."
         };
@@ -71,6 +72,14 @@ public static class LordBrief
         lord.InSettlement is null && lord.NearSettlement is not null ? $"рядом {lord.NearSettlement}" : null,
         lord.HeadingTo is null || lord.HeadingTo == lord.InSettlement ? null : $"путь держишь в {lord.HeadingTo}");
 
+    private static string DescribeDanger(LordFacts lord) => lord switch
+    {
+        { BesiegedBy: { } besieger } => $"Прямо сейчас вас здесь осаждает враг: {besieger}.",
+        { Besieging: { } target } => $"Прямо сейчас ты осаждаешь {target}.",
+        { EnemyNearby: { } enemy } => $"Прямо сейчас рядом враг: {enemy.Name}, воинов: {enemy.Troops}.",
+        _ => ""
+    };
+
     private static string DescribeCondition(LordState state) => Join(
         state.IsPrisoner ? state.IsPrisonerOfPlayer ? "ты в плену у собеседника" : "ты в плену" : null,
         state.Troops > 0 ? $"воинов в отряде: {state.Troops}" : null,
@@ -94,17 +103,10 @@ public static class LordBrief
             .ThenBy(item => item.DaysAgo)
             .Take(MaxNews)
             .OrderBy(item => item.DaysAgo)
-            .Select(item => $"- {NameDay(item.DaysAgo)}: {PlainText.Shorten(item.Text, MaxNewsLength)}")
+            .Select(item => $"- {PastDay.Name(item.DaysAgo)}: {PlainText.Shorten(item.Text, MaxNewsLength)}")
             .ToList();
         return chosen.Count > 0 ? chosen.Prepend("Новости:") : chosen;
     }
-
-    private static string NameDay(int daysAgo) => daysAgo switch
-    {
-        <= 0 => "сегодня",
-        1 => "вчера",
-        _ => $"{daysAgo} дн. назад"
-    };
 
     private static string NameRelation(int relation) => Relations.First(range => relation >= range.Least).Name;
 

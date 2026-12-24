@@ -57,5 +57,9 @@ public sealed class LordByTalkKeyTests
         public LordFacts ReadFacts() => new() { Name = "Дертерт" };
 
         public LordState ReadState() => new();
+
+        public LordMemory? OpenMemory() => null;
+
+        public string? TakeOutcome() => null;
     }
 }

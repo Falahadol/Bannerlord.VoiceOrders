@@ -18,9 +18,25 @@ public sealed class LordTalkTests
     private static readonly TalkOption Surrender = Option("player_is_leaving_surrender", "Не нападайте! Мы сдаёмся.");
 
     private readonly List<string> _messages = new();
+    private readonly List<string> _outcomes = new();
     private readonly LordTalk _talk;
 
-    public LordTalkTests() => _talk = new LordTalk(_messages.Add);
+    public LordTalkTests() => _talk = new LordTalk(_messages.Add, _outcomes.Add);
+
+    [Theory]
+    [InlineData("Да.", "решено: «Я расторгаю договор.»")]
+    [InlineData("Нет.", "игрок не подтвердил: «Я расторгаю договор.»")]
+    [InlineData("А что взамен?", "игрок не подтвердил: «Я расторгаю договор.»")]
+    public void Answer_to_the_lords_question_leaves_an_outcome(string phrase, string outcome)
+    {
+        var menu = new FakeTalkMenu(Bye, Fire);
+        Decide(menu, Fire);
+        _outcomes.Should().BeEmpty();
+
+        _talk.TryAnswerQuestion(phrase);
+
+        _outcomes.Should().Equal(outcome);
+    }
 
     [Fact]
     public void Reply_without_an_action_replaces_only_the_line()

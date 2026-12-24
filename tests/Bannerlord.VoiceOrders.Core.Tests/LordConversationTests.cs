@@ -221,7 +221,7 @@ public sealed class LordConversationTests
         var http = new HttpClient(server);
         var url = new Uri("http://models.test/");
         var interpreter = new SpeechInterpreter(new WhisperClient(http, url), new QwenClient(http, url), TimeSpan.FromSeconds(30));
-        var question = new TalkQuestion("О тебе: Дертерт.", "", "", new TalkActions(_menu.Options), "Есть работа?", microphone);
+        var question = new TalkQuestion("О тебе: Дертерт.", "", "", "", "", new TalkActions(_menu.Options), "Есть работа?", microphone);
 
         var result = await interpreter.InterpretTalkAsync(question, CancellationToken.None);
 

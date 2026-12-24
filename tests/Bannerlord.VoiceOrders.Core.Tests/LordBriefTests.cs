@@ -46,6 +46,17 @@ public sealed class LordBriefTests
     }
 
     [Fact]
+    public void Nearest_danger_is_told()
+    {
+        var enemy = new EnemyTroop("Армия Дертерта", 640);
+
+        LordBrief.Describe(new LordFacts { EnemyNearby = enemy }).Should().Contain("Прямо сейчас рядом враг: Армия Дертерта, воинов: 640.");
+        LordBrief.Describe(new LordFacts { Besieging = "Саргот", EnemyNearby = enemy }).Should().Contain("Прямо сейчас ты осаждаешь Саргот.");
+        LordBrief.Describe(new LordFacts { BesiegedBy = "Армия Дертерта", EnemyNearby = enemy }).Should()
+            .Contain("Прямо сейчас вас здесь осаждает враг: Армия Дертерта.").And.NotContain("рядом враг", "it is the same enemy");
+    }
+
+    [Fact]
     public void Current_state_is_told_apart()
     {
         var state = new LordState { Troops = 87, IsWounded = true, Enemies = new[] { "Баттания" }, PlayerRealm = "Стургия", IsPlayerMercenary = true, PlayerTroops = 54, Relation = -10 };
