@@ -271,15 +271,45 @@ internal sealed class GroupRun
         var free = _troops.Except(stopped).ToList();
         if (stopped.Count > 0)
         {
-            var gate = _field.Siege!.ClosedInnerGate!;
-            _field.Siege.Destroy(stopped, gate);
-            _works.Add(new SiegeWork(OrderKind.Destroy, gate, stopped, true));
+            BreakThrough(_field.Siege!.ClosedInnerGate!, stopped);
         }
 
         if (free.Count > 0)
         {
             _field.Issue(free, OrderKind.Charge);
         }
+    }
+
+    private void BreakThrough(ISiegeObject gate, IReadOnlyList<ITroop> troops)
+    {
+        var shooters = troops.Where(troop => troop.IsShooter()).ToList();
+        var breakers = troops.Except(shooters).ToList();
+        if (breakers.Count == 0)
+        {
+            (breakers, shooters) = (shooters, breakers);
+        }
+
+        _field.Siege!.Destroy(breakers, gate);
+        _works.Add(new SiegeWork(OrderKind.Destroy, gate, breakers, true, shooters));
+        if (shooters.Count > 0)
+        {
+            StandWithinRange(shooters, gate.Position);
+        }
+    }
+
+    private void StandWithinRange(IReadOnlyList<ITroop> shooters, FieldVector target)
+    {
+        var here = shooters.Center();
+        var range = shooters.MissileRange();
+        if (here.DistanceTo(target) <= range)
+        {
+            _field.Issue(shooters, OrderKind.StandYourGround);
+            return;
+        }
+
+        var facing = (target - here).DirectionOr(shooters.Facing());
+        var fromLeftToRight = shooters.OrderBy(troop => troop.Position.Dot(facing.Right)).ToList();
+        _field.FormUp(fromLeftToRight, target - facing * (range * RouteToEnemy.ShareOfMissileRange), facing, false);
     }
 
     private bool IsStoppedByTheInnerGate(ITroop troop) =>
@@ -338,11 +368,17 @@ internal sealed class GroupRun
         foreach (var work in _works.ToList())
         {
             var troops = work.Troops.Intersect(_troops).ToList();
+            var shooters = work.Shooters.Intersect(_troops).ToList();
             if (work.IsDone)
             {
                 _works.Remove(work);
                 _isAnyWorkDone = true;
-                GoOnAfter(work, troops);
+                GoOnAfter(work, troops.Concat(shooters).ToList());
+            }
+            else if (troops.Count == 0 && shooters.Count > 0)
+            {
+                _works.Remove(work);
+                BreakThrough(work.Object, shooters);
             }
             else if (troops.Count == 0)
             {

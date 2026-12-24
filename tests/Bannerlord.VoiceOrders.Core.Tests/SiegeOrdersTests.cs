@@ -1125,6 +1125,97 @@ public sealed class SiegeOrdersTests
         _field.Orders[0].Object.Should().BeSameAs(inner);
     }
 
+    [Theory]
+    [InlineData(FormationKind.Ranged)]
+    [InlineData(FormationKind.HorseArcher)]
+    public void Shooters_shoot_until_the_others_have_broken_the_inner_gate(FormationKind kind)
+    {
+        var shooters = new FakeTroop(kind, 10, 0) { MissileRange = 120 };
+        var cavalry = new FakeTroop(FormationKind.Cavalry, -10, 0);
+        _field.Own.Remove(_archers);
+        _field.Own.AddRange(new[] { shooters, cavalry });
+        var inner = AddInnerGate();
+
+        Start("All", Charge);
+        Wait(10);
+
+        _field.Orders.Should().HaveCount(2);
+        VerifyOrder(0, OrderKind.Destroy, _infantry, cavalry);
+        VerifyOrder(1, OrderKind.StandYourGround, shooters);
+
+        inner.State = SiegeObjectState.Destroyed;
+        Wait(1);
+
+        _field.Orders.Should().HaveCount(3);
+        VerifyOrder(2, OrderKind.Charge, _infantry, cavalry, shooters);
+    }
+
+    [Fact]
+    public void Distant_shooters_come_within_range_of_the_inner_gate()
+    {
+        _archers.MissileRange = 50;
+        _archers.Position = new FieldVector(0, -40);
+        AddInnerGate();
+
+        Start("All", Charge);
+
+        var approach = _field.Orders.Last();
+        approach.Call.Should().Be(nameof(IBattlefield.FormUp));
+        approach.Troops.Should().Equal(_archers);
+        approach.Point.DistanceTo(new FieldVector(0, 65)).Should().BeLessThan(0.1f);
+    }
+
+    [Theory]
+    [InlineData(120)]
+    [InlineData(0)]
+    public void Archers_called_alone_break_the_inner_gate(float range)
+    {
+        _archers.MissileRange = range;
+        var inner = AddInnerGate();
+
+        Start("Ranged", Charge);
+
+        VerifyOnly(nameof(ISiege.Destroy), inner, _archers);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Shooters_break_the_inner_gate_when_nobody_else_is_left(bool areOthersDead)
+    {
+        _archers.MissileRange = 150;
+        var inner = AddInnerGate();
+        Start("All", Charge);
+
+        if (areOthersDead)
+        {
+            _infantry.UnitCount = 0;
+        }
+        else
+        {
+            Start("Infantry", """{"order":"FallBack"}""");
+        }
+
+        Wait(5);
+        inner.State = SiegeObjectState.Destroyed;
+        Wait(1);
+
+        _field.Orders.Where(order => order.Troops.SequenceEqual(new[] { _archers })).Select(order => order.Order)
+            .Should().Equal(OrderKind.StandYourGround, OrderKind.Destroy, OrderKind.Charge);
+        _messages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Direct_order_to_break_the_gate_is_for_the_shooters_too()
+    {
+        _archers.MissileRange = 150;
+        var inner = AddInnerGate();
+
+        Start("All", Step("Destroy", "Gate"));
+
+        VerifyOnly(nameof(ISiege.Destroy), inner, _infantry, _archers);
+    }
+
     [Fact]
     public void Attack_after_the_ram_breaks_the_inner_gate_too()
     {
@@ -1190,6 +1281,12 @@ public sealed class SiegeOrdersTests
         issued.Object.Should().BeSameAs(siegeObject);
         issued.Troops.Should().Equal(troops);
         _messages.Should().Equal(messages);
+    }
+
+    private void VerifyOrder(int index, OrderKind order, params ITroop[] troops)
+    {
+        _field.Orders[index].Order.Should().Be(order);
+        _field.Orders[index].Troops.Should().Equal(troops);
     }
 
     private void VerifyStandsAt(ISiegeObject siegeObject, params ITroop[] troops)

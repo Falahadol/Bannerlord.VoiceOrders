@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Battle;
@@ -7,12 +8,13 @@ namespace Bannerlord.VoiceOrders.Core.Execution;
 
 internal sealed class SiegeWork
 {
-    public SiegeWork(OrderKind order, ISiegeObject siegeObject, IReadOnlyList<ITroop> troops, bool endsWithCharge = false)
+    public SiegeWork(OrderKind order, ISiegeObject siegeObject, IReadOnlyList<ITroop> troops, bool endsWithCharge = false, IReadOnlyList<ITroop>? shooters = null)
     {
         Order = order;
         Object = siegeObject;
         Troops = troops;
         EndsWithCharge = endsWithCharge;
+        Shooters = shooters ?? Array.Empty<ITroop>();
     }
 
     public OrderKind Order { get; }
@@ -22,6 +24,8 @@ internal sealed class SiegeWork
     public IReadOnlyList<ITroop> Troops { get; }
 
     public bool EndsWithCharge { get; }
+
+    public IReadOnlyList<ITroop> Shooters { get; }
 
     public bool IsDone => IsDoneAt(Order, Object);
 
