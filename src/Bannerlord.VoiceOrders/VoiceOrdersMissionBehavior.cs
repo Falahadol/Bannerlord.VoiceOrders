@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Execution;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Plans;
 using Bannerlord.VoiceOrders.Core.Speech;
 using TaleWorlds.Core;
@@ -17,18 +18,20 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 {
     private readonly PushToTalk? _talk;
     private readonly SpeechInterpreter _interpreter;
+    private readonly OrderJournal _journal;
     private readonly MissionBattlefield _battlefield;
     private readonly PlanExecutor _executor;
     private readonly CancellationTokenSource _missionEnd = new();
     private readonly Queue<SpokenOrder> _spokenOrders = new();
     private OrderController? _watchedOrders;
 
-    public VoiceOrdersMissionBehavior(Mission mission, PushToTalk? talk, SpeechInterpreter interpreter)
+    public VoiceOrdersMissionBehavior(Mission mission, PushToTalk? talk, SpeechInterpreter interpreter, OrderJournal journal)
     {
         _battlefield = new MissionBattlefield(mission);
         _executor = new PlanExecutor(_battlefield, GameLog.Show);
         _talk = talk;
         _interpreter = interpreter;
+        _journal = journal;
     }
 
     public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
@@ -64,6 +67,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         WatchOrdersGivenByHand();
         ObeySpokenOrders();
         _executor.Tick(Mission.CurrentTime);
+        _journal.Write();
     }
 
     public void Hear(Func<BattleReport?, CancellationToken, Task<Interpretation<VoicePlan>?>> interpret) =>
@@ -124,18 +128,24 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 
         if (interpretation.Meaning is not { } plan)
         {
-            GameLog.Show(interpretation.Problem!);
+            Refuse(interpretation, interpretation.Problem!);
             return;
         }
 
         if (plan.Groups.Count == 0)
         {
-            GameLog.Show("this is not an order");
+            Refuse(interpretation, "this is not an order");
             return;
         }
 
         GameLog.Show(plan.Describe());
-        _executor.Start(plan, order.PointedAt, Mission.CurrentTime, order.PointedObject);
+        _executor.Start(plan, order.PointedAt, Mission.CurrentTime, order.PointedObject, reason => _journal.NotDone(interpretation, reason));
+    }
+
+    private void Refuse(Interpretation<VoicePlan> order, string reason)
+    {
+        GameLog.Show(reason);
+        _journal.NotDone(order, reason);
     }
 
     private void WatchOrdersGivenByHand()

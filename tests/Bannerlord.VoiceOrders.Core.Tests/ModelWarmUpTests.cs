@@ -6,6 +6,8 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
@@ -81,6 +83,18 @@ public sealed class ModelWarmUpTests
         _requests.Clear();
 
         await WarmUp(false);
+
+        _requests.Should().Equal(QwenPath);
+    }
+
+    [Fact]
+    public async Task Talk_with_a_lord_displaces_the_instructions_for_orders()
+    {
+        await WarmUp(true);
+        await _interpreter.InterpretTalkAsync(new TalkQuestion("", "", "", new TalkActions([]), "Как дела?", MicrophoneMode.Keyword), CancellationToken.None);
+        _requests.Clear();
+
+        await WarmUp(true);
 
         _requests.Should().Equal(QwenPath);
     }

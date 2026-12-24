@@ -23,6 +23,8 @@ public sealed class HandsFreeListening
 
     public TimeSpan Now => _clock.Elapsed;
 
+    public bool IsBroken { get; private set; }
+
     public IReadOnlyList<SpokenPhrase> Listen(bool isSpeechExpected)
     {
         if (!isSpeechExpected)
@@ -32,10 +34,10 @@ public sealed class HandsFreeListening
         }
 
         var session = _session ??= Open();
-        if (session.Status is { } status && status != _lastReport)
+        if (session.Status is { } status)
         {
-            _lastReport = status;
-            _report(status);
+            IsBroken = session.IsBroken;
+            Report(status);
         }
 
         return session.TakePhrases();
@@ -47,6 +49,15 @@ public sealed class HandsFreeListening
         {
             _session = null;
             SwitchInBackground(session.Stop);
+        }
+    }
+
+    private void Report(string status)
+    {
+        if (status != _lastReport)
+        {
+            _lastReport = status;
+            _report(status);
         }
     }
 
@@ -65,8 +76,13 @@ public sealed class HandsFreeListening
         private readonly ConcurrentQueue<SpokenPhrase> _phrases = new();
         private volatile IMicrophone? _microphone;
         private volatile string? _status;
+        private volatile Exception? _startFailure;
 
-        public string? Status => _microphone?.Failure is { } failure ? Unavailable(failure) : _status;
+        public string? Status => Failure is { } failure ? $"microphone is unavailable: {failure.Message}" : _status;
+
+        public bool IsBroken => Failure is not null;
+
+        private Exception? Failure => _microphone?.Failure ?? _startFailure;
 
         public void Start(Func<IAudioSink, IMicrophone> createMicrophone, Func<TimeSpan> clock)
         {
@@ -79,7 +95,7 @@ public sealed class HandsFreeListening
             }
             catch (Exception exception)
             {
-                _status = Unavailable(exception);
+                _startFailure = exception;
             }
         }
 
@@ -95,7 +111,5 @@ public sealed class HandsFreeListening
 
             return phrases;
         }
-
-        private static string Unavailable(Exception reason) => $"microphone is unavailable: {reason.Message}";
     }
 }

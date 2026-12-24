@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
@@ -22,7 +23,7 @@ public sealed class SpeechExpectationTests : IDisposable
         var http = new HttpClient(new StubServer());
         var interpreter = new SpeechInterpreter(new WhisperClient(http, url), new QwenClient(http, url), TimeSpan.FromSeconds(1));
         var talk = new PushToTalk(new FakeTalkKey(), sink => new FakeMicrophone(sink), _ => { });
-        var behavior = new VoiceOrdersMissionBehavior(_battle.Mission, talk, interpreter).With("Mission", _battle.Mission);
+        var behavior = new VoiceOrdersMissionBehavior(_battle.Mission, talk, interpreter, new OrderJournal(_ => { }, () => default)).With("Mission", _battle.Mission);
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { behavior });
     }
 

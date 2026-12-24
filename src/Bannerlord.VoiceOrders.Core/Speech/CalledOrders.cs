@@ -40,9 +40,12 @@ public sealed class CalledOrders
             return null;
         }
 
-        return found.Meaning is { } order
-            ? await _interpreter.InterpretOrderAsync(found.Phrase, order, report, cancellation).ConfigureAwait(false)
-            : Interpretation<VoicePlan>.Failed(found.Phrase, found.Problem!);
+        return found switch
+        {
+            { Meaning: { } order } => await _interpreter.InterpretOrderAsync(found.Phrase, order, report, cancellation).ConfigureAwait(false),
+            { IsUnfinished: true } => Interpretation<VoicePlan>.Unfinished(found.Phrase, found.Problem!),
+            _ => Interpretation<VoicePlan>.Failed(found.Phrase, found.Problem!)
+        };
     }
 
     private async Task<Interpretation<string>?> FindOrderAsync(Task previous, SpokenPhrase phrase, CancellationToken cancellation)
@@ -79,7 +82,7 @@ public sealed class CalledOrders
         {
             case "":
                 _calledAt = phrase.EndedAt;
-                return Interpretation<string>.Failed(text, "say the order");
+                return Interpretation<string>.Unfinished(text, "say the order");
             case { } order:
                 return Interpretation<string>.Understood(text, order);
             default:

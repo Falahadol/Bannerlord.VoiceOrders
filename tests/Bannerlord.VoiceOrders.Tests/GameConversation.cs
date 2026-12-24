@@ -6,6 +6,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Conversation;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Map.MapConversation;
+using TaleWorlds.Core;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.Library;
@@ -16,7 +17,9 @@ namespace Bannerlord.VoiceOrders.Tests;
 
 internal sealed class GameConversation : IDisposable
 {
-    private readonly ConversationManager _manager = Internals.CreateWithoutEngine<ConversationManager>().With("IsConversationInProgress", true);
+    private readonly ConversationManager _manager = Internals.CreateWithoutEngine<ConversationManager>()
+        .With("IsConversationInProgress", true)
+        .With("_conversationAgents", new List<IAgent>());
     private readonly MissionConversationVM _screen = Internals.CreateWithoutEngine<MissionConversationVM>();
     private readonly MapConversationVM _map = Internals.CreateWithoutEngine<MapConversationVM>();
 
