@@ -34,8 +34,7 @@ public sealed class QwenClient
         _endpoint = new Uri(serverUrl, "/v1/chat/completions");
     }
 
-    public async Task<VoicePlan> PlanAsync(string phrase, CancellationToken cancellation) =>
-        LostNumbers.Restore(VoicePlan.Parse(await CompleteAsync(phrase, cancellation).ConfigureAwait(false)));
+    public static VoicePlan ReadPlan(string answer) => LostNumbers.Restore(VoicePlan.Parse(answer));
 
     public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
     {

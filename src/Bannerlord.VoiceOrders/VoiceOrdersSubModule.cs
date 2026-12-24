@@ -2,10 +2,12 @@ using System;
 using System.IO;
 using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Newtonsoft.Json;
 using TaleWorlds.InputSystem;
+using TaleWorlds.Library;
 using TaleWorlds.ModuleManager;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.ScreenSystem;
@@ -16,10 +18,13 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
 {
     private const string ModuleId = "Bannerlord.VoiceOrders";
     private const string SettingsFileName = "settings.json";
+    private const string JournalFileName = "VoiceOrdersNotDone.txt";
+    private const long MaxJournalBytes = 1024 * 1024;
 
     private static readonly TimeSpan InterpretationTimeout = TimeSpan.FromSeconds(20);
 
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false });
+    private readonly JournalFile _journalFile = new(FindJournalPath, MaxJournalBytes, GameLog.Show);
     private ITalkKey? _talkKey;
     private SpeechInterpreter? _interpreter;
     private IVoice? _voice;
@@ -72,6 +77,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         _conversationWarmUp?.Tick();
         _microphoneControl?.Tick();
         _voice?.Tick();
+        _journalFile.Tick();
     }
 
     protected override void OnSubModuleUnloaded()
@@ -87,7 +93,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         if (_voice is not null && _interpreter is { } interpreter && !GameNetwork.IsMultiplayer)
         {
             var talk = _talkKey is null ? null : CreatePushToTalk(_talkKey);
-            mission.AddMissionBehavior(new VoiceOrdersMissionBehavior(mission, talk, interpreter));
+            mission.AddMissionBehavior(new VoiceOrdersMissionBehavior(mission, talk, interpreter, new OrderJournal(_journalFile.Write, () => DateTime.Now)));
         }
     }
 
@@ -97,6 +103,9 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private static PushToTalk CreatePushToTalk(ITalkKey key) => new(key, OpenMicrophone, GameLog.Show);
 
     private static IMicrophone OpenMicrophone(IAudioSink sink) => new Microphone(sink);
+
+    private static string FindJournalPath() =>
+        new PlatformFilePath(new PlatformDirectoryPath(PlatformFileType.User, ""), JournalFileName).FileFullPath;
 
     private static bool IsTyping() => ScreenManager.FocusedLayer is { } layer && layer.IsFocusedOnInput();
 

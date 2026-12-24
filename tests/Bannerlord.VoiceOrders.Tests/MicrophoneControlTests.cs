@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
 using TaleWorlds.MountAndBlade;
@@ -20,7 +21,7 @@ public sealed class MicrophoneControlTests : IDisposable
     public MicrophoneControlTests()
     {
         _battle.LetThePlayerCommand();
-        var behavior = new VoiceOrdersMissionBehavior(_battle.Mission, null, new FakeModels().Interpreter).With("Mission", _battle.Mission);
+        var behavior = new VoiceOrdersMissionBehavior(_battle.Mission, null, new FakeModels().Interpreter, new OrderJournal(_ => { }, () => default)).With("Mission", _battle.Mission);
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { behavior });
         _control = new MicrophoneControl(_microphone, _key, () => _isTyping, _icon);
     }
