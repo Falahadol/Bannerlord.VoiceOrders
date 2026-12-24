@@ -4,6 +4,7 @@ using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
+using Bannerlord.VoiceOrders.Sieges;
 using Newtonsoft.Json;
 using TaleWorlds.InputSystem;
 using TaleWorlds.ModuleManager;
@@ -72,6 +73,11 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         {
             var talk = _talkKey is null ? null : CreatePushToTalk(_talkKey);
             mission.AddMissionBehavior(new VoiceOrdersMissionBehavior(mission, talk, interpreter));
+        }
+
+        if (!GameNetwork.IsMultiplayer)
+        {
+            mission.AddMissionBehavior(new SiegeWatchBehavior(_ => false));
         }
     }
 
