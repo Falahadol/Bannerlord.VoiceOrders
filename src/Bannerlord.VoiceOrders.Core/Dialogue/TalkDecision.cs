@@ -1,4 +1,5 @@
 using System.Linq;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -6,6 +7,7 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public sealed class TalkDecision
 {
+    private const string ToLordField = "toLord";
     private const string AsksField = "asks";
     private const string ActionField = "action";
     private const string ReplyField = "reply";
@@ -15,12 +17,17 @@ public sealed class TalkDecision
     private const int MaxAsksLength = 200;
     private const int MaxReplyLength = 300;
 
-    private TalkDecision(TalkOption? action, string reply, int mood)
+    private static readonly TalkDecision ToSomeoneElse = new(false, null, "", 0);
+
+    private TalkDecision(bool isToLord, TalkOption? action, string reply, int mood)
     {
+        IsToLord = isToLord;
         Action = action;
         Reply = reply;
         Mood = mood;
     }
+
+    public bool IsToLord { get; }
 
     public TalkOption? Action { get; }
 
@@ -28,23 +35,37 @@ public sealed class TalkDecision
 
     public int Mood { get; }
 
-    public static JObject SchemaFor(TalkActions actions) => new()
+    public static JObject SchemaFor(TalkActions actions, MicrophoneMode microphone)
     {
-        ["type"] = "object",
-        ["properties"] = new JObject
+        var fields = new JObject
         {
             [AsksField] = new JObject { ["type"] = "string", ["maxLength"] = MaxAsksLength },
             [ActionField] = OneOf(NoAction, actions.Available.Count),
             [ReplyField] = new JObject { ["type"] = "string", ["maxLength"] = MaxReplyLength },
             [MoodField] = OneOf(-GreatestMood, GreatestMood)
-        },
-        ["required"] = new JArray(AsksField, ActionField, ReplyField, MoodField),
-        ["additionalProperties"] = false
-    };
+        };
+        if (microphone == MicrophoneMode.Keyword)
+        {
+            fields.AddFirst(new JProperty(ToLordField, new JObject { ["type"] = "boolean" }));
+        }
+
+        return new JObject
+        {
+            ["type"] = "object",
+            ["properties"] = fields,
+            ["required"] = new JArray(fields.Properties().Select(field => field.Name)),
+            ["additionalProperties"] = false
+        };
+    }
 
     public static TalkDecision Parse(string json, TalkActions actions)
     {
         var answer = JObject.Parse(json);
+        if (answer[ToLordField] is JValue { Type: JTokenType.Boolean } toLord && !toLord.Value<bool>())
+        {
+            return ToSomeoneElse;
+        }
+
         var asks = PlainText.From(ReadText(answer, AsksField));
         var action = ReadNumber(answer, ActionField, NoAction, actions.Available.Count);
         var reply = PlainText.Shorten(PlainText.From(ReadText(answer, ReplyField)), MaxReplyLength);
@@ -52,11 +73,11 @@ public sealed class TalkDecision
 
         if (action == NoAction)
         {
-            return reply.Length > 0 ? new TalkDecision(null, reply, mood) : throw Unusable(json, "neither acts nor replies");
+            return reply.Length > 0 ? new TalkDecision(true, null, reply, mood) : throw Unusable(json, "neither acts nor replies");
         }
 
         return asks.Length > 0
-            ? new TalkDecision(actions.Available[action - 1], "", mood)
+            ? new TalkDecision(true, actions.Available[action - 1], "", mood)
             : throw Unusable(json, "acts without the player's request");
     }
 

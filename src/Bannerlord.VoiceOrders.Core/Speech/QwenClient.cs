@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -17,14 +18,19 @@ public sealed class QwenClient
 {
     private const int MaxPlanTokens = 700;
     private const int MaxChoiceTokens = 20;
-    private const int MaxTalkTokens = 300;
     private const string ChoiceField = "option";
     private const int NoAnswer = 0;
+    private const int MaxTalkTokens = 300;
 
     private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
     private static readonly string PlanSchema = ReadResource("plan-schema.json");
     private static readonly string AnswerPrompt = ReadResource("answer-prompt.txt");
-    private static readonly string TalkPrompt = ReadResource("talk-prompt.txt");
+
+    private static readonly Dictionary<MicrophoneMode, string> TalkPrompts = new()
+    {
+        [MicrophoneMode.PushToTalk] = ReadResource("talk-prompt.txt") + ReadResource("talk-prompt-talk-key.txt"),
+        [MicrophoneMode.Keyword] = ReadResource("talk-prompt.txt") + ReadResource("talk-prompt-hands-free.txt")
+    };
 
     private readonly HttpClient _http;
     private readonly Uri _endpoint;
@@ -57,8 +63,8 @@ public sealed class QwenClient
 
     public async Task<TalkDecision> TalkAsync(TalkQuestion question, CancellationToken cancellation)
     {
-        var schema = TalkDecision.SchemaFor(question.Actions);
-        var content = await AskAsync(TalkPrompt, question.Describe(), "talk", schema, MaxTalkTokens, cancellation).ConfigureAwait(false);
+        var schema = TalkDecision.SchemaFor(question.Actions, question.Microphone);
+        var content = await AskAsync(TalkPrompts[question.Microphone], question.Describe(), "talk", schema, MaxTalkTokens, cancellation).ConfigureAwait(false);
         return TalkDecision.Parse(content, question.Actions);
     }
 

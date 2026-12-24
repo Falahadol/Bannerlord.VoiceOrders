@@ -35,14 +35,22 @@ public static class LordBrief
             Line("Земли твоего клана", List(lord.ClanLands)),
             Line("Твоя семья", List(lord.Family)),
             $"Сейчас: {lord.Date}.",
-            $"Ты {DescribeSituation(lord)}.",
-            $"Собеседник: {DescribePlayer(lord.Player)}.",
-            $"{(lord.Player.HasMetLord ? "Вы знакомы" : "Раньше вы не встречались")}. Твоё отношение к нему: {NameRelation(lord.Player.Relation)} ({lord.Player.Relation}). Между вами {(lord.Player.IsAtWarWithLord ? "война" : "мир")}.",
-            lord.Enemies.Count > 0 ? $"Твоя сторона воюет, враги: {List(lord.Enemies)}." : "Твоя сторона ни с кем не воюет."
+            $"Ты {DescribePlace(lord)}.",
+            $"Собеседник: {lord.Player.Name}, клан: {lord.Player.Clan}, ранг {lord.Player.ClanTier}.",
+            lord.Player.HasMetLord ? "Вы знакомы." : "Раньше вы не встречались."
         };
         lines.AddRange(DescribeNews(lord.News));
-        return string.Join("\n", lines.Where(line => line.Length > 0));
+        return JoinLines(lines);
     }
+
+    public static string Describe(LordState state) => JoinLines(new[]
+    {
+        "Справка на этот миг:",
+        Line("О тебе", DescribeCondition(state)),
+        $"Собеседник {DescribeService(state)}, воинов с ним: {state.PlayerTroops}.",
+        $"Твоё отношение к нему: {NameRelation(state.Relation)} ({state.Relation}). Между вами {(state.IsAtWarWithPlayer ? "война" : "мир")}.",
+        state.Enemies.Count > 0 ? $"Твоя сторона воюет, враги: {List(state.Enemies)}." : "Твоя сторона ни с кем не воюет."
+    });
 
     private static string DescribeLord(LordFacts lord) => Join(
         lord.Name,
@@ -58,25 +66,23 @@ public static class LordBrief
             .Where(trait => trait.Value != 0)
             .Select(trait => (trait.Value > 0 ? TraitNames[trait.Key].Positive : TraitNames[trait.Key].Negative) + (Math.Abs(trait.Value) >= StrongTrait ? " (сильно)" : "")));
 
-    private static string DescribeSituation(LordFacts lord) => Join(
-        lord.IsPrisoner ? lord.IsPrisonerOfPlayer ? "в плену у собеседника" : "в плену" : null,
+    private static string DescribePlace(LordFacts lord) => Join(
         lord.InSettlement is null ? "в поле" : $"в поселении {lord.InSettlement}",
         lord.InSettlement is null && lord.NearSettlement is not null ? $"рядом {lord.NearSettlement}" : null,
-        lord.HeadingTo is null || lord.HeadingTo == lord.InSettlement ? null : $"путь держишь в {lord.HeadingTo}",
-        lord.Troops > 0 ? $"воинов в отряде: {lord.Troops}" : null,
-        lord.IsWounded ? "ранен" : null);
+        lord.HeadingTo is null || lord.HeadingTo == lord.InSettlement ? null : $"путь держишь в {lord.HeadingTo}");
 
-    private static string DescribePlayer(PlayerFacts player) => Join(
-        player.Name,
-        $"клан: {player.Clan}, ранг {player.ClanTier}",
-        player switch
-        {
-            { Realm: null } => "никому не служит",
-            { IsRealmLeader: true } => $"правитель, королевство: {player.Realm}",
-            { IsMercenary: true } => $"наёмник, королевство: {player.Realm}",
-            _ => $"вассал, королевство: {player.Realm}"
-        },
-        $"воинов с ним: {player.Troops}");
+    private static string DescribeCondition(LordState state) => Join(
+        state.IsPrisoner ? state.IsPrisonerOfPlayer ? "ты в плену у собеседника" : "ты в плену" : null,
+        state.Troops > 0 ? $"воинов в отряде: {state.Troops}" : null,
+        state.IsWounded ? "ты ранен" : null);
+
+    private static string DescribeService(LordState state) => state switch
+    {
+        { PlayerRealm: null } => "никому не служит",
+        { IsPlayerRealmLeader: true } => $"правитель, королевство: {state.PlayerRealm}",
+        { IsPlayerMercenary: true } => $"наёмник, королевство: {state.PlayerRealm}",
+        _ => $"вассал, королевство: {state.PlayerRealm}"
+    };
 
     private static IEnumerable<string> DescribeNews(IReadOnlyList<NewsItem> news)
     {
@@ -106,6 +112,8 @@ public static class LordBrief
 
     private static string List(IReadOnlyList<string> names) =>
         names.Count > MaxListed ? $"{string.Join(", ", names.Take(MaxListed))} и другие" : string.Join(", ", names);
+
+    private static string JoinLines(IEnumerable<string> lines) => string.Join("\n", lines.Where(line => line.Length > 0));
 
     private static string Join(params string?[] parts) => string.Join(", ", parts.Where(part => part is not null));
 }

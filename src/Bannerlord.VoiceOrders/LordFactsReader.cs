@@ -18,7 +18,6 @@ internal static class LordFactsReader
     {
         var clan = lord.Clan;
         var realm = clan?.Kingdom;
-        var party = lord.PartyBelongedTo;
         return new LordFacts
         {
             Name = Text(lord.Name),
@@ -36,33 +35,35 @@ internal static class LordFactsReader
             Date = ReadDate(CampaignTime.Now),
             InSettlement = TextOrNull(lord.CurrentSettlement?.Name),
             NearSettlement = TextOrNull(lord.LastKnownClosestSettlement?.Name),
-            HeadingTo = lord.IsPrisoner ? null : TextOrNull(party?.TargetSettlement?.Name),
-            Troops = lord.IsPrisoner ? 0 : party?.MemberRoster.TotalManCount ?? 0,
+            HeadingTo = lord.IsPrisoner ? null : TextOrNull(lord.PartyBelongedTo?.TargetSettlement?.Name),
+            News = ReadNews(lord),
+            Player = new PlayerFacts
+            {
+                Name = Text(Hero.MainHero.Name),
+                Clan = Text(Clan.PlayerClan.Name),
+                ClanTier = Clan.PlayerClan.Tier,
+                HasMetLord = lord.HasMet
+            }
+        };
+    }
+
+    public static LordState ReadState(Hero lord)
+    {
+        var player = Hero.MainHero;
+        var realm = player.Clan.Kingdom;
+        return new LordState
+        {
+            Troops = lord.IsPrisoner ? 0 : lord.PartyBelongedTo?.MemberRoster.TotalManCount ?? 0,
             IsWounded = lord.IsWounded,
             IsPrisoner = lord.IsPrisoner,
             IsPrisonerOfPlayer = lord.IsPrisoner && lord.PartyBelongedToAsPrisoner == PartyBase.MainParty,
             Enemies = ReadEnemies(lord.MapFaction),
-            News = ReadNews(lord),
-            Player = ReadPlayer(lord)
-        };
-    }
-
-    private static PlayerFacts ReadPlayer(Hero lord)
-    {
-        var player = Hero.MainHero;
-        var realm = player.Clan.Kingdom;
-        return new PlayerFacts
-        {
-            Name = Text(player.Name),
-            Clan = Text(player.Clan.Name),
-            ClanTier = player.Clan.Tier,
-            Realm = TextOrNull(realm?.Name),
-            IsRealmLeader = realm is not null && realm.Leader == player,
-            IsMercenary = player.Clan.IsUnderMercenaryService,
-            Troops = MobileParty.MainParty?.MemberRoster.TotalManCount ?? 0,
-            HasMetLord = lord.HasMet,
+            PlayerRealm = TextOrNull(realm?.Name),
+            IsPlayerRealmLeader = realm is not null && realm.Leader == player,
+            IsPlayerMercenary = player.Clan.IsUnderMercenaryService,
+            PlayerTroops = MobileParty.MainParty?.MemberRoster.TotalManCount ?? 0,
             Relation = (int)lord.GetRelationWithPlayer(),
-            IsAtWarWithLord = lord.MapFaction?.IsAtWarWith(player.MapFaction) ?? false
+            IsAtWarWithPlayer = lord.MapFaction?.IsAtWarWith(player.MapFaction) ?? false
         };
     }
 

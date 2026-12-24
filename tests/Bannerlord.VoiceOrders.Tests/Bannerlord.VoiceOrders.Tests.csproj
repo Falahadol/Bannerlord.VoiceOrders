@@ -6,6 +6,7 @@
     <GameBinaries>$(GameFolder)\bin\Win64_Shipping_Client</GameBinaries>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Bannerlord.VoiceOrders.Core.Tests\FakeTalkMenu.cs" LinkBase="Shared" />
     <PackageReference Include="FluentAssertions" Version="7.2.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="System.Numerics.Vectors" Version="4.4.0" />

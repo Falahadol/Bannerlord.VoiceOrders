@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
@@ -21,13 +22,14 @@ public sealed class LordConversationTests
     private static readonly TalkOption Work = Option("hero_give_issue", "Есть работа?");
     private static readonly TalkOption Surrender = Option("player_is_leaving_surrender", "Мы сдаёмся.");
     private static readonly LordFacts Facts = new() { Name = "Дертерт" };
+    private static readonly LordState State = new() { Relation = 12 };
 
     private readonly ConcurrentQueue<(TalkQuestion Question, CancellationToken Cancellation, TaskCompletionSource<Interpretation<TalkDecision>> Answer)> _requests = new();
     private readonly List<string> _messages = new();
     private readonly FakeTalkMenu _menu = new(Work, Surrender);
-    private readonly LordConversation _conversation;
+    private LordConversation _conversation;
 
-    public LordConversationTests() => _conversation = new LordConversation(Interpret, _messages.Add);
+    public LordConversationTests() => _conversation = new LordConversation(Interpret, _messages.Add, MicrophoneMode.PushToTalk);
 
     [Fact]
     public void Lord_thinks_and_then_replies()
@@ -49,8 +51,17 @@ public sealed class LordConversationTests
 
         var next = Say("А почему?");
 
-        next.Describe().Should().EndWith($"Беседа до этого:\nТы: {FirstLine}\nИгрок: Как дела?\nТы: Терпимо.\n\nФраза игрока: «А почему?»");
-        next.Describe().Should().StartWith("О тебе: Дертерт").And.Contain("1. Есть работа?");
+        next.Describe().Should().Contain($"Беседа до этого:\nТы: {FirstLine}\nИгрок: Как дела?\nТы: Терпимо.\n");
+    }
+
+    [Fact]
+    public void Changing_parts_follow_the_conversation()
+    {
+        var question = Say("Как дела?").Describe();
+
+        var parts = new[] { "О тебе: Дертерт", "Беседа до этого:", "Справка на этот миг:", "1. Есть работа?", "Фраза игрока: «Как дела?»" };
+        parts.Select(part => question.IndexOf(part, StringComparison.Ordinal)).Should().BeInAscendingOrder("the server rereads everything after the first change").And.NotContain(-1);
+        question.Should().EndWith(parts.Last());
     }
 
     [Fact]
@@ -61,7 +72,7 @@ public sealed class LordConversationTests
         Complete(Interpretation<TalkDecision>.Failed("Как дела?", "Qwen did not answer within 20 s"));
 
         _menu.LordLine.Should().Be(FirstLine);
-        _messages.Should().Equal("Qwen did not answer within 20 s");
+        _messages.Should().Equal("heard \"Как дела?\"", "Qwen did not answer within 20 s");
     }
 
     [Fact]
@@ -100,7 +111,7 @@ public sealed class LordConversationTests
         Answer(2, "");
         _menu.Chosen.Should().BeEmpty();
 
-        _conversation.Say("Да.", _menu, Facts);
+        _conversation.Say("Да.", _menu, Facts, State);
 
         _menu.Chosen.Should().Equal(Surrender);
         _requests.Should().BeEmpty("agreement needs no model");
@@ -111,14 +122,96 @@ public sealed class LordConversationTests
     [InlineData("Мы сдаемся")]
     public void Named_answer_is_chosen_as_before(string phrase)
     {
-        _conversation.Say(phrase, _menu, Facts);
+        _conversation.Say(phrase, _menu, Facts, State);
 
         _menu.Chosen.Should().Equal(Surrender);
         _requests.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Request_carries_the_prompt_and_the_schema()
+    public void Line_comes_back_after_another_layer_covered_the_conversation()
+    {
+        Say("Как дела?");
+        _menu.IsOpen = false;
+
+        _conversation.Tick(null);
+
+        _menu.LordLine.Should().Be(FirstLine, "the game shows the same line again");
+    }
+
+    [Fact]
+    public void Words_to_someone_else_leave_no_trace()
+    {
+        KeepMicrophoneOn();
+        Say("Мам, я потом поем.");
+        Ignore();
+
+        _menu.LordLine.Should().Be(FirstLine);
+        _messages.Should().BeEmpty();
+        Say("Как дела?").Describe().Should().NotContain("поем");
+    }
+
+    [Fact]
+    public void Words_to_someone_else_do_not_lose_the_question_to_the_lord()
+    {
+        KeepMicrophoneOn();
+        Say("Как дела?");
+        _requests.TryPeek(out var question);
+        Say("Поставь чайник.");
+        question.Cancellation.IsCancellationRequested.Should().BeTrue();
+        _requests.TryDequeue(out _);
+
+        _requests.TryPeek(out var chat);
+        chat.Answer.SetResult(NotToLord(chat.Question));
+        SpinWait.SpinUntil(
+            () =>
+            {
+                _conversation.Tick(_menu);
+                return _requests.Count == 2;
+            },
+            TimeSpan.FromSeconds(10)).Should().BeTrue();
+        _requests.TryDequeue(out _);
+        Answer(0, "Терпимо.");
+
+        _menu.LordLine.Should().Be("Терпимо.");
+        _messages.Should().Equal("heard \"Как дела?\"");
+    }
+
+    [Fact]
+    public void Words_to_someone_else_do_not_cancel_the_lords_question()
+    {
+        KeepMicrophoneOn();
+        Say("Ладно, твоя взяла.");
+        Answer(2, "");
+        var asked = _menu.LordLine;
+
+        Say("Поставь чайник.");
+        Ignore();
+        _menu.LordLine.Should().Be(asked);
+        _conversation.Say("Да.", _menu, Facts, State);
+
+        _menu.Chosen.Should().Equal(Surrender);
+    }
+
+    [Fact]
+    public void Talk_to_the_lord_takes_his_question_back()
+    {
+        KeepMicrophoneOn();
+        Say("Ладно, твоя взяла.");
+        Answer(2, "");
+
+        Say("Подожди, а что со мной будет?");
+        Answer(0, "Плен.");
+        _conversation.Say("Да.", _menu, Facts, State);
+
+        _menu.Chosen.Should().BeEmpty();
+        _menu.LordLine.Should().StartWith("Плен.");
+    }
+
+    [Theory]
+    [InlineData(MicrophoneMode.PushToTalk, "коротко удивись", "Микрофон включён всегда")]
+    [InlineData(MicrophoneMode.Keyword, "Микрофон включён всегда", "коротко удивись")]
+    public async Task Request_carries_the_prompt_and_the_schema(MicrophoneMode microphone, string expectedRule, string otherRule)
     {
         var server = new StubServer();
         const string path = "/v1/chat/completions";
@@ -128,16 +221,20 @@ public sealed class LordConversationTests
         var http = new HttpClient(server);
         var url = new Uri("http://models.test/");
         var interpreter = new SpeechInterpreter(new WhisperClient(http, url), new QwenClient(http, url), TimeSpan.FromSeconds(30));
-        var question = new TalkQuestion("О тебе: Дертерт.", new TalkActions(_menu.Options), "", "Есть работа?");
+        var question = new TalkQuestion("О тебе: Дертерт.", "", "", new TalkActions(_menu.Options), "Есть работа?", microphone);
 
         var result = await interpreter.InterpretTalkAsync(question, CancellationToken.None);
 
         result.Meaning!.Action.Should().Be(Work);
         var request = JObject.Parse(server.LastRequestTo(path));
-        request.SelectToken("messages[0].content")!.Value<string>().Should().Contain("asks, action, reply, mood");
+        request.SelectToken("messages[0].content")!.Value<string>().Should().Contain("asks, action, reply, mood").And.Contain(expectedRule).And.NotContain(otherRule);
         request.SelectToken("messages[1].content")!.Value<string>().Should().Be(question.Describe());
         request.SelectToken("response_format.json_schema.schema.properties.action.enum")!.Values<int>().Should().Equal(0, 1, 2);
     }
+
+    private static Interpretation<TalkDecision> NotToLord(TalkQuestion question) => Interpretation<TalkDecision>.Understood(
+        question.Phrase,
+        TalkDecision.Parse("""{"toLord":false,"asks":"","action":0,"reply":"","mood":0}""", question.Actions));
 
     private static TalkOption Option(string id, string text) => new(id, new AnswerOption(text, true, ""));
 
@@ -148,10 +245,18 @@ public sealed class LordConversationTests
         return answer.Task;
     }
 
+    private void KeepMicrophoneOn() => _conversation = new LordConversation(Interpret, _messages.Add, MicrophoneMode.Keyword);
+
+    private void Ignore()
+    {
+        _requests.TryPeek(out var request).Should().BeTrue();
+        Complete(NotToLord(request.Question));
+    }
+
     private TalkQuestion Say(string phrase)
     {
         var expected = _requests.Count + 1;
-        _conversation.Say(phrase, _menu, Facts);
+        _conversation.Say(phrase, _menu, Facts, State);
         SpinWait.SpinUntil(() => _requests.Count == expected, TimeSpan.FromSeconds(10)).Should().BeTrue();
         return _requests.Last().Question;
     }

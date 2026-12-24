@@ -8,17 +8,5 @@ public sealed class PlayerFacts
 
     public int ClanTier { get; set; }
 
-    public string? Realm { get; set; }
-
-    public bool IsRealmLeader { get; set; }
-
-    public bool IsMercenary { get; set; }
-
-    public int Troops { get; set; }
-
     public bool HasMetLord { get; set; }
-
-    public int Relation { get; set; }
-
-    public bool IsAtWarWithLord { get; set; }
 }

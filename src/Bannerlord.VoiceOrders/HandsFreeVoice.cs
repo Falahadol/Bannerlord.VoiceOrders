@@ -12,6 +12,7 @@ internal sealed class HandsFreeVoice : IVoice
     private readonly HandsFreeListening _listening;
     private readonly CalledOrders _orders;
     private readonly HandsFreeAnswers _answers;
+    private readonly SpokenTalk _talk;
     private ConversationMenu? _menu;
 
     public HandsFreeVoice(HandsFreeListening listening, SpeechInterpreter interpreter, Keyword keyword)
@@ -19,6 +20,7 @@ internal sealed class HandsFreeVoice : IVoice
         _listening = listening;
         _orders = new CalledOrders(interpreter, keyword);
         _answers = new HandsFreeAnswers(interpreter, keyword, GameLog.Show);
+        _talk = SpokenTalk.HandsFree(new ConversationLord(), interpreter, keyword, GameLog.Show);
     }
 
     public void Tick()
@@ -33,7 +35,14 @@ internal sealed class HandsFreeVoice : IVoice
             phrases = Array.Empty<SpokenPhrase>();
         }
 
-        if (_menu is not { IsOpen: true })
+        _talk.Tick(now);
+        if (_talk.CanTalk)
+        {
+            TellTheLord(phrases);
+            _menu = null;
+            phrases = Array.Empty<SpokenPhrase>();
+        }
+        else if (_menu is not { IsOpen: true })
         {
             _menu = ConversationMenu.Find(() => Conversation.FocusedScreen);
         }
@@ -45,6 +54,15 @@ internal sealed class HandsFreeVoice : IVoice
     {
         _listening.Close();
         _answers.Forget();
+        _talk.Forget();
+    }
+
+    private void TellTheLord(IEnumerable<SpokenPhrase> phrases)
+    {
+        foreach (var phrase in phrases)
+        {
+            _talk.Hear(phrase.Speech, phrase.StartedAt);
+        }
     }
 
     private void HearOrders(IReadOnlyList<SpokenPhrase> phrases)

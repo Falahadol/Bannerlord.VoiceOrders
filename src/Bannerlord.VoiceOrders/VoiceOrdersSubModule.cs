@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Newtonsoft.Json;
@@ -76,7 +77,10 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     }
 
     private static ConversationVoice CreateConversationVoice(SpeechInterpreter interpreter, ITalkKey key) =>
-        new(CreatePushToTalk(key), async (utterance, answers, cancellation) => await interpreter.InterpretAnswerAsync(utterance, answers, cancellation));
+        new(
+            CreatePushToTalk(key),
+            async (utterance, answers, cancellation) => await interpreter.InterpretAnswerAsync(utterance, answers, cancellation),
+            SpokenTalk.WithTalkKey(new ConversationLord(), interpreter, GameLog.Show));
 
     private static PushToTalk CreatePushToTalk(ITalkKey key) => new(key, OpenMicrophone, GameLog.Show);
 

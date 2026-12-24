@@ -26,10 +26,8 @@ public sealed class LordBriefTests
             Date = "лето, 12-й день, 1087 год, день",
             NearSettlement = "Оритан",
             HeadingTo = "Саргот",
-            Troops = 87,
-            Enemies = new[] { "Баттания" },
             News = new[] { new NewsItem("<a href=\"x\">Тибо</a> взят в плен.", 5, NewsCircle.Family) },
-            Player = new PlayerFacts { Name = "Игрок", Clan = "Вороны", ClanTier = 2, Realm = "Стургия", IsMercenary = true, Troops = 54, HasMetLord = true, Relation = -10 }
+            Player = new PlayerFacts { Name = "Игрок", Clan = "Вороны", ClanTier = 2, HasMetLord = true }
         };
 
         LordBrief.Describe(lord).Should().Be(string.Join(
@@ -40,20 +38,41 @@ public sealed class LordBriefTests
             "Земли твоего клана: Саргот.",
             "Твоя семья: жена Лизенна, сын Тибо.",
             "Сейчас: лето, 12-й день, 1087 год, день.",
-            "Ты в поле, рядом Оритан, путь держишь в Саргот, воинов в отряде: 87.",
-            "Собеседник: Игрок, клан: Вороны, ранг 2, наёмник, королевство: Стургия, воинов с ним: 54.",
-            "Вы знакомы. Твоё отношение к нему: неприязнь (-10). Между вами мир.",
-            "Твоя сторона воюет, враги: Баттания.",
+            "Ты в поле, рядом Оритан, путь держишь в Саргот.",
+            "Собеседник: Игрок, клан: Вороны, ранг 2.",
+            "Вы знакомы.",
             "Новости:",
             "- 5 дн. назад: Тибо взят в плен."));
     }
 
     [Fact]
+    public void Current_state_is_told_apart()
+    {
+        var state = new LordState { Troops = 87, IsWounded = true, Enemies = new[] { "Баттания" }, PlayerRealm = "Стургия", IsPlayerMercenary = true, PlayerTroops = 54, Relation = -10 };
+
+        LordBrief.Describe(state).Should().Be(string.Join(
+            "\n",
+            "Справка на этот миг:",
+            "О тебе: воинов в отряде: 87, ты ранен.",
+            "Собеседник наёмник, королевство: Стургия, воинов с ним: 54.",
+            "Твоё отношение к нему: неприязнь (-10). Между вами мир.",
+            "Твоя сторона воюет, враги: Баттания."));
+    }
+
+    [Fact]
+    public void Captive_without_troops_and_enemies()
+    {
+        var state = LordBrief.Describe(new LordState { IsPrisoner = true, IsPrisonerOfPlayer = true });
+
+        state.Should().Contain("О тебе: ты в плену у собеседника.").And.Contain("никому не служит").And.Contain("ни с кем не воюет");
+    }
+
+    [Fact]
     public void Unknown_is_left_out()
     {
-        var brief = LordBrief.Describe(new LordFacts { Name = "Дертерт", InSettlement = "Саргот", HeadingTo = "Саргот", IsPrisoner = true, IsPrisonerOfPlayer = true });
+        var brief = LordBrief.Describe(new LordFacts { Name = "Дертерт", InSettlement = "Саргот", HeadingTo = "Саргот" });
 
-        brief.Should().Contain("Ты в плену у собеседника, в поселении Саргот.").And.Contain("никому не служит").And.Contain("ни с кем не воюет");
+        brief.Should().Contain("Ты в поселении Саргот.");
         brief.Should().NotContain("Новости").And.NotContain("Характер").And.NotContain("правитель").And.NotContain("семья");
     }
 

@@ -15,6 +15,7 @@ public sealed class LordTalk
 
     public void Follow(TalkDecision decision, ITalkMenu menu)
     {
+        CancelQuestion();
         Forget();
         if (!menu.IsOpen)
         {
@@ -26,7 +27,7 @@ public sealed class LordTalk
         }
         else if (Confirmation.QuestionFor(option) is { } question)
         {
-            _question = new Question(menu, option, menu.LordLine);
+            _question = new Question(menu, option, menu.LordLine, question);
             menu.LordLine = question;
         }
         else
@@ -48,29 +49,31 @@ public sealed class LordTalk
             return false;
         }
 
-        _question = null;
-        if (!question.Menu.IsOpen)
+        if (question.Menu.IsOpen && !Confirmation.IsYes(phrase))
         {
-            ReportChangedAnswers();
-            return true;
+            CancelQuestion();
+            return Confirmation.IsNo(phrase);
         }
 
-        if (Confirmation.IsYes(phrase))
+        _question = null;
+        if (question.Menu.IsOpen)
         {
             Choose(question.Option, question.Menu);
-            return true;
+        }
+        else
+        {
+            ReportChangedAnswers();
         }
 
-        question.Menu.LordLine = question.LineBefore;
-        _report($"\"{question.Option.Answer.Text}\" is cancelled");
-        return Confirmation.IsNo(phrase);
+        return true;
     }
 
     public void Tick(ITalkMenu? current)
     {
-        if (_question is { Menu.IsOpen: false })
+        if (_question is { Menu.IsOpen: false } unseen)
         {
             _question = null;
+            unseen.TakeBack();
         }
 
         if (_passage is { } passage && current is { IsOpen: true } && current != passage.From)
@@ -84,6 +87,16 @@ public sealed class LordTalk
     {
         _question = null;
         _passage = null;
+    }
+
+    private void CancelQuestion()
+    {
+        if (_question is { } question)
+        {
+            _question = null;
+            question.TakeBack();
+            _report($"\"{question.Option.Answer.Text}\" is cancelled");
+        }
     }
 
     private void Choose(TalkOption option, ITalkMenu menu)
@@ -130,18 +143,28 @@ public sealed class LordTalk
 
     private sealed class Question
     {
-        public Question(ITalkMenu menu, TalkOption option, string lineBefore)
+        private readonly string _lineBefore;
+        private readonly string _line;
+
+        public Question(ITalkMenu menu, TalkOption option, string lineBefore, string line)
         {
             Menu = menu;
             Option = option;
-            LineBefore = lineBefore;
+            _lineBefore = lineBefore;
+            _line = line;
         }
 
         public ITalkMenu Menu { get; }
 
         public TalkOption Option { get; }
 
-        public string LineBefore { get; }
+        public void TakeBack()
+        {
+            if (Menu.LordLine == _line)
+            {
+                Menu.LordLine = _lineBefore;
+            }
+        }
     }
 
     private sealed class Passage

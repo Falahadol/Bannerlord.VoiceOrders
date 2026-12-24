@@ -36,7 +36,7 @@ public sealed class ConversationVoiceTests : IDisposable
                 return _microphones[_microphones.Count - 1];
             },
             GameLog.Show);
-        _voice = new ConversationVoice(talk, Interpret);
+        _voice = new ConversationVoice(talk, Interpret, SpokenTalk.WithTalkKey(new ConversationLord(), new FakeModels().Interpreter, GameLog.Show));
     }
 
     public void Dispose()

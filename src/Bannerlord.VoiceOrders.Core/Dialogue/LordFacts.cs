@@ -37,16 +37,6 @@ public sealed class LordFacts
 
     public string? HeadingTo { get; set; }
 
-    public int Troops { get; set; }
-
-    public bool IsWounded { get; set; }
-
-    public bool IsPrisoner { get; set; }
-
-    public bool IsPrisonerOfPlayer { get; set; }
-
-    public IReadOnlyList<string> Enemies { get; set; } = Array.Empty<string>();
-
     public IReadOnlyList<NewsItem> News { get; set; } = Array.Empty<NewsItem>();
 
     public PlayerFacts Player { get; set; } = new();

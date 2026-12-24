@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Settings;
 using FluentAssertions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -39,11 +40,22 @@ public sealed class TalkDecisionTests
     [Fact]
     public void Schema_offers_only_available_numbers_and_asks_for_the_request_first()
     {
-        var schema = TalkDecision.SchemaFor(_actions);
+        var schema = TalkDecision.SchemaFor(_actions, MicrophoneMode.PushToTalk);
 
         schema.SelectToken("properties.action.enum")!.Values<int>().Should().Equal(0, 1, 2);
         schema.SelectToken("properties.mood.enum")!.Values<int>().Should().Equal(-2, -1, 0, 1, 2);
         ((JObject)schema["properties"]!).Properties().Select(property => property.Name).Should().Equal("asks", "action", "reply", "mood");
+    }
+
+    [Fact]
+    public void Always_open_microphone_makes_the_model_name_the_listener_first()
+    {
+        var schema = TalkDecision.SchemaFor(_actions, MicrophoneMode.Keyword);
+
+        ((JObject)schema["properties"]!).Properties().Select(property => property.Name).Should().Equal("toLord", "asks", "action", "reply", "mood");
+        schema["required"]!.Values<string>().Should().Contain("toLord");
+        TalkDecision.Parse("""{"toLord":false,"asks":"","action":0,"reply":"","mood":0}""", _actions).IsToLord.Should().BeFalse();
+        TalkDecision.Parse("""{"toLord":true,"asks":"","action":0,"reply":"Да.","mood":0}""", _actions).IsToLord.Should().BeTrue();
     }
 
     [Theory]
