@@ -14,6 +14,8 @@ public static class PlanDescription
         group switch
         {
             { NamesNobody: true } => $"\"{group.To}\"",
+            { CrewOf: { } siegeObject } when group.Formations.Contains(FormationKind.All) => $"crew of {Describe(siegeObject)}",
+            { CrewOf: { } siegeObject } => $"{string.Join(", ", group.Formations)} from the crew of {Describe(siegeObject)}",
             { Formations.Count: 0 } => nameof(FormationKind.All),
             { IsKindImplied: true } => string.Join(", ", group.Formations.Select(WithReplacement)),
             _ => string.Join(", ", group.Formations)
@@ -30,11 +32,22 @@ public static class PlanDescription
         return details.Length == 0 ? step.Order.ToString() : $"{step.Order} ({details})";
     }
 
+    private static string Describe(PlanObject siegeObject)
+    {
+        var every = siegeObject.Every ? "every " : "";
+        return siegeObject.Side is { } side ? $"{every}{side} {siegeObject.Kind}" : $"{every}{siegeObject.Kind}";
+    }
+
     private static IEnumerable<string> Details(PlanStep step)
     {
         if (step.Target is { } target)
         {
             yield return $"{target.Side} {target.Formation}";
+        }
+
+        if (step.Object is { } siegeObject)
+        {
+            yield return Describe(siegeObject);
         }
 
         if (step.Approach is { } approach)

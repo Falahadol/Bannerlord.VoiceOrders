@@ -17,6 +17,7 @@ public sealed class QwenClient
 {
     private const int MaxPlanTokens = 700;
     private const int MaxChoiceTokens = 20;
+    private const int MaxWarmUpTokens = 1;
     private const string ChoiceField = "option";
     private const int NoAnswer = 0;
 
@@ -49,6 +50,12 @@ public sealed class QwenClient
 
         return number == NoAnswer ? AnswerChoice.None : AnswerChoice.Of(number - 1);
     }
+
+    public Task WarmUpForPlansAsync(CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, "", "plan", JObject.Parse(PlanSchema), MaxWarmUpTokens, cancellation);
+
+    public Task WarmUpForChoicesAsync(CancellationToken cancellation) =>
+        AskAsync(AnswerPrompt, "", "choice", ChoiceSchema(1), MaxWarmUpTokens, cancellation);
 
     public Task<string> CompleteAsync(string phrase, CancellationToken cancellation) =>
         AskAsync(SystemPrompt, phrase, "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);

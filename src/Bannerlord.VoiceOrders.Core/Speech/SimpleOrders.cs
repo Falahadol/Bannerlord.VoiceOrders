@@ -6,25 +6,36 @@ namespace Bannerlord.VoiceOrders.Core.Speech;
 
 public static class SimpleOrders
 {
-    private const string Everyone = "(?<All>все|всем)";
+    internal const string Everyone = "(?<All>все|всем)";
 
+    private static readonly string Command = OrderWords.AnyOf(OrderWords.Commands.Select(words => $"(?<{words.Key}>{words.Value}(?: {words.Value})*)"));
     private static readonly Regex Order = BuildOrder();
+    private static readonly Regex CrewOrder = new($"^(?:{$"{SiegePhrases.Crew} {Command}".Replace(" ", ",? ")})$", RegexOptions.CultureInvariant);
 
     public static VoicePlan? Find(string phrase)
     {
-        if (SpokenText.IsQuestion(phrase) || Order.Match(SpokenText.Normalize(phrase)) is not { Success: true } match)
+        if (SpokenText.IsQuestion(phrase))
         {
             return null;
         }
 
-        return VoicePlan.Of(TroopNames.FoundIn(match), OrderWords.Commands.Keys.Single(order => match.Groups[order.ToString()].Success), phrase);
+        var normalized = SpokenText.Normalize(phrase);
+        if (Order.Match(normalized) is { Success: true } match)
+        {
+            return VoicePlan.Of(TroopNames.FoundIn(match), CommandIn(match), phrase);
+        }
+
+        return CrewOrder.Match(normalized) is { Success: true } called
+            ? VoicePlan.Of(GroupPlan.OfCrew(SiegePhrases.ObjectIn(called), PlanStep.Of(CommandIn(called), phrase)))
+            : SiegePhrases.Find(normalized, phrase);
     }
+
+    private static OrderKind CommandIn(Match match) => OrderWords.Commands.Keys.Single(order => match.Groups[order.ToString()].Success);
 
     private static Regex BuildOrder()
     {
-        var command = OrderWords.AnyOf(OrderWords.Commands.Select(words => $"(?<{words.Key}>{words.Value}(?: {words.Value})*)"));
         var troops = $"(?:{Everyone}|(?<All>войско)|{TroopNames.Existing.OneOrSeveral})";
-        var phrase = $"(?:{troops} )?{command}|{command}{TroopNames.Comma}{troops}|{command} {Everyone}";
+        var phrase = $"(?:{troops} )?{Command}|{Command}{TroopNames.Comma}{troops}|{Command} {Everyone}";
         return new Regex($"^(?:{phrase.Replace(" ", ",? ")})$", RegexOptions.CultureInvariant);
     }
 }

@@ -35,6 +35,20 @@ internal sealed class RecordingOrderController : OrderController
             new GameOrder(nameof(SetOrderWithTwoPositions), orderType) { Points = new[] { position1.AsVec2, position2.AsVec2 } },
             () => base.SetOrderWithTwoPositions(orderType, position1, position2));
 
+    public override void SetOrderWithOrderableObject(IOrderable target)
+    {
+        Received.Add(new GameOrder(nameof(SetOrderWithOrderableObject), target.GetOrder(SelectedFormations[0].Team.Side))
+        {
+            Object = target,
+            Formations = SelectedFormations.ToList(),
+            IsVoiced = AreGesturesEnabled(),
+            IsIssuing = IsIssuing()
+        });
+        var gestures = BackupAndDisableGesturesEnabled();
+        base.SetOrderWithOrderableObject(target);
+        RestoreGesturesEnabled(gestures);
+    }
+
     private void Record(GameOrder order, Action letTheGameCheckTheOrder)
     {
         order.Formations = SelectedFormations.ToList();
@@ -67,6 +81,8 @@ internal sealed class GameOrder
     public Agent? Agent { get; set; }
 
     public Formation? Target { get; set; }
+
+    public IOrderable? Object { get; set; }
 
     public IReadOnlyList<Vec2> Points { get; set; } = Array.Empty<Vec2>();
 

@@ -25,7 +25,14 @@ public enum OrderKind
     LookAtEnemy,
     LookAtDirection,
     AIControlOn,
-    AIControlOff
+    AIControlOff,
+    Man,
+    Leave,
+    Destroy,
+    CloseGate,
+    OpenGate,
+    Guard,
+    ShootAt
 }
 
 public enum FormationKind
@@ -73,6 +80,26 @@ public enum Approach
     Left,
     Right,
     Rear
+}
+
+public enum SiegeObjectKind
+{
+    Ram,
+    SiegeTower,
+    Ladder,
+    Gate,
+    Ballista,
+    Catapult,
+    Trebuchet,
+    Stones,
+    SiegeEngine
+}
+
+public enum Flank
+{
+    Left,
+    Middle,
+    Right
 }
 
 public enum WaitEvent

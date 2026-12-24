@@ -10,24 +10,35 @@ internal sealed class GroupRun
 {
     private readonly IBattlefield _field;
     private readonly FriendlyTroops _friends;
+    private readonly Crews _crews;
+    private readonly Gunnery _guns;
+    private readonly VoicePlan _wholePlan;
     private readonly GroupPlan _plan;
     private readonly GroundPoint? _pointedAt;
+    private readonly ISiegeObject? _pointedObject;
     private readonly List<ITroop> _troops;
     private readonly Func<ITroop, bool> _isHeadingOut;
     private readonly Action<string> _report;
+    private readonly List<SiegeWork> _works = new();
+    private readonly List<ISiegeObject> _restToDestroy = new();
     private List<ITroop> _marchingTroops = new();
     private March? _march;
     private int _nextStep;
     private float _previousStepAt;
     private bool _hasReachedAPlace;
+    private bool _isAnyWorkDone;
     private bool _isAbandoned;
 
-    public GroupRun(IBattlefield field, FriendlyTroops friends, GroupPlan plan, GroundPoint? pointedAt, IEnumerable<ITroop> troops, Func<ITroop, bool> isHeadingOut, Action<string> report, float now)
+    public GroupRun(IBattlefield field, FriendlyTroops friends, Crews crews, Gunnery guns, VoicePlan wholePlan, GroupPlan plan, GroundPoint? pointedAt, ISiegeObject? pointedObject, IEnumerable<ITroop> troops, Func<ITroop, bool> isHeadingOut, Action<string> report, float now)
     {
         _field = field;
         _friends = friends;
+        _crews = crews;
+        _guns = guns;
+        _wholePlan = wholePlan;
         _plan = plan;
         _pointedAt = pointedAt;
+        _pointedObject = pointedObject;
         _troops = troops.ToList();
         _isHeadingOut = isHeadingOut;
         _report = report;
@@ -37,13 +48,13 @@ internal sealed class GroupRun
     public bool IsFinished =>
         _isAbandoned
         || _troops.Count == 0
-        || (_nextStep == _plan.Steps.Count && _march is null or { IsComplete: true });
+        || (_nextStep == _plan.Steps.Count && _restToDestroy.Count == 0 && !_works.Any(work => work.EndsWithCharge) && _march is null or { IsComplete: true });
 
     public bool IsHeadingOut(ITroop troop) =>
         !IsFinished
         && !_hasReachedAPlace
         && _troops.Contains(troop)
-        && (_march is not null || _plan.Steps.Skip(_nextStep).Any(step => step.IsMovement));
+        && (_march is not null || _plan.Steps.Skip(_nextStep).Any(IsMovement));
 
     public void Release(IReadOnlyCollection<ITroop> troops)
     {
@@ -56,6 +67,7 @@ internal sealed class GroupRun
         _troops.RemoveAll(IsEmpty);
         _marchingTroops.RemoveAll(IsEmpty);
         KeepMarching(now);
+        ContinueWorks();
 
         while (!IsFinished && _nextStep < _plan.Steps.Count && IsReady(_plan.Steps[_nextStep], now))
         {
@@ -66,6 +78,8 @@ internal sealed class GroupRun
     }
 
     private static bool IsEmpty(ITroop troop) => troop.UnitCount == 0;
+
+    private bool IsMovement(PlanStep step) => step.IsMovement || SiegeOrder.IsGuard(_field.Siege, step);
 
     private void KeepMarching(float now)
     {
@@ -92,7 +106,7 @@ internal sealed class GroupRun
     private bool IsReady(PlanStep step, float now) =>
         step.WaitFor is { } wait
             ? IsMet(wait, now)
-            : _nextStep == 0 || !_plan.Steps[_nextStep - 1].IsMovement || _march is null or { IsComplete: true };
+            : _works.Count == 0 && (_nextStep == 0 || !IsMovement(_plan.Steps[_nextStep - 1]) || _march is null or { IsComplete: true });
 
     private bool IsMet(WaitCondition wait, float now)
     {
@@ -150,11 +164,17 @@ internal sealed class GroupRun
 
     private void Perform(PlanStep step, float now)
     {
+        if (step.Order.ChangesPosition())
+        {
+            _works.Clear();
+            _restToDestroy.Clear();
+            _isAnyWorkDone = false;
+        }
+
         switch (step.Order)
         {
             case OrderKind.Move when _pointedAt is { } point:
-                _marchingTroops = _troops.ToList();
-                _march = March.ToPoint(_field, _marchingTroops, point, now);
+                StartMarchToPoint(point, now);
                 break;
             case OrderKind.LookAtDirection when _pointedAt is { } point:
                 _field.LookAt(_troops, point);
@@ -168,15 +188,213 @@ internal sealed class GroupRun
             case OrderKind.Charge or OrderKind.Advance when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
                 Engage(step.Order, target.Formation);
                 break;
+            case OrderKind.ShootAt:
+                Aim(step);
+                break;
+            case OrderKind.Charge:
+                ChargeThroughTheGates();
+                break;
+            case var order when order.ConcernsSiege():
+                Besiege(step, now);
+                break;
             default:
                 if (step.Order.ChangesPosition())
                 {
                     _march = null;
                 }
 
+                if (step.Order == OrderKind.StandYourGround && !_plan.IsForEveryone)
+                {
+                    _crews.Dismiss(_wholePlan, _troops);
+                }
+
                 _field.Issue(_troops, step.Order);
                 break;
         }
+    }
+
+    private void Besiege(PlanStep step, float now)
+    {
+        var order = SiegeOrder.For(_field.Siege, step, _troops, _pointedObject);
+        if (order.Refusal is { } refusal)
+        {
+            if (!order.IsAlreadyDone || _nextStep == _plan.Steps.Count - 1)
+            {
+                Abandon(refusal);
+            }
+
+            return;
+        }
+
+        if (order.Order == OrderKind.Guard)
+        {
+            StartMarchToPoint(order.Assignments.Single().Object.GuardPoint, now);
+            return;
+        }
+
+        _march = null;
+        foreach (var (siegeObject, troops) in order.Assignments)
+        {
+            Give(order.Order, troops, siegeObject);
+        }
+
+        foreach (var (siegeObject, troops) in order.Additional)
+        {
+            _crews.ManAlso(_wholePlan, troops, siegeObject);
+            Follow(OrderKind.Man, troops, siegeObject);
+        }
+
+        _restToDestroy.AddRange(order.Rest);
+    }
+
+    private void Aim(PlanStep step)
+    {
+        var order = SiegeOrder.ForGuns(_field.Siege, step, _plan, _troops, _pointedObject);
+        if (order.Refusal is { } refusal)
+        {
+            Report(refusal);
+        }
+        else if (order.Targets.Count == 0)
+        {
+            _guns.ShootAtWill();
+        }
+        else
+        {
+            _guns.ShootAt(_wholePlan, order.Targets);
+        }
+    }
+
+    private void ChargeThroughTheGates()
+    {
+        _march = null;
+        var stopped = _troops.Where(IsStoppedByTheInnerGate).ToList();
+        var free = _troops.Except(stopped).ToList();
+        if (stopped.Count > 0)
+        {
+            var gate = _field.Siege!.ClosedInnerGate!;
+            _field.Siege.Destroy(stopped, gate);
+            _works.Add(new SiegeWork(OrderKind.Destroy, gate, stopped, true));
+        }
+
+        if (free.Count > 0)
+        {
+            _field.Issue(free, OrderKind.Charge);
+        }
+    }
+
+    private bool IsStoppedByTheInnerGate(ITroop troop) =>
+        _field.Siege is { ClosedInnerGate: not null } siege
+        && !siege.IsInside(troop)
+        && siege.Objects.Where(IsWayIn).NearestTo(troop.Position).Kind == SiegeObjectKind.Gate;
+
+    private static bool IsWayIn(ISiegeObject siegeObject) =>
+        siegeObject.Kind == SiegeObjectKind.Gate
+        || (siegeObject.Kind is SiegeObjectKind.Ladder or SiegeObjectKind.SiegeTower && siegeObject.State != SiegeObjectState.Destroyed);
+
+    private void Follow(OrderKind order, IReadOnlyList<ITroop> troops, ISiegeObject siegeObject)
+    {
+        if (SiegeWork.HasAnEnd(order, siegeObject.Kind))
+        {
+            _works.Add(new SiegeWork(order, siegeObject, troops, order == OrderKind.Man && siegeObject.Kind == SiegeObjectKind.Ladder));
+        }
+    }
+
+    private void Give(OrderKind order, IReadOnlyList<ITroop> troops, ISiegeObject siegeObject)
+    {
+        switch (order)
+        {
+            case OrderKind.Man when siegeObject.State == SiegeObjectState.Climbable:
+                _field.Issue(troops, OrderKind.Charge);
+                break;
+            case OrderKind.Man:
+                _crews.Man(_wholePlan, troops, siegeObject);
+                Follow(order, troops, siegeObject);
+                break;
+            case OrderKind.Leave:
+                _crews.Leave(troops, siegeObject);
+                break;
+            case OrderKind.Destroy:
+                _field.Siege!.Destroy(troops, siegeObject);
+                Follow(order, troops, siegeObject);
+                break;
+            default:
+                SwitchGate(troops.Where(troop => !siegeObject.IsAssignedTo(troop)).ToList(), siegeObject);
+                Follow(order, troops, siegeObject);
+                break;
+        }
+    }
+
+    private void SwitchGate(IReadOnlyList<ITroop> troops, ISiegeObject gate)
+    {
+        if (troops.Count > 0)
+        {
+            _field.Siege!.SwitchGate(troops, gate);
+        }
+    }
+
+    private void ContinueWorks()
+    {
+        (SiegeWork Work, string Reason)? failed = null;
+        foreach (var work in _works.ToList())
+        {
+            var troops = work.Troops.Intersect(_troops).ToList();
+            if (work.IsDone)
+            {
+                _works.Remove(work);
+                _isAnyWorkDone = true;
+                GoOnAfter(work, troops);
+            }
+            else if (troops.Count == 0)
+            {
+                _works.Remove(work);
+            }
+            else if (work.Failure is { } reason)
+            {
+                _works.Remove(work);
+                failed = (work, reason);
+            }
+        }
+
+        if (_works.Count > 0)
+        {
+            return;
+        }
+
+        _restToDestroy.Clear();
+        if (failed is { } failure && !_isAnyWorkDone && IsAwaited(failure.Work))
+        {
+            Abandon(failure.Reason);
+        }
+    }
+
+    private bool IsAwaited(SiegeWork work) => _nextStep < _plan.Steps.Count ? _plan.Steps[_nextStep].WaitFor is null : work.EndsWithCharge;
+
+    private void GoOnAfter(SiegeWork work, IReadOnlyList<ITroop> troops)
+    {
+        if (troops.Count == 0)
+        {
+            return;
+        }
+
+        if (work.EndsWithCharge)
+        {
+            _field.Issue(troops, OrderKind.Charge);
+            return;
+        }
+
+        var rest = _restToDestroy.Where(siegeObject => !SiegeWork.IsDoneAt(OrderKind.Destroy, siegeObject)).ToList();
+        if (rest.Count > 0)
+        {
+            var next = rest.NearestTo(troops.Center());
+            _restToDestroy.Remove(next);
+            Give(OrderKind.Destroy, troops, next);
+        }
+    }
+
+    private void StartMarchToPoint(GroundPoint point, float now)
+    {
+        _marchingTroops = _troops.ToList();
+        _march = March.ToPoint(_field, _marchingTroops, point, now);
     }
 
     private void Engage(OrderKind order, FormationKind kind)
@@ -233,8 +451,10 @@ internal sealed class GroupRun
     private void Abandon(string reason)
     {
         _isAbandoned = true;
-        _report($"{_plan.Addressee()}: {reason}");
+        Report(reason);
     }
+
+    private void Report(string reason) => _report($"{_plan.Addressee()}: {reason}");
 
     private static string NoEnemy(FormationKind kind) => kind == FormationKind.All ? "there are no enemies" : $"the enemy has no {kind}";
 

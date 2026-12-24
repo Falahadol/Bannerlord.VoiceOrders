@@ -22,6 +22,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private ITalkKey? _talkKey;
     private SpeechInterpreter? _interpreter;
     private IVoice? _voice;
+    private ConversationWarmUp? _conversationWarmUp;
     private string? _startupProblem;
 
     protected override void OnSubModuleLoad()
@@ -39,6 +40,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
             _voice = settings.MicrophoneMode == MicrophoneMode.Keyword
                 ? new HandsFreeVoice(new HandsFreeListening(OpenMicrophone, GameLog.Show), _interpreter, new Keyword(settings.Keyword))
                 : CreateConversationVoice(_interpreter, _talkKey = new KeyboardTalkKey(ReadTalkKey(settings)));
+            _conversationWarmUp = new ConversationWarmUp(_interpreter.WarmUpForAnswersAsync);
         }
         catch (Exception exception) when (exception is IOException or JsonException or NotSupportedException or ArgumentException)
         {
@@ -55,6 +57,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     protected override void OnApplicationTick(float dt)
     {
         base.OnApplicationTick(dt);
+        _conversationWarmUp?.Tick();
         _voice?.Tick();
     }
 

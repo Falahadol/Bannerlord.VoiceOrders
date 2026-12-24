@@ -43,6 +43,14 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         && Mission.MainAgent is { } player
         && player.IsActive();
 
+    public override void AfterStart()
+    {
+        if (Mission.MissionTeamAIType != Mission.MissionTeamAITypeEnum.NoTeamAI)
+        {
+            _ = _interpreter.WarmUpForOrdersAsync();
+        }
+    }
+
     public override void OnMissionTick(float dt)
     {
         Listen();
@@ -59,7 +67,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
     }
 
     public void Hear(Func<CancellationToken, Task<Interpretation<VoicePlan>?>> interpret) =>
-        _spokenOrders.Enqueue(new SpokenOrder(interpret(_missionEnd.Token), _battlefield.FindPointUnderCrosshair()));
+        _spokenOrders.Enqueue(new SpokenOrder(interpret(_missionEnd.Token), _battlefield.FindPointUnderCrosshair(), _battlefield.FindSiegeObjectUnderCrosshair()));
 
     public override void OnRemoveBehavior()
     {
@@ -127,7 +135,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         }
 
         GameLog.Show(plan.Describe());
-        _executor.Start(plan, order.PointedAt, Mission.CurrentTime);
+        _executor.Start(plan, order.PointedAt, Mission.CurrentTime, order.PointedObject);
     }
 
     private void WatchOrdersGivenByHand()
@@ -162,14 +170,17 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 
     private sealed class SpokenOrder
     {
-        public SpokenOrder(Task<Interpretation<VoicePlan>?> interpretation, GroundPoint? pointedAt)
+        public SpokenOrder(Task<Interpretation<VoicePlan>?> interpretation, GroundPoint? pointedAt, ISiegeObject? pointedObject)
         {
             Interpretation = interpretation;
             PointedAt = pointedAt;
+            PointedObject = pointedObject;
         }
 
         public Task<Interpretation<VoicePlan>?> Interpretation { get; }
 
         public GroundPoint? PointedAt { get; }
+
+        public ISiegeObject? PointedObject { get; }
     }
 }

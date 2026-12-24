@@ -26,12 +26,13 @@ internal sealed class GameBattle
     static GameBattle()
     {
         var library = typeof(NativeObject).Assembly.GetType("TaleWorlds.DotNet.LibraryApplicationInterface", true);
-        StubEngine(library, "IManaged", new() { ["GetClassTypeDefinitionCount"] = _ => 0 });
+        StubEngine(library, "IManaged", new() { ["GetClassTypeDefinitionCount"] = _ => 0, ["IncreaseReferenceCount"] = _ => null });
         StubEngine("IMBAnimation", new() { ["GetActionCodeWithName"] = _ => 0 });
         StubEngine("IMBTeam", new() { ["IsEnemy"] = call => !Equals(call[1], call[2]) });
         StubEngine("IMBMission", new()
         {
             ["GetCameraFrame"] = _ => MatrixFrame.Identity,
+            ["SetRandomDecideTimeOfAgents"] = _ => null,
             ["IsPositionInsideBoundaries"] = call => IsInside((Vec2)call[1]!),
             ["GetClosestBoundaryPosition"] = call => Clamp((Vec2)call[1]!)
         });
@@ -170,7 +171,7 @@ internal sealed class GameBattle
     private static void StubEngine(string name, Dictionary<string, Func<object?[], object?>> answers) =>
         StubEngine(typeof(MBAPI), name, answers);
 
-    private static void StubEngine(Type owner, string name, Dictionary<string, Func<object?[], object?>> answers) =>
+    internal static void StubEngine(Type owner, string name, Dictionary<string, Func<object?[], object?>> answers) =>
         Internals.SetStatic(owner, name, Stub.Of(Internals.TypeOfField(owner, name), answers));
 
     private static UIntPtr AllocateState(int value)

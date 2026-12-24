@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,16 +13,35 @@ namespace Bannerlord.VoiceOrders.Core.Speech;
 
 public sealed class SpeechInterpreter
 {
+    private const string Orders = "orders";
+    private const string Answers = "answers";
+    private const string Speech = "speech";
+
+    private static readonly Utterance Silence = new(new byte[SpeechFormat.BytesPerSecond]);
+
     private readonly WhisperClient _whisper;
     private readonly QwenClient _qwen;
     private readonly TimeSpan _timeout;
+    private readonly ModelWarmth _whisperWarmth;
+    private readonly ModelWarmth _qwenWarmth;
 
     public SpeechInterpreter(WhisperClient whisper, QwenClient qwen, TimeSpan timeout)
+        : this(whisper, qwen, timeout, StartClock())
+    {
+    }
+
+    public SpeechInterpreter(WhisperClient whisper, QwenClient qwen, TimeSpan timeout, Func<TimeSpan> now)
     {
         _whisper = whisper;
         _qwen = qwen;
         _timeout = timeout;
+        _whisperWarmth = new ModelWarmth(now, timeout);
+        _qwenWarmth = new ModelWarmth(now, timeout);
     }
+
+    public Task WarmUpForOrdersAsync() => Task.WhenAll(WarmUpWhisperAsync(), _qwenWarmth.WarmUpAsync(Orders, _qwen.WarmUpForPlansAsync));
+
+    public Task WarmUpForAnswersAsync() => Task.WhenAll(WarmUpWhisperAsync(), _qwenWarmth.WarmUpAsync(Answers, _qwen.WarmUpForChoicesAsync));
 
     public Task<Interpretation<VoicePlan>> InterpretOrderAsync(Utterance utterance, CancellationToken cancellation) =>
         InterpretAsync(utterance, PlanAsync, cancellation);
@@ -48,10 +68,24 @@ public sealed class SpeechInterpreter
     }
 
     private Task<VoicePlan> PlanAsync(string order, CancellationToken deadline) =>
-        SimpleOrders.Find(order) is { } plan ? Task.FromResult(plan) : _qwen.PlanAsync(order, deadline);
+        SimpleOrders.Find(order) is { } plan ? Task.FromResult(plan) : AskQwenAsync(Orders, () => _qwen.PlanAsync(order, deadline));
 
     private Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken deadline) =>
-        NumberedAnswers.Find(answers, phrase) is { } choice ? Task.FromResult(choice) : _qwen.ChooseAsync(answers, phrase, deadline);
+        NumberedAnswers.Find(answers, phrase) is { } choice ? Task.FromResult(choice) : AskQwenAsync(Answers, () => _qwen.ChooseAsync(answers, phrase, deadline));
+
+    private Task<T> AskQwenAsync<T>(string purpose, Func<Task<T>> ask)
+    {
+        _qwenWarmth.Use(purpose);
+        return ask();
+    }
+
+    private Task WarmUpWhisperAsync() => _whisperWarmth.WarmUpAsync(Speech, cancellation => _whisper.TranscribeAsync(Silence, cancellation));
+
+    private static Func<TimeSpan> StartClock()
+    {
+        var clock = Stopwatch.StartNew();
+        return () => clock.Elapsed;
+    }
 
     private async Task<Interpretation<T>> InterpretAsync<T>(Utterance utterance, Func<string, CancellationToken, Task<T>> understand, CancellationToken cancellation)
         where T : class
@@ -66,8 +100,11 @@ public sealed class SpeechInterpreter
         };
     }
 
-    private Task<Interpretation<string>> TranscribeAsync(Utterance utterance, CancellationToken deadline, CancellationToken cancellation) =>
-        AskAsync("Whisper", "", _whisper.TranscribeAsync(utterance, deadline), cancellation);
+    private Task<Interpretation<string>> TranscribeAsync(Utterance utterance, CancellationToken deadline, CancellationToken cancellation)
+    {
+        _whisperWarmth.Use(Speech);
+        return AskAsync("Whisper", "", _whisper.TranscribeAsync(utterance, deadline), cancellation);
+    }
 
     private async Task<Interpretation<T>> AskAsync<T>(string server, string phrase, Task<T> answer, CancellationToken cancellation)
         where T : class

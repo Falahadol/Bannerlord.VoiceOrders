@@ -11,6 +11,8 @@ public interface IBattlefield
 
     IReadOnlyList<ITroop> EnemyTroops { get; }
 
+    ISiege? Siege { get; }
+
     FieldVector KeepInside(FieldVector position);
 
     void Move(IReadOnlyList<ITroop> troops, GroundPoint destination);

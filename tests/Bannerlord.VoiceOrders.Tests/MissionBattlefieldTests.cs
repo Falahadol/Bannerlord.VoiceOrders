@@ -52,9 +52,9 @@ public sealed class MissionBattlefieldTests
 
     [Fact]
     public void No_order_is_left_without_a_test() =>
-        Orders.Select(row => (OrderKind)row[0]).Should().BeEquivalentTo(
+        Orders.Select(row => (OrderKind)row[0]).Concat(MissionSiegeTests.Orders.Select(row => (OrderKind)row[0])).Should().BeEquivalentTo(
             Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>(),
-            "a new order has to be described in the table above");
+            "a new order has to be described in the table above or in the tests of the siege");
 
     [Theory]
     [MemberData(nameof(Orders))]

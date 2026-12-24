@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Bannerlord.VoiceOrders.Core.Plans;
 using Bannerlord.VoiceOrders.Core.Speech;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
@@ -203,6 +204,30 @@ public sealed class SimpleOrdersTests
 
     private static string? Find(string phrase) =>
         SimpleOrders.Find(phrase)?.Groups.Single() is { } group
-            ? $"{string.Join(", ", group.Formations)}: {group.Steps.Single().Order}"
+            ? $"{string.Join(", ", group.Formations)}{Excepted(group)}: {group.Steps.Single().Order}{Object(group.Steps.Single())}"
             : null;
+
+    private static string Excepted(GroupPlan group) =>
+        group.Except.Count == 0 ? "" : new JArray(group.Except.Select(formation => formation.ToString())).ToString();
+
+    private static string Object(PlanStep step)
+    {
+        if (step.Object is not { } siegeObject)
+        {
+            return "";
+        }
+
+        var fields = new JObject { ["kind"] = siegeObject.Kind.ToString() };
+        if (siegeObject.Side is { } side)
+        {
+            fields["side"] = side.ToString();
+        }
+
+        if (siegeObject.Every)
+        {
+            fields["every"] = true;
+        }
+
+        return new JProperty("object", fields).ToString();
+    }
 }
