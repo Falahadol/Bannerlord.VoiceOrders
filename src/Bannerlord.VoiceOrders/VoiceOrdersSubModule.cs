@@ -15,10 +15,12 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
 {
     private const string ModuleId = "Bannerlord.VoiceOrders";
     private const string SettingsFileName = "settings.json";
+    private const InputKey TrialKey = InputKey.F11;
 
     private static readonly TimeSpan InterpretationTimeout = TimeSpan.FromSeconds(20);
 
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false });
+    private readonly ConversationLineTrial _lineTrial = new(new KeyboardTalkKey(TrialKey));
     private ITalkKey? _talkKey;
     private SpeechInterpreter? _interpreter;
     private IVoice? _voice;
@@ -56,6 +58,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     {
         base.OnApplicationTick(dt);
         _voice?.Tick();
+        _lineTrial.Tick();
     }
 
     protected override void OnSubModuleUnloaded()
