@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using System.Linq;
+using Bannerlord.VoiceOrders.Core.Battle;
+using Bannerlord.VoiceOrders.Core.Plans;
+
+namespace Bannerlord.VoiceOrders.Core.Tests;
+
+internal sealed class FakeBattlefield : IBattlefield
+{
+    public List<FakeTroop> Own { get; } = new();
+
+    public List<FakeTroop> Enemies { get; } = new();
+
+    public List<IssuedOrder> Orders { get; } = new();
+
+    public float HalfSize { get; set; } = 1000;
+
+    public List<FakeTroop> OutOfCommand { get; } = new();
+
+    public IReadOnlyList<ITroop> CommandedTroops => Own.Except(OutOfCommand).ToList();
+
+    public IReadOnlyList<ITroop> FriendlyTroops => Own;
+
+    public IReadOnlyList<ITroop> EnemyTroops => Enemies;
+
+    public FieldVector KeepInside(FieldVector position) =>
+        new(System.Math.Max(-HalfSize, System.Math.Min(HalfSize, position.X)), System.Math.Max(-HalfSize, System.Math.Min(HalfSize, position.Y)));
+
+    public void Move(IReadOnlyList<ITroop> troops, GroundPoint destination)
+    {
+        SetOut(troops, destination.Position);
+        Record(new IssuedOrder(OrderKind.Move, troops) { Call = nameof(Move), Point = destination.Position });
+    }
+
+    public void FormUp(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing, bool isCorrection)
+    {
+        SetOut(troopsFromLeftToRight, frontCenter);
+        Record(new IssuedOrder(OrderKind.MoveTo, troopsFromLeftToRight) { Call = nameof(FormUp), Point = frontCenter, Facing = facing, IsCorrection = isCorrection });
+    }
+
+    public void LookAt(IReadOnlyList<ITroop> troops, GroundPoint point) =>
+        Record(new IssuedOrder(OrderKind.LookAtDirection, troops) { Call = nameof(LookAt), Point = point.Position });
+
+    public void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target) =>
+        Record(new IssuedOrder(order, troops) { Call = nameof(Engage), Target = target });
+
+    public void Issue(IReadOnlyList<ITroop> troops, OrderKind order) => Record(new IssuedOrder(order, troops) { Call = nameof(Issue) });
+
+    private static void SetOut(IEnumerable<ITroop> troops, FieldVector goal)
+    {
+        foreach (var troop in troops.Cast<FakeTroop>())
+        {
+            troop.SetOut(goal);
+        }
+    }
+
+    private void Record(IssuedOrder order) => Orders.Add(order);
+}
+
+internal sealed class IssuedOrder
+{
+    public IssuedOrder(OrderKind order, IEnumerable<ITroop> troops)
+    {
+        Order = order;
+        Troops = troops.ToList();
+    }
+
+    public OrderKind Order { get; }
+
+    public IReadOnlyList<ITroop> Troops { get; }
+
+    public string Call { get; set; } = "";
+
+    public FieldVector Point { get; set; }
+
+    public FieldVector Facing { get; set; }
+
+    public bool IsCorrection { get; set; }
+
+    public ITroop? Target { get; set; }
+}

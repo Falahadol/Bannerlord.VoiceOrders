@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <IsPackable>false</IsPackable>
+    <GameBinaries>$(GameFolder)\bin\Win64_Shipping_Client</GameBinaries>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" Version="7.2.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="System.Numerics.Vectors" Version="4.4.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\Bannerlord.VoiceOrders\Bannerlord.VoiceOrders.csproj" />
+    <Reference Include="$(GameBinaries)\TaleWorlds.*.dll" Exclude="$(GameBinaries)\TaleWorlds.Native.dll" />
+    <Reference Include="System.Net.Http" />
+    <Compile Include="..\Bannerlord.VoiceOrders.Core.Tests\FakeTalkKey.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeMicrophone.cs;..\Bannerlord.VoiceOrders.Core.Tests\StubServer.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeModels.cs;..\Bannerlord.VoiceOrders.Core.Tests\Sound.cs" LinkBase="Shared" />
+  </ItemGroup>
+</Project>

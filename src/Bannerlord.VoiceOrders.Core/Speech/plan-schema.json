@@ -1,0 +1,443 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "isOrder": {
+          "const": true
+        },
+        "groups": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "formations": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": {
+                      "const": "All"
+                    }
+                  },
+                  "except": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "enum": [
+                        "Infantry",
+                        "Ranged",
+                        "Cavalry",
+                        "HorseArcher",
+                        "Group1",
+                        "Group2",
+                        "Group3",
+                        "Group4",
+                        "Group5",
+                        "Group6",
+                        "Group7",
+                        "Group8",
+                        "Infantry1",
+                        "Infantry2",
+                        "Infantry3",
+                        "Infantry4",
+                        "Ranged1",
+                        "Ranged2",
+                        "Ranged3",
+                        "Ranged4",
+                        "Cavalry1",
+                        "Cavalry2",
+                        "Cavalry3",
+                        "Cavalry4",
+                        "HorseArcher1",
+                        "HorseArcher2",
+                        "HorseArcher3",
+                        "HorseArcher4"
+                      ]
+                    }
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 6,
+                    "items": {
+                      "$ref": "#/$defs/step"
+                    }
+                  }
+                },
+                "required": [
+                  "to",
+                  "formations",
+                  "except",
+                  "steps"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "formations": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "enum": [
+                        "Infantry",
+                        "Ranged",
+                        "Cavalry",
+                        "HorseArcher",
+                        "Group1",
+                        "Group2",
+                        "Group3",
+                        "Group4",
+                        "Group5",
+                        "Group6",
+                        "Group7",
+                        "Group8",
+                        "Infantry1",
+                        "Infantry2",
+                        "Infantry3",
+                        "Infantry4",
+                        "Ranged1",
+                        "Ranged2",
+                        "Ranged3",
+                        "Ranged4",
+                        "Cavalry1",
+                        "Cavalry2",
+                        "Cavalry3",
+                        "Cavalry4",
+                        "HorseArcher1",
+                        "HorseArcher2",
+                        "HorseArcher3",
+                        "HorseArcher4"
+                      ]
+                    }
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 6,
+                    "items": {
+                      "$ref": "#/$defs/step"
+                    }
+                  }
+                },
+                "required": [
+                  "to",
+                  "formations",
+                  "steps"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "isOrder",
+        "groups"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "isOrder": {
+          "const": false
+        },
+        "groups": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {
+            "type": "null"
+          }
+        }
+      },
+      "required": [
+        "isOrder",
+        "groups"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "formation": {
+      "enum": [
+        "All",
+        "Infantry",
+        "Ranged",
+        "Cavalry",
+        "HorseArcher"
+      ]
+    },
+    "ownFormation": {
+      "enum": [
+        "All",
+        "Infantry",
+        "Ranged",
+        "Cavalry",
+        "HorseArcher",
+        "Group1",
+        "Group2",
+        "Group3",
+        "Group4",
+        "Group5",
+        "Group6",
+        "Group7",
+        "Group8",
+        "Infantry1",
+        "Infantry2",
+        "Infantry3",
+        "Infantry4",
+        "Ranged1",
+        "Ranged2",
+        "Ranged3",
+        "Ranged4",
+        "Cavalry1",
+        "Cavalry2",
+        "Cavalry3",
+        "Cavalry4",
+        "HorseArcher1",
+        "HorseArcher2",
+        "HorseArcher3",
+        "HorseArcher4"
+      ]
+    },
+    "waitFor": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "enum": [
+                "Arrived",
+                "Engaged"
+              ]
+            },
+            "formation": {
+              "$ref": "#/$defs/ownFormation"
+            }
+          },
+          "required": [
+            "event",
+            "formation"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "const": "EnemyWithin"
+            },
+            "formation": {
+              "$ref": "#/$defs/formation"
+            },
+            "meters": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "event",
+            "meters"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "const": "Elapsed"
+            },
+            "seconds": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "event",
+            "seconds"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "step": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "waitFor": {
+              "$ref": "#/$defs/waitFor"
+            },
+            "order": {
+              "const": "MoveTo"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "side": {
+                      "const": "Enemy"
+                    },
+                    "formation": {
+                      "$ref": "#/$defs/formation"
+                    }
+                  },
+                  "required": [
+                    "side",
+                    "formation"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "side": {
+                      "const": "Own"
+                    },
+                    "formation": {
+                      "$ref": "#/$defs/ownFormation"
+                    }
+                  },
+                  "required": [
+                    "side",
+                    "formation"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "approach": {
+              "enum": [
+                "Front",
+                "Left",
+                "Right",
+                "Rear"
+              ]
+            },
+            "distance": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "MissileRange"
+                  ]
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          },
+          "required": [
+            "said",
+            "waitFor",
+            "order",
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "waitFor": {
+              "$ref": "#/$defs/waitFor"
+            },
+            "order": {
+              "enum": [
+                "Charge",
+                "Advance"
+              ]
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "side": {
+                  "const": "Enemy"
+                },
+                "formation": {
+                  "$ref": "#/$defs/formation"
+                }
+              },
+              "required": [
+                "side",
+                "formation"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "said",
+            "waitFor",
+            "order"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "waitFor": {
+              "$ref": "#/$defs/waitFor"
+            },
+            "order": {
+              "enum": [
+                "Move",
+                "FollowMe",
+                "FallBack",
+                "StandYourGround",
+                "Retreat",
+                "ArrangementLine",
+                "ArrangementCloseOrder",
+                "ArrangementLoose",
+                "ArrangementCircular",
+                "ArrangementSchiltron",
+                "ArrangementVee",
+                "ArrangementColumn",
+                "ArrangementScatter",
+                "FireAtWill",
+                "HoldFire",
+                "Mount",
+                "Dismount",
+                "LookAtEnemy",
+                "LookAtDirection",
+                "AIControlOn",
+                "AIControlOff"
+              ]
+            }
+          },
+          "required": [
+            "said",
+            "waitFor",
+            "order"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

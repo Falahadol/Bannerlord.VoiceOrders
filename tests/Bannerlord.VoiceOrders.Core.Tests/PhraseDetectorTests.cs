@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Bannerlord.VoiceOrders.Core.Audio;
+using FluentAssertions;
+using Xunit;
+
+namespace Bannerlord.VoiceOrders.Core.Tests;
+
+public sealed class PhraseDetectorTests
+{
+    private static readonly TimeSpan Precision = TimeSpan.FromMilliseconds(60);
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(1600)]
+    [InlineData(16000)]
+    public void Cuts_speech_out_of_silence(int bufferSamples)
+    {
+        var phrase = Detect(Sound.Join(Sound.Silence(2), Sound.Vowel(1), Sound.Silence(2)), bufferSamples).Should().ContainSingle().Subject;
+
+        phrase.StartedAt.Should().BeCloseTo(TimeSpan.FromSeconds(12), Precision, "the microphone was turned on at the tenth second");
+        phrase.EndedAt.Should().BeCloseTo(TimeSpan.FromSeconds(13), Precision);
+        phrase.Speech.Duration.Should().BeCloseTo(TimeSpan.FromSeconds(1.8), Precision, "quiet consonants around the vowels are kept");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.01)]
+    [InlineData(0.1)]
+    [InlineData(0.5)]
+    public void Silence_and_steady_noise_are_not_speech(double loudness)
+    {
+        Detect(Sound.Noise(30, loudness)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Noise_that_starts_suddenly_is_not_speech()
+    {
+        Detect(Sound.Join(Sound.Silence(5), Sound.Noise(5, 0.3), Sound.Silence(5))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Short_beep_is_not_speech()
+    {
+        Detect(Sound.Join(Sound.Silence(2), Sound.Vowel(0.04), Sound.Silence(2))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Steady_hum_soon_becomes_background()
+    {
+        var phrase = Detect(Sound.Join(Sound.Silence(1), Sound.Vowel(30, 0.02))).Should().ContainSingle("a hum has a pitch like a voice").Subject;
+
+        (phrase.EndedAt - phrase.StartedAt).Should().BeLessThan(TimeSpan.FromSeconds(4));
+    }
+
+    [Fact]
+    public void Hears_speech_in_steady_noise()
+    {
+        var speech = Sound.Join(Sound.Silence(5), Sound.Vowel(1), Sound.Silence(3));
+
+        Detect(Sound.Mix(speech, Sound.Noise(9, 0.05))).Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(0.5, 1)]
+    [InlineData(1.0, 2)]
+    public void Only_a_long_pause_ends_a_phrase(double pause, int expected)
+    {
+        Detect(Sound.Join(Sound.Silence(1), Sound.Vowel(0.5), Sound.Silence(pause), Sound.Vowel(0.5), Sound.Silence(1))).Should().HaveCount(expected);
+    }
+
+    [Fact]
+    public void Pauses_between_words_are_not_counted_as_voice()
+    {
+        var phrase = Detect(Sound.Join(Sound.Silence(1), Sound.Vowel(0.3), Sound.Silence(0.5), Sound.Vowel(0.4), Sound.Silence(1))).Should().ContainSingle().Subject;
+
+        phrase.VoiceDuration.Should().BeCloseTo(TimeSpan.FromSeconds(0.7), Precision);
+    }
+
+    [Fact]
+    public void Phrase_is_not_given_before_the_pause_is_over()
+    {
+        Detect(Sound.Join(Sound.Silence(1), Sound.Vowel(1), Sound.Silence(0.7))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Endless_speech_is_cut()
+    {
+        var syllables = Enumerable.Repeat(Sound.Join(Sound.Vowel(0.3), Sound.Silence(0.2)), 100).ToArray();
+
+        var phrases = Detect(Sound.Join(syllables));
+
+        phrases.Should().HaveCount(2);
+        phrases.Should().OnlyContain(phrase => phrase.EndedAt - phrase.StartedAt <= PhraseDetector.LongestPhrase);
+    }
+
+    private static List<SpokenPhrase> Detect(byte[] pcm, int bufferSamples = 800)
+    {
+        var phrases = new List<SpokenPhrase>();
+        var size = bufferSamples * SpeechFormat.BytesPerSample;
+        var detector = new PhraseDetector(() => TimeSpan.FromSeconds(10) + SpeechFormat.Duration(size), phrases.Add);
+        for (var start = 0; start < pcm.Length; start += size)
+        {
+            var buffer = new byte[Math.Min(size, pcm.Length - start)];
+            Buffer.BlockCopy(pcm, start, buffer, 0, buffer.Length);
+            detector.Append(buffer, buffer.Length);
+        }
+
+        return phrases;
+    }
+}

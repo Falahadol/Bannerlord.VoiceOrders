@@ -1,0 +1,7 @@
+{
+  "microphoneMode": "PushToTalk",
+  "pushToTalkKey": "V",
+  "keyword": "приказ",
+  "whisperUrl": "http://127.0.0.1:8178",
+  "qwenUrl": "http://127.0.0.1:8179"
+}

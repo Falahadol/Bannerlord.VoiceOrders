@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <GameBinaries>$(GameFolder)\bin\Win64_Shipping_Client</GameBinaries>
+    <ModuleOutput>$(MSBuildThisFileDirectory)..\..\artifacts\Modules\Bannerlord.VoiceOrders</ModuleOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bannerlord.VoiceOrders.Core\Bannerlord.VoiceOrders.Core.csproj" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" ExcludeAssets="runtime" />
+    <Reference Include="System.Net.Http" />
+    <InternalsVisibleTo Include="Bannerlord.VoiceOrders.Tests" />
+    <Reference Include="$(GameBinaries)\TaleWorlds.*.dll" Exclude="$(GameBinaries)\TaleWorlds.Native.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="CheckGameFolder" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GameBinaries)\TaleWorlds.MountAndBlade.dll')" Text="Bannerlord was not found. Set the BANNERLORD_GAME_DIR environment variable or pass -p:GameFolder to the game's root folder." />
+  </Target>
+  <Target Name="AssembleModule" AfterTargets="Build">
+    <ItemGroup>
+      <ModuleBinary Include="$(OutputPath)*.dll" />
+      <ModuleFile Include="$(MSBuildThisFileDirectory)..\..\module\**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(ModuleOutput)" />
+    <Copy SourceFiles="@(ModuleFile)" DestinationFiles="@(ModuleFile->'$(ModuleOutput)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(ModuleBinary)" DestinationFolder="$(ModuleOutput)\bin\Win64_Shipping_Client" />
+  </Target>
+</Project>

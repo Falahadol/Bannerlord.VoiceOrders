@@ -1,0 +1,84 @@
+using System;
+using System.IO;
+using Bannerlord.VoiceOrders.Core.Settings;
+using FluentAssertions;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace Bannerlord.VoiceOrders.Core.Tests;
+
+public sealed class VoiceOrdersSettingsTests
+{
+    private readonly JObject _json = new()
+    {
+        ["microphoneMode"] = "PushToTalk",
+        ["pushToTalkKey"] = "T",
+        ["keyword"] = "отряд",
+        ["whisperUrl"] = "http://whisper.test/",
+        ["qwenUrl"] = "http://qwen.test/"
+    };
+
+    [Fact]
+    public void Reads_every_value()
+    {
+        var settings = VoiceOrdersSettings.Parse(_json.ToString());
+
+        settings.MicrophoneMode.Should().Be(MicrophoneMode.PushToTalk);
+        settings.PushToTalkKey.Should().Be("T");
+        settings.Keyword.Should().Be("отряд");
+        settings.WhisperUrl.Should().Be(new Uri("http://whisper.test/"));
+        settings.QwenUrl.Should().Be(new Uri("http://qwen.test/"));
+    }
+
+    [Fact]
+    public void Shipped_file_is_complete()
+    {
+        var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "shipped-settings.json");
+
+        var settings = VoiceOrdersSettings.Parse(File.ReadAllText(path));
+
+        settings.MicrophoneMode.Should().Be(MicrophoneMode.PushToTalk);
+        settings.PushToTalkKey.Should().Be("V");
+        settings.Keyword.Should().Be("приказ");
+    }
+
+    [Theory]
+    [InlineData("microphoneMode")]
+    [InlineData("pushToTalkKey")]
+    [InlineData("keyword")]
+    [InlineData("whisperUrl")]
+    [InlineData("qwenUrl")]
+    public void Names_the_missing_key(string key)
+    {
+        _json.Remove(key);
+
+        Parsing().Should().Throw<JsonException>("there is no hidden fallback for a missing key").WithMessage($"*{key}*");
+    }
+
+    [Fact]
+    public void Reads_the_keyword_mode()
+    {
+        _json["microphoneMode"] = "Keyword";
+
+        VoiceOrdersSettings.Parse(_json.ToString()).MicrophoneMode.Should().Be(MicrophoneMode.Keyword);
+    }
+
+    [Fact]
+    public void Rejects_an_unknown_microphone_mode()
+    {
+        _json["microphoneMode"] = "Telepathy";
+
+        Parsing().Should().Throw<JsonException>().WithMessage("*Telepathy*");
+    }
+
+    [Fact]
+    public void Rejects_a_misspelled_key()
+    {
+        _json["whisperUrI"] = "http://whisper.test/";
+
+        Parsing().Should().Throw<JsonException>().WithMessage("*whisperUrI*");
+    }
+
+    private Action Parsing() => () => VoiceOrdersSettings.Parse(_json.ToString());
+}

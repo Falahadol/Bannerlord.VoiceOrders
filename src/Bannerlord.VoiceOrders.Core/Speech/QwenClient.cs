@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Plans;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Bannerlord.VoiceOrders.Core.Speech;
+
+public sealed class QwenClient
+{
+    private const int MaxPlanTokens = 700;
+    private const int MaxChoiceTokens = 20;
+    private const string ChoiceField = "option";
+    private const int NoAnswer = 0;
+
+    private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
+    private static readonly string PlanSchema = ReadResource("plan-schema.json");
+    private static readonly string AnswerPrompt = ReadResource("answer-prompt.txt");
+
+    private readonly HttpClient _http;
+    private readonly Uri _endpoint;
+
+    public QwenClient(HttpClient http, Uri serverUrl)
+    {
+        _http = http;
+        _endpoint = new Uri(serverUrl, "/v1/chat/completions");
+    }
+
+    public async Task<VoicePlan> PlanAsync(string phrase, CancellationToken cancellation) =>
+        VoicePlan.Parse(await CompleteAsync(phrase, cancellation).ConfigureAwait(false));
+
+    public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
+    {
+        var numbered = answers.Select((answer, index) => $"{index + 1}. {answer}");
+        var question = $"Варианты:\n{string.Join("\n", numbered)}\n\nФраза игрока: «{phrase}»";
+        var content = await AskAsync(AnswerPrompt, question, "choice", ChoiceSchema(answers.Count), MaxChoiceTokens, cancellation).ConfigureAwait(false);
+        var number = JObject.Parse(content)[ChoiceField] is JValue { Type: JTokenType.Integer } value ? value.Value<int>() : -1;
+        if (number < NoAnswer || number > answers.Count)
+        {
+            throw new JsonSerializationException($"'{content}' names none of the {answers.Count} answers.");
+        }
+
+        return number == NoAnswer ? AnswerChoice.None : AnswerChoice.Of(number - 1);
+    }
+
+    public Task<string> CompleteAsync(string phrase, CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, phrase, "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
+
+    private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation)
+    {
+        var request = new JObject
+        {
+            ["messages"] = new JArray(Message("system", instructions), Message("user", question)),
+            ["temperature"] = 0,
+            ["max_tokens"] = maxTokens,
+            ["chat_template_kwargs"] = new JObject { ["enable_thinking"] = false },
+            ["response_format"] = new JObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JObject { ["name"] = schemaName, ["strict"] = true, ["schema"] = schema }
+            }
+        };
+
+        using var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json");
+        using var response = await _http.PostAsync(_endpoint, content, cancellation).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"Qwen answered {(int)response.StatusCode}: {body}");
+        }
+
+        return JObject.Parse(body).SelectToken("choices[0].message.content")?.Value<string>()
+            ?? throw new HttpRequestException($"Qwen returned no content: {body}");
+    }
+
+    private static JObject ChoiceSchema(int answerCount) => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JObject
+        {
+            [ChoiceField] = new JObject { ["type"] = "integer", ["enum"] = new JArray(Enumerable.Range(NoAnswer, answerCount + 1)) }
+        },
+        ["required"] = new JArray(ChoiceField),
+        ["additionalProperties"] = false
+    };
+
+    private static JObject Message(string role, string content) => new() { ["role"] = role, ["content"] = content };
+
+    private static string ReadResource(string fileName)
+    {
+        var type = typeof(QwenClient);
+        using var stream = type.Assembly.GetManifestResourceStream($"{type.Namespace}.{fileName}")
+            ?? throw new InvalidOperationException($"Resource {fileName} is missing.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}

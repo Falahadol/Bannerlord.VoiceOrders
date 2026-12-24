@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+  <Name value="Voice Orders" />
+  <Id value="Bannerlord.VoiceOrders" />
+  <Version value="v0.1.0" />
+  <DefaultModule value="false" />
+  <ModuleCategory value="Singleplayer" />
+  <ModuleType value="Community" />
+  <DependedModules>
+    <DependedModule Id="Native" DependentVersion="v1.5.7" Optional="false" />
+  </DependedModules>
+  <SubModules>
+    <SubModule>
+      <Name value="VoiceOrdersSubModule" />
+      <DLLName value="Bannerlord.VoiceOrders.dll" />
+      <SubModuleClassType value="Bannerlord.VoiceOrders.VoiceOrdersSubModule" />
+      <Tags />
+    </SubModule>
+  </SubModules>
+  <Xmls />
+</Module>

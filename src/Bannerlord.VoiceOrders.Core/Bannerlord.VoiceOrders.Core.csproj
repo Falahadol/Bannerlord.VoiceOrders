@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Speech\system-prompt.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.system-prompt.txt" />
+    <EmbeddedResource Include="Speech\plan-schema.json" LogicalName="Bannerlord.VoiceOrders.Core.Speech.plan-schema.json" />
+    <EmbeddedResource Include="Speech\answer-prompt.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.answer-prompt.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

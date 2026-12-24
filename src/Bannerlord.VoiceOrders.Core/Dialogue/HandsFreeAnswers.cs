@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Speech;
+
+namespace Bannerlord.VoiceOrders.Core.Dialogue;
+
+public sealed class HandsFreeAnswers
+{
+    private readonly SpeechInterpreter _interpreter;
+    private readonly Keyword _keyword;
+    private readonly SpokenAnswer _answer;
+    private readonly Queue<SpokenPhrase> _phrases = new();
+    private readonly ProblemReports _problems = new();
+    private IAnswerMenu? _menu;
+    private TimeSpan _shownAt;
+
+    public HandsFreeAnswers(SpeechInterpreter interpreter, Keyword keyword, Action<string> report)
+    {
+        _interpreter = interpreter;
+        _keyword = keyword;
+        _answer = new SpokenAnswer(InterpretAsync, report);
+    }
+
+    public void Tick(IAnswerMenu? menu, TimeSpan now, IReadOnlyList<SpokenPhrase> heard)
+    {
+        if (menu != _menu)
+        {
+            _menu = menu;
+            _shownAt = now;
+            _phrases.Clear();
+        }
+
+        foreach (var phrase in heard)
+        {
+            if (phrase.StartedAt >= _shownAt)
+            {
+                _phrases.Enqueue(phrase);
+            }
+        }
+
+        _answer.Tick();
+        if (!_answer.IsWaiting && _phrases.Count > 0 && _menu is { IsOpen: true } open)
+        {
+            _answer.Hear(_phrases.Dequeue().Speech, open);
+        }
+    }
+
+    public void Forget()
+    {
+        _phrases.Clear();
+        _answer.Forget();
+    }
+
+    private async Task<Interpretation<AnswerChoice>?> InterpretAsync(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation)
+    {
+        var transcript = await _interpreter.TranscribeAsync(utterance, cancellation).ConfigureAwait(false);
+        var interpretation = transcript.Meaning switch
+        {
+            null => Interpretation<AnswerChoice>.Failed(transcript.Phrase, transcript.Problem!),
+            "" => null,
+            var text => await ChooseAsync(text, answers, cancellation).ConfigureAwait(false)
+        };
+        return _problems.IsRepeated(interpretation?.Problem) ? null : interpretation;
+    }
+
+    private async Task<Interpretation<AnswerChoice>> ChooseAsync(string phrase, IReadOnlyList<string> answers, CancellationToken cancellation)
+    {
+        var answer = _keyword.FindOrder(phrase) ?? phrase;
+        return answer.Length > 0
+            ? await _interpreter.InterpretAnswerAsync(phrase, answer, answers, cancellation).ConfigureAwait(false)
+            : Interpretation<AnswerChoice>.Understood(phrase, AnswerChoice.None);
+    }
+}

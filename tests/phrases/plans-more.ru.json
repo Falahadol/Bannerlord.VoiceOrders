@@ -1,0 +1,18 @@
+[
+  {"text": "Стрелки, выйдите на дистанцию выстрела и открывайте огонь", "expected": [{"formations": ["Ranged"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "distance": "MissileRange"}, {"order": "FireAtWill"}]}]},
+  {"text": "Кавалерия, обогните противника слева и бейте по их пехоте", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Left"}, {"order": "Charge", "target": {"side": "Enemy", "formation": "Infantry"}}]}]},
+  {"text": "Пехота, постройтесь перед лучниками стеной щитов", "expected": [{"formations": ["Infantry"], "steps": [{"order": "MoveTo", "target": {"side": "Own", "formation": "Ranged"}, "approach": "Front"}, {"order": "ArrangementCloseOrder"}]}]},
+  {"text": "Конные лучники, встаньте слева от конницы", "expected": [{"formations": ["HorseArcher"], "steps": [{"order": "MoveTo", "target": {"side": "Own", "formation": "Cavalry"}, "approach": "Left"}]}]},
+  {"text": "Лучники, стреляйте тридцать секунд, потом назад", "expected": [{"formations": ["Ranged"], "steps": [{"order": "FireAtWill"}, {"order": "FallBack", "waitFor": {"event": "Elapsed", "seconds": 30}}]}]},
+  {"text": "Пехота, держать строй, конница, как только враг будет в двадцати метрах, в атаку", "expected": [{"formations": ["Infantry"], "steps": [{"order": "StandYourGround"}]}, {"formations": ["Cavalry"], "steps": [{"order": "Charge", "waitFor": {"event": "EnemyWithin", "meters": 20}}]}]},
+  {"text": "Лучники, идите на тот холм, рассыпьтесь и стреляйте", "expected": [{"formations": ["Ranged"], "steps": [{"order": "Move"}, {"order": "ArrangementScatter"}, {"order": "FireAtWill"}]}]},
+  {"text": "Пехота, когда лучники займут позицию, наступайте", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Advance", "waitFor": {"event": "Arrived", "formation": "Ranged"}}]}]},
+  {"text": "Все стоим, через минуту атакуем", "expected": [{"formations": ["All"], "steps": [{"order": "StandYourGround"}, {"order": "Charge", "waitFor": {"event": "Elapsed", "seconds": 60}}]}]},
+  {"text": "Конница, ударь по их конным лучникам", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "Charge", "target": {"side": "Enemy", "formation": "HorseArcher"}}]}]},
+  {"text": "Пехота и конница, в атаку, лучники, прикрывайте огнём", "expected": [{"formations": ["Infantry", "Cavalry"], "steps": [{"order": "Charge"}]}, {"formations": ["Ranged"], "steps": [{"order": "FireAtWill"}]}]},
+  {"text": "Конница, клином, зайдите справа и врежьтесь в их стрелков", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "ArrangementVee"}, {"order": "MoveTo", "target": {"side": "Enemy", "formation": "Ranged"}, "approach": "Right"}, {"order": "Charge", "target": {"side": "Enemy", "formation": "Ranged"}}]}]},
+  {"text": "Не стрелять, ждём, пока подойдут на сорок метров, потом огонь", "expected": [{"formations": [], "steps": [{"order": "HoldFire"}, {"order": "FireAtWill", "waitFor": {"event": "EnemyWithin", "meters": 40}}]}]},
+  {"text": "Лучники, встаньте в двадцати метрах позади пехоты", "expected": [{"formations": ["Ranged"], "steps": [{"order": "MoveTo", "target": {"side": "Own", "formation": "Infantry"}, "approach": "Rear", "distance": 20}]}]},
+  {"text": "Их пехота встала стеной щитов и ждёт", "expected": []},
+  {"text": "А помнишь, как мы обошли их с тыла и победили?", "expected": []}
+]

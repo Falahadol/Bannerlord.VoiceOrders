@@ -1,0 +1,109 @@
+[
+  {"text": "Пехота, идите туда", "expected": [{"formations": ["Infantry"], "order": "Move"}]},
+  {"text": "Лучники, займите вон тот холм", "expected": [{"formations": ["Ranged"], "order": "Move"}]},
+  {"text": "Конница, на ту позицию", "expected": [{"formations": ["Cavalry"], "order": "Move"}]},
+  {"text": "Всем выдвигаться на точку", "expected": [{"formations": ["All"], "order": "Move"}]},
+
+  {"text": "Все за мной", "expected": [{"formations": ["All"], "order": "FollowMe"}]},
+  {"text": "Конница, следуйте за мной", "expected": [{"formations": ["Cavalry"], "order": "FollowMe"}]},
+  {"text": "Пехота, держитесь рядом со мной", "expected": [{"formations": ["Infantry"], "order": "FollowMe"}]},
+
+  {"text": "В атаку!", "expected": [{"formations": [], "order": "Charge"}]},
+  {"text": "Конница, в атаку", "expected": [{"formations": ["Cavalry"], "order": "Charge"}]},
+  {"text": "Пехота, руби их", "expected": [{"formations": ["Infantry"], "order": "Charge"}]},
+  {"text": "Всем вперёд, бей врага", "expected": [{"formations": ["All"], "order": "Charge"}]},
+
+  {"text": "Пехота, сближайтесь с врагом", "expected": [{"formations": ["Infantry"], "order": "Advance"}]},
+  {"text": "Лучники, подойдите к противнику поближе", "expected": [{"formations": ["Ranged"], "order": "Advance"}]},
+  {"text": "Наступаем, держим строй", "expected": [{"formations": [], "order": "Advance"}]},
+
+  {"text": "Лучники, отойдите назад", "expected": [{"formations": ["Ranged"], "order": "FallBack"}]},
+  {"text": "Пехота, пятимся", "expected": [{"formations": ["Infantry"], "order": "FallBack"}]},
+  {"text": "Конные лучники, держите дистанцию, назад", "expected": [{"formations": ["HorseArcher"], "order": "FallBack"}]},
+
+  {"text": "Стоять!", "expected": [{"formations": [], "order": "StandYourGround"}]},
+  {"text": "Пехота, держать позицию", "expected": [{"formations": ["Infantry"], "order": "StandYourGround"}]},
+  {"text": "Всем стоять на месте", "expected": [{"formations": ["All"], "order": "StandYourGround"}]},
+  {"text": "Конница, стой, ни шагу", "expected": [{"formations": ["Cavalry"], "order": "StandYourGround"}]},
+
+  {"text": "Отступаем, уходим с поля боя", "expected": [{"formations": [], "order": "Retreat"}]},
+  {"text": "Все бегите, спасайтесь", "expected": [{"formations": ["All"], "order": "Retreat"}]},
+  {"text": "Лучники, покиньте поле боя", "expected": [{"formations": ["Ranged"], "order": "Retreat"}]},
+
+  {"text": "Пехота, в линию", "expected": [{"formations": ["Infantry"], "order": "ArrangementLine"}]},
+  {"text": "Лучники, выстроиться в шеренгу", "expected": [{"formations": ["Ranged"], "order": "ArrangementLine"}]},
+  {"text": "Построиться линией", "expected": [{"formations": [], "order": "ArrangementLine"}]},
+
+  {"text": "Пехота, стена щитов", "expected": [{"formations": ["Infantry"], "order": "ArrangementCloseOrder"}]},
+  {"text": "Сомкнуть щиты!", "expected": [{"formations": [], "order": "ArrangementCloseOrder"}]},
+  {"text": "Пехота, сомкнуть ряды, щиты вперёд", "expected": [{"formations": ["Infantry"], "order": "ArrangementCloseOrder"}]},
+
+  {"text": "Лучники, рассыпной строй", "expected": [{"formations": ["Ranged"], "order": "ArrangementLoose"}]},
+  {"text": "Пехота, разомкнуть ряды", "expected": [{"formations": ["Infantry"], "order": "ArrangementLoose"}]},
+  {"text": "Встаньте посвободнее", "expected": [{"formations": [], "order": "ArrangementLoose"}]},
+
+  {"text": "Пехота, в круг", "expected": [{"formations": ["Infantry"], "order": "ArrangementCircular"}]},
+  {"text": "Всем встать кругом", "expected": [{"formations": ["All"], "order": "ArrangementCircular"}]},
+  {"text": "Круговая оборона", "expected": [{"formations": [], "order": "ArrangementCircular"}]},
+
+  {"text": "Пехота, каре", "expected": [{"formations": ["Infantry"], "order": "ArrangementSchiltron"}]},
+  {"text": "Построиться квадратом", "expected": [{"formations": [], "order": "ArrangementSchiltron"}]},
+  {"text": "Пехота, в каре против конницы", "expected": [{"formations": ["Infantry"], "order": "ArrangementSchiltron"}]},
+
+  {"text": "Конница, клином", "expected": [{"formations": ["Cavalry"], "order": "ArrangementVee"}]},
+  {"text": "Всадники, построиться в клин", "expected": [{"formations": ["Cavalry"], "order": "ArrangementVee"}]},
+  {"text": "Встать клином", "expected": [{"formations": [], "order": "ArrangementVee"}]},
+
+  {"text": "Пехота, в колонну", "expected": [{"formations": ["Infantry"], "order": "ArrangementColumn"}]},
+  {"text": "Всем построиться колонной", "expected": [{"formations": ["All"], "order": "ArrangementColumn"}]},
+  {"text": "Конница, походная колонна", "expected": [{"formations": ["Cavalry"], "order": "ArrangementColumn"}]},
+
+  {"text": "Лучники, врассыпную", "expected": [{"formations": ["Ranged"], "order": "ArrangementScatter"}]},
+  {"text": "Всем рассредоточиться", "expected": [{"formations": ["All"], "order": "ArrangementScatter"}]},
+  {"text": "Конные лучники, рассыпаться", "expected": [{"formations": ["HorseArcher"], "order": "ArrangementScatter"}]},
+
+  {"text": "Лучники, огонь!", "expected": [{"formations": ["Ranged"], "order": "FireAtWill"}]},
+  {"text": "Стрелять по готовности", "expected": [{"formations": [], "order": "FireAtWill"}]},
+  {"text": "Конные лучники, стреляйте", "expected": [{"formations": ["HorseArcher"], "order": "FireAtWill"}]},
+
+  {"text": "Лучники, не стрелять", "expected": [{"formations": ["Ranged"], "order": "HoldFire"}]},
+  {"text": "Прекратить огонь", "expected": [{"formations": [], "order": "HoldFire"}]},
+  {"text": "Лучники, беречь стрелы", "expected": [{"formations": ["Ranged"], "order": "HoldFire"}]},
+
+  {"text": "Конница, по коням", "expected": [{"formations": ["Cavalry"], "order": "Mount"}]},
+  {"text": "Всем в сёдла", "expected": [{"formations": ["All"], "order": "Mount"}]},
+  {"text": "Конные лучники, садитесь на лошадей", "expected": [{"formations": ["HorseArcher"], "order": "Mount"}]},
+
+  {"text": "Конница, спешиться", "expected": [{"formations": ["Cavalry"], "order": "Dismount"}]},
+  {"text": "Слезайте с коней", "expected": [{"formations": [], "order": "Dismount"}]},
+  {"text": "Конные лучники, с лошадей", "expected": [{"formations": ["HorseArcher"], "order": "Dismount"}]},
+
+  {"text": "Пехота, лицом к врагу", "expected": [{"formations": ["Infantry"], "order": "LookAtEnemy"}]},
+  {"text": "Повернитесь к противнику", "expected": [{"formations": [], "order": "LookAtEnemy"}]},
+  {"text": "Всем смотреть на врага", "expected": [{"formations": ["All"], "order": "LookAtEnemy"}]},
+
+  {"text": "Пехота, смотреть туда", "expected": [{"formations": ["Infantry"], "order": "LookAtDirection"}]},
+  {"text": "Лучники, развернитесь в ту сторону", "expected": [{"formations": ["Ranged"], "order": "LookAtDirection"}]},
+  {"text": "Развернуть строй в эту сторону", "expected": [{"formations": [], "order": "LookAtDirection"}]},
+
+  {"text": "Конница, действуйте сами", "expected": [{"formations": ["Cavalry"], "order": "AIControlOn"}]},
+  {"text": "Сержанты, командуйте сами", "expected": [{"formations": [], "order": "AIControlOn"}]},
+  {"text": "Лучники, действуйте по обстановке", "expected": [{"formations": ["Ranged"], "order": "AIControlOn"}]},
+
+  {"text": "Конница, слушай мою команду", "expected": [{"formations": ["Cavalry"], "order": "AIControlOff"}]},
+  {"text": "Беру командование на себя", "expected": [{"formations": [], "order": "AIControlOff"}]},
+  {"text": "Всем слушать мои приказы", "expected": [{"formations": ["All"], "order": "AIControlOff"}]},
+
+  {"text": "Пехота и лучники, за мной", "expected": [{"formations": ["Infantry", "Ranged"], "order": "FollowMe"}]},
+  {"text": "Пехота, стена щитов, лучники, огонь", "expected": [{"formations": ["Infantry"], "order": "ArrangementCloseOrder"}, {"formations": ["Ranged"], "order": "FireAtWill"}]},
+  {"text": "Конница, клином и в атаку", "expected": [{"formations": ["Cavalry"], "order": "ArrangementVee"}, {"formations": ["Cavalry"], "order": "Charge"}]},
+  {"text": "Пехота стоит, конница в атаку", "expected": [{"formations": ["Infantry"], "order": "StandYourGround"}, {"formations": ["Cavalry"], "order": "Charge"}]},
+  {"text": "Лучники, отойти назад и рассыпаться", "expected": [{"formations": ["Ranged"], "order": "FallBack"}, {"formations": ["Ranged"], "order": "ArrangementScatter"}]},
+
+  {"text": "Сколько у нас осталось людей?", "expected": []},
+  {"text": "Ничего себе, какая у них конница", "expected": []},
+  {"text": "Подожди, я сейчас чай налью", "expected": []},
+  {"text": "Красивый закат сегодня", "expected": []},
+  {"text": "Опять лучники всех перестреляли", "expected": []},
+  {"text": "Да, алло, я играю, перезвоню", "expected": []}
+]

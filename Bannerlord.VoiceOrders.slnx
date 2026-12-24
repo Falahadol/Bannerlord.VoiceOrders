@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bannerlord.VoiceOrders.Core/Bannerlord.VoiceOrders.Core.csproj" />
+    <Project Path="src/Bannerlord.VoiceOrders/Bannerlord.VoiceOrders.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bannerlord.VoiceOrders.Tests/Bannerlord.VoiceOrders.Tests.csproj" />
+    <Project Path="tests/Bannerlord.VoiceOrders.Core.Tests/Bannerlord.VoiceOrders.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Conversation;
+using TaleWorlds.CampaignSystem.ViewModelCollection.Conversation;
+using TaleWorlds.CampaignSystem.ViewModelCollection.Map.MapConversation;
+using TaleWorlds.Core.ViewModelCollection.Information;
+using TaleWorlds.Engine.GauntletUI;
+using TaleWorlds.Library;
+using TaleWorlds.Localization;
+using TaleWorlds.ScreenSystem;
+
+namespace Bannerlord.VoiceOrders.Tests;
+
+internal sealed class GameConversation : IDisposable
+{
+    private readonly ConversationManager _manager = Internals.CreateWithoutEngine<ConversationManager>().With("IsConversationInProgress", true);
+    private readonly MissionConversationVM _screen = Internals.CreateWithoutEngine<MissionConversationVM>();
+    private readonly MapConversationVM _map = Internals.CreateWithoutEngine<MapConversationVM>();
+
+    public GameConversation()
+    {
+        Internals.SetStatic(typeof(Campaign), "Current", Internals.CreateWithoutEngine<Campaign>().With("ConversationManager", _manager));
+        _map.With("_dialogController", _screen);
+        Offer();
+        ShowInMission();
+    }
+
+    public MissionConversationVM Screen => _screen;
+
+    public List<string> Clicked { get; } = new();
+
+    public void Offer(params ConversationItemVM[] items)
+    {
+        var answers = new MBBindingList<ConversationItemVM>();
+        foreach (var item in items)
+        {
+            answers.Add(item);
+        }
+
+        _screen.With("_answerList", answers);
+    }
+
+    public ConversationItemVM Item(string text, bool isEnabled = true, string hint = "") =>
+        Internals.CreateWithoutEngine<ConversationItemVM>()
+            .With("_itemText", text)
+            .With("_isEnabled", isEnabled)
+            .With("_optionHint", new HintViewModel(new TextObject(hint)))
+            .With("ActionWihIntIndex", new Action<int>(_ => Clicked.Add(text)));
+
+    public void ShowInMission() => Focus(("SPConversation", _screen));
+
+    public void ShowOnMap(bool isBarterActive = false) => Focus(("MapConversation", _map.With("_isBarterActive", isBarterActive)));
+
+    public void CoverWithAnotherLayer() => Focus(("EscapeMenu", Internals.CreateWithoutEngine<MissionConversationVM>()));
+
+    public void End() => _manager.With("IsConversationInProgress", false);
+
+    public void Dispose()
+    {
+        Internals.SetStatic(typeof(Campaign), "Current", null);
+        Internals.SetStatic(typeof(ScreenManager), "FocusedLayer", null);
+    }
+
+    private static void Focus(params (string Movie, ViewModel DataSource)[] movies)
+    {
+        var identifiers = new MBList<GauntletMovieIdentifier>();
+        identifiers.AddRange(movies.Select(movie => (GauntletMovieIdentifier)Activator.CreateInstance(
+            typeof(GauntletMovieIdentifier), BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { movie.Movie, movie.DataSource }, null)));
+        Internals.SetStatic(typeof(ScreenManager), "FocusedLayer", Internals.CreateWithoutEngine<GauntletLayer>().With("_movieIdentifiers", identifiers));
+    }
+}

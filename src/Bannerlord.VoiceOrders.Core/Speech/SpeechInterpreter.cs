@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Plans;
+using Newtonsoft.Json;
+
+namespace Bannerlord.VoiceOrders.Core.Speech;
+
+public sealed class SpeechInterpreter
+{
+    private readonly WhisperClient _whisper;
+    private readonly QwenClient _qwen;
+    private readonly TimeSpan _timeout;
+
+    public SpeechInterpreter(WhisperClient whisper, QwenClient qwen, TimeSpan timeout)
+    {
+        _whisper = whisper;
+        _qwen = qwen;
+        _timeout = timeout;
+    }
+
+    public Task<Interpretation<VoicePlan>> InterpretOrderAsync(Utterance utterance, CancellationToken cancellation) =>
+        InterpretAsync(utterance, PlanAsync, cancellation);
+
+    public Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation) =>
+        InterpretAsync(utterance, (phrase, deadline) => ChooseAsync(answers, phrase, deadline), cancellation);
+
+    public async Task<Interpretation<string>> TranscribeAsync(Utterance utterance, CancellationToken cancellation)
+    {
+        using var deadline = StartDeadline(cancellation);
+        return await TranscribeAsync(utterance, deadline.Token, cancellation).ConfigureAwait(false);
+    }
+
+    public async Task<Interpretation<VoicePlan>> InterpretOrderAsync(string phrase, string order, CancellationToken cancellation)
+    {
+        using var deadline = StartDeadline(cancellation);
+        return await AskAsync("Qwen", phrase, PlanAsync(order, deadline.Token), cancellation).ConfigureAwait(false);
+    }
+
+    public async Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(string phrase, string answer, IReadOnlyList<string> answers, CancellationToken cancellation)
+    {
+        using var deadline = StartDeadline(cancellation);
+        return await AskAsync("Qwen", phrase, ChooseAsync(answers, answer, deadline.Token), cancellation).ConfigureAwait(false);
+    }
+
+    private Task<VoicePlan> PlanAsync(string order, CancellationToken deadline) =>
+        SimpleOrders.Find(order) is { } plan ? Task.FromResult(plan) : _qwen.PlanAsync(order, deadline);
+
+    private Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken deadline) =>
+        NumberedAnswers.Find(answers, phrase) is { } choice ? Task.FromResult(choice) : _qwen.ChooseAsync(answers, phrase, deadline);
+
+    private async Task<Interpretation<T>> InterpretAsync<T>(Utterance utterance, Func<string, CancellationToken, Task<T>> understand, CancellationToken cancellation)
+        where T : class
+    {
+        using var deadline = StartDeadline(cancellation);
+        var transcript = await TranscribeAsync(utterance, deadline.Token, cancellation).ConfigureAwait(false);
+        return transcript.Meaning switch
+        {
+            null => Interpretation<T>.Failed(transcript.Phrase, transcript.Problem!),
+            "" => Interpretation<T>.Failed("", "no speech was heard"),
+            var phrase => await AskAsync("Qwen", phrase, understand(phrase, deadline.Token), cancellation).ConfigureAwait(false)
+        };
+    }
+
+    private Task<Interpretation<string>> TranscribeAsync(Utterance utterance, CancellationToken deadline, CancellationToken cancellation) =>
+        AskAsync("Whisper", "", _whisper.TranscribeAsync(utterance, deadline), cancellation);
+
+    private async Task<Interpretation<T>> AskAsync<T>(string server, string phrase, Task<T> answer, CancellationToken cancellation)
+        where T : class
+    {
+        try
+        {
+            return Interpretation<T>.Understood(phrase, await answer.ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            return Interpretation<T>.Failed(phrase, $"{server} did not answer within {_timeout.TotalSeconds:0.#} s");
+        }
+        catch (HttpRequestException exception)
+        {
+            return Interpretation<T>.Failed(phrase, $"{server} failed: {exception.GetBaseException().Message}");
+        }
+        catch (JsonException exception)
+        {
+            return Interpretation<T>.Failed(phrase, $"{server} gave an unreadable answer: {exception.Message}");
+        }
+    }
+
+    private CancellationTokenSource StartDeadline(CancellationToken cancellation)
+    {
+        var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(_timeout);
+        return deadline;
+    }
+}
