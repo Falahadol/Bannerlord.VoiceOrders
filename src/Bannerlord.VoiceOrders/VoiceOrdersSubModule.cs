@@ -7,6 +7,7 @@ using Bannerlord.VoiceOrders.Core.Director;
 using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
+using Bannerlord.VoiceOrders.Events;
 using Bannerlord.VoiceOrders.Sieges;
 using Newtonsoft.Json;
 using TaleWorlds.CampaignSystem;
@@ -100,9 +101,10 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
     {
         base.OnGameStart(game, gameStarterObject);
-        if (gameStarterObject is CampaignGameStarter)
+        if (gameStarterObject is CampaignGameStarter starter)
         {
             var meetings = LordMeetings.FollowNewCampaign();
+            HuntCampaign.Follow(starter, meetings, _journalFile.Write);
             if (_directorIntervalDays is { } intervalDays && _storyTeller is { } tell)
             {
                 FollowNewCampaign(meetings, intervalDays, tell);

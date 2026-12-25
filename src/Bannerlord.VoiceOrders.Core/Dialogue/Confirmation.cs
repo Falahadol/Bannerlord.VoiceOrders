@@ -13,6 +13,11 @@ public static class Confirmation
 
     private static readonly Dictionary<string, string> Consequences = new()
     {
+        ["vo_hunt_take"] = "Это уговор на тридцать дней.",
+        ["vo_hunt_cancel"] = "Задаток придётся вернуть.",
+        ["vo_prey_fight"] = "Начнётся бой.",
+        ["vo_prey_warn"] = "Заказчик об этом узнает.",
+        ["vo_prey_sell_yes"] = "Заказчик об этом узнает.",
         ["main_option_discussions_2"] = "Влияние спишется сразу.",
         ["player_is_leaving_surrender"] = "Вы попадёте в плен.",
         ["player_prisoner_talk_let_go"] = "Пленник сразу уйдёт.",

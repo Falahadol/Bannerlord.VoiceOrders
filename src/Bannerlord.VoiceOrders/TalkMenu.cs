@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Events;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Conversation;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Conversation;
@@ -13,6 +14,9 @@ internal sealed class TalkMenu : ITalkMenu
     private static readonly string[] TalkStates =
     {
         "hero_main_options",
+        ContractTalk.OfferState,
+        ContractTalk.PreyState,
+        ContractTalk.RansomState,
         DiscussionDoor.RoomState,
         "player_responds_to_surrender_demand",
         "defeated_lord_answer",

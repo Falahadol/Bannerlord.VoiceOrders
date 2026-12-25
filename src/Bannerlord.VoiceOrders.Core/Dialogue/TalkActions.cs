@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Bannerlord.VoiceOrders.Core.Events;
 
 namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
@@ -37,6 +38,7 @@ public sealed class TalkActions
     {
         DiscussionDoor.PeacefulDoor => Door,
         OfferOfHelpId => OfferOfHelp,
+        _ when ContractHints.For(option.Id) is { } hint => $" ({hint})",
         _ => TalkExits.IsFarewell(option) ? Farewell : ""
     };
 }

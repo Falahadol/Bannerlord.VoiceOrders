@@ -45,6 +45,7 @@ internal static class LordFactsReader
             Besieging = TextOrNull(lord.PartyBelongedTo?.BesiegedSettlement?.Name),
             EnemyNearby = FindEnemyNearby(lord),
             News = ReadNewsOf(lord),
+            Trouble = Events.HuntCampaign.Current?.DescribeTrouble(lord),
             Player = ReadPlayer(lord.HasMet)
         };
     }
