@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Bannerlord.VoiceOrders.Core.Plans;
 
 namespace Bannerlord.VoiceOrders.Core.Speech;
 
@@ -27,6 +29,8 @@ public sealed class Interpretation<T>
 
     public TimeSpan? QwenTime { get; private set; }
 
+    public IReadOnlyList<Interpretation<IReadOnlyList<FormationKind>>> TroopChoices { get; private set; } = [];
+
     public static Interpretation<T> Understood(string phrase, T meaning) => new(phrase, meaning, null);
 
     public static Interpretation<T> Failed(string phrase, string problem) => new(phrase, null, problem);
@@ -38,6 +42,8 @@ public sealed class Interpretation<T>
     internal Interpretation<T> WithWhisperTime(TimeSpan? time) => With(copy => copy.WhisperTime = time);
 
     internal Interpretation<T> WithQwenTime(TimeSpan? time) => With(copy => copy.QwenTime = time);
+
+    internal Interpretation<T> WithTroopChoices(IReadOnlyList<Interpretation<IReadOnlyList<FormationKind>>> choices) => With(copy => copy.TroopChoices = choices);
 
     private Interpretation<T> With(Action<Interpretation<T>> change)
     {

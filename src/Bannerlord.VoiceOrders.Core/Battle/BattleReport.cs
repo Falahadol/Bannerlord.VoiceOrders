@@ -19,6 +19,8 @@ public sealed class BattleReport
 
     public bool IsAssault { get; }
 
+    internal BattleReport OnlyOf(FormationKind kind) => new(Troops.Where(troop => troop.Kind == kind).ToList(), null, IsAssault);
+
     public static BattleReport Of(IBattlefield field, Viewpoint player)
     {
         var troops = field.CommandedTroops

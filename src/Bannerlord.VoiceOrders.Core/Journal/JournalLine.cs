@@ -15,5 +15,5 @@ internal static class JournalLine
     public static string Durations(SpeechTiming timing, TimeSpan? whisper, TimeSpan? qwen) =>
         $"speech {Seconds(timing.Duration)}, end of speech {Seconds(timing.WaitForEnd)}, Whisper {Seconds(whisper)}, Qwen {Seconds(qwen)}, total {Seconds(timing.SinceEnd)}";
 
-    private static string Seconds(TimeSpan? time) => time is { } known ? $"{known.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)} s" : "-";
+    public static string Seconds(TimeSpan? time) => time is { } known ? $"{known.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)} s" : "-";
 }

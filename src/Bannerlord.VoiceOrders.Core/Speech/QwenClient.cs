@@ -23,6 +23,7 @@ public sealed class QwenClient
     private const string ChoiceField = "option";
     private const int NoAnswer = 0;
     private const int MaxTalkTokens = 300;
+    private const int MaxTroopTokens = 80;
 
     private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
     private static readonly string PlanSchema = ReadResource("plan-schema.json");
@@ -68,6 +69,9 @@ public sealed class QwenClient
 
     public Task<string> CompleteAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
         AskAsync(SystemPrompt, BattleReportText.Before(phrase, report), "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
+
+    internal async Task<IReadOnlyList<FormationKind>> ChooseTroopAsync(TroopQuestion question, CancellationToken cancellation) =>
+        question.Read(await AskAsync(SystemPrompt, question.Describe(), "plan", question.Schema(), MaxTroopTokens, cancellation).ConfigureAwait(false));
 
     public async Task<TalkDecision> TalkAsync(TalkQuestion question, CancellationToken cancellation)
     {

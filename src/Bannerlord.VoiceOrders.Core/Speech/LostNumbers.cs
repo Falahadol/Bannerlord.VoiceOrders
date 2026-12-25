@@ -59,6 +59,8 @@ internal static class LostNumbers
         return plan;
     }
 
+    public static bool IsNameAlone(string to) => Name.IsMatch(SpokenText.Normalize(to));
+
     private static Regex Address(string names) => new(
         $"^(?:(?:а|и|ну|эй|теперь|пусть|пускай|давай),? )*(?:{names.Replace(" ", ",? ")})$",
         RegexOptions.CultureInvariant);

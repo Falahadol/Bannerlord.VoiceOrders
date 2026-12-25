@@ -20,6 +20,7 @@ public sealed class SpeechInterpreter
     private const string Talk = "talk";
     private const string Speech = "speech";
 
+    private static readonly TimeSpan TroopChoiceTimeout = TimeSpan.FromSeconds(1.5);
     private static readonly Utterance Silence = new(new byte[SpeechFormat.BytesPerSecond]);
 
     private readonly WhisperClient _whisper;
@@ -114,6 +115,11 @@ public sealed class SpeechInterpreter
 
         string? answer = null;
         var interpretation = await AskQwenAsync(phrase, AskForPlanAsync, cancellation).ConfigureAwait(false);
+        if (interpretation.Meaning is { } understood)
+        {
+            interpretation = interpretation.WithTroopChoices(await ChooseTroopsAsync(understood, report, deadline, cancellation).ConfigureAwait(false));
+        }
+
         return (interpretation.Meaning is { AwaitsOrder: true } ? Interpretation<VoicePlan>.Unfinished(phrase, OrderBeginning.Hint).WithQwenTime(interpretation.QwenTime) : interpretation).WithModelAnswer(answer);
 
         async Task<VoicePlan> AskForPlanAsync()
@@ -121,6 +127,30 @@ public sealed class SpeechInterpreter
             answer = await UseQwen(Orders, () => _qwen.CompleteAsync(order, report, deadline)).ConfigureAwait(false);
             return QwenClient.ReadPlan(answer, order, report);
         }
+    }
+
+    private async Task<IReadOnlyList<Interpretation<IReadOnlyList<FormationKind>>>> ChooseTroopsAsync(VoicePlan plan, BattleReport? report, CancellationToken deadline, CancellationToken cancellation)
+    {
+        var choices = new List<Interpretation<IReadOnlyList<FormationKind>>>();
+        foreach (var group in plan.Groups)
+        {
+            if (TroopQuestion.About(group, report) is not { } question)
+            {
+                continue;
+            }
+
+            using var choiceDeadline = StartDeadline(deadline, TroopChoiceTimeout);
+            var ask = () => UseQwen(Orders, () => _qwen.ChooseTroopAsync(question, choiceDeadline.Token));
+            var choice = await AskQwenAsync(question.To, ask, cancellation, TroopChoiceTimeout).ConfigureAwait(false);
+            if (choice.Meaning is { } chosen)
+            {
+                group.Name(chosen);
+            }
+
+            choices.Add(choice);
+        }
+
+        return choices;
     }
 
     private Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken deadline) =>
@@ -161,15 +191,15 @@ public sealed class SpeechInterpreter
         return transcript.WithWhisperTime(_now() - startedAt);
     }
 
-    private async Task<Interpretation<T>> AskQwenAsync<T>(string phrase, Func<Task<T>> ask, CancellationToken cancellation)
+    private async Task<Interpretation<T>> AskQwenAsync<T>(string phrase, Func<Task<T>> ask, CancellationToken cancellation, TimeSpan? timeout = null)
         where T : class
     {
         var startedAt = _now();
-        var interpretation = await AskAsync("Qwen", phrase, ask(), cancellation).ConfigureAwait(false);
+        var interpretation = await AskAsync("Qwen", phrase, ask(), cancellation, timeout).ConfigureAwait(false);
         return interpretation.WithQwenTime(_now() - startedAt);
     }
 
-    private async Task<Interpretation<T>> AskAsync<T>(string server, string phrase, Task<T> answer, CancellationToken cancellation)
+    private async Task<Interpretation<T>> AskAsync<T>(string server, string phrase, Task<T> answer, CancellationToken cancellation, TimeSpan? timeout = null)
         where T : class
     {
         try
@@ -178,7 +208,7 @@ public sealed class SpeechInterpreter
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
-            return Interpretation<T>.Failed(phrase, $"{server} did not answer within {_timeout.TotalSeconds:0.#} s");
+            return Interpretation<T>.Failed(phrase, $"{server} did not answer within {(timeout ?? _timeout).TotalSeconds:0.#} s");
         }
         catch (HttpRequestException exception)
         {
@@ -190,10 +220,12 @@ public sealed class SpeechInterpreter
         }
     }
 
-    private CancellationTokenSource StartDeadline(CancellationToken cancellation)
+    private CancellationTokenSource StartDeadline(CancellationToken cancellation) => StartDeadline(cancellation, _timeout);
+
+    private static CancellationTokenSource StartDeadline(CancellationToken cancellation, TimeSpan timeout)
     {
         var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        deadline.CancelAfter(_timeout);
+        deadline.CancelAfter(timeout);
         return deadline;
     }
 }
