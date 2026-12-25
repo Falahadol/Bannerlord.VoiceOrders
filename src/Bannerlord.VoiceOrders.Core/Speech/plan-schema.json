@@ -274,6 +274,38 @@
         }
       ]
     },
+    "object": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "Ram",
+            "SiegeTower",
+            "Ladder",
+            "Gate",
+            "Ballista",
+            "Catapult",
+            "Trebuchet",
+            "Stones",
+            "SiegeEngine"
+          ]
+        },
+        "side": {
+          "enum": [
+            "Left",
+            "Middle",
+            "Right"
+          ]
+        },
+        "every": {
+          "const": true
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
     "step": {
       "anyOf": [
         {
@@ -426,8 +458,90 @@
                 "LookAtEnemy",
                 "LookAtDirection",
                 "AIControlOn",
-                "AIControlOff"
+                "AIControlOff",
+                "CloseGate",
+                "OpenGate"
               ]
+            }
+          },
+          "required": [
+            "said",
+            "waitFor",
+            "order"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "waitFor": {
+              "$ref": "#/$defs/waitFor"
+            },
+            "order": {
+              "const": "Man"
+            },
+            "object": {
+              "$ref": "#/$defs/machine"
+            }
+          },
+          "required": [
+            "said",
+            "waitFor",
+            "order",
+            "object"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "waitFor": {
+              "$ref": "#/$defs/waitFor"
+            },
+            "order": {
+              "enum": [
+                "Destroy",
+                "Guard"
+              ]
+            },
+            "object": {
+              "$ref": "#/$defs/object"
+            }
+          },
+          "required": [
+            "said",
+            "waitFor",
+            "order",
+            "object"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "waitFor": {
+              "$ref": "#/$defs/waitFor"
+            },
+            "order": {
+              "enum": [
+                "Leave",
+                "ShootAt"
+              ]
+            },
+            "object": {
+              "$ref": "#/$defs/object"
             }
           },
           "required": [
@@ -438,6 +552,37 @@
           "additionalProperties": false
         }
       ]
+    },
+    "machine": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "Ram",
+            "SiegeTower",
+            "Ladder",
+            "Ballista",
+            "Catapult",
+            "Trebuchet",
+            "Stones",
+            "SiegeEngine"
+          ]
+        },
+        "side": {
+          "enum": [
+            "Left",
+            "Middle",
+            "Right"
+          ]
+        },
+        "every": {
+          "const": true
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
     }
   }
 }

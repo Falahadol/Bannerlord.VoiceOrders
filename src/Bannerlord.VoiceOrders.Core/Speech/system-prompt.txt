@@ -13,14 +13,15 @@ Cavalry — конница, кавалерия, всадники, рыцари
 HorseArcher — только если сказано «конные»: конные лучники, конные стрелки
 All — все, всем, войско
 Group1…Group8 — номер без рода войск: первая группа, 1-я, группа один — Group1, второй отряд, отряд номер два — Group2, третья — Group3 и так до восьмой — Group8. Номер важнее всего остального, пиши его всегда. Число шагов или секунд — не номер
-Infantry1, Ranged1, Cavalry2, HorseArcher2 — номер с родом войск: «первые копейщики» — Infantry1, «первая группа лучников» — Ranged1, «второй отряд конницы» — Cavalry2
+Infantry1, Ranged1, Cavalry2, HorseArcher2 — номер с родом войск: «первые копейщики», «первая пехота» — Infantry1, «первая группа лучников» — Ranged1, «второй отряд конницы» — Cavalry2
+«Вторая», «вторые» без рода войск после такого номера — тот же род: «третьи рыцари…, четвёртые» — Cavalry3 и Cavalry4, «первая группа лучников…, вторая» — Ranged1 и Ranged2
 [] — отряд не назван ни по роду войск, ни по номеру, не угадывай его. «Командиры», «сержанты», «ребята» — тоже []
 «Все, кроме X» — All, а X — в "except". Без «кроме» "except" пуст.
 
 "order":
-Move — идти в место на местности или занять его: туда, на холм, на позицию, на точку. Отряд или враг как цель не назван
-MoveTo — встать относительно названного отряда или врага: обойти, зайти, подойти на расстояние, встать за, перед, слева, справа, прикрыть, идти следом за отрядом. «В тыл», «с фланга» — всегда MoveTo с "approach", даже при слове «ударить»; сам удар — ещё один шаг Charge после него
-Charge — в атаку, вперёд, бей, руби, ударить.
+Move — идти в место на местности или занять его: туда, на холм, на позицию, на точку. Отряд, враг или ворота как цель не названы
+MoveTo — встать относительно названного отряда или врага: обойти, зайти, подойти на расстояние, встать за, перед, слева, справа, прикрыть, идти следом за отрядом. «В тыл», «с фланга» — всегда MoveTo с "approach", даже при слове «ударить»; сам удар — ещё один шаг Charge после него. Ворота — не враг, к ним не MoveTo
+Charge — в атаку, вперёд, на врага, бей, руби, ударить. В атаку на ворота — Destroy.
 Advance — сближаться, наступать, медленно вперёд, подойти поближе. Просто «вперёд» — Charge
 FallBack — назад, отойти, пятиться
 Retreat — покинуть поле боя, уходить из боя, бежать, спасаться
@@ -28,12 +29,12 @@ StandYourGround — ждать, стоять, остановиться, держ
 FollowMe — только за полководцем: за мной, ко мне, рядом со мной
 ArrangementLine — линия, шеренга
 ArrangementCloseOrder — щиты, стена щитов, сомкнуть ряды
-ArrangementLoose — рассыпной строй, разомкнуть ряды, свободнее
+ArrangementLoose — «рассыпным строем», разомкнуть ряды, свободнее
 ArrangementCircular — круг, круговая оборона
 ArrangementSchiltron — каре, квадрат
 ArrangementVee — клин
 ArrangementColumn — колонна
-ArrangementScatter — врассыпную, рассредоточиться
+ArrangementScatter — «рассыпьтесь», врассыпную, рассредоточиться
 FireAtWill — стрелять, огонь
 HoldFire — не стрелять, прекратить огонь, беречь стрелы
 Dismount — спешиться, слезть с коней
@@ -43,14 +44,25 @@ LookAtDirection — повернуться или развернуть стро�
 AIControlOn — отряд действует сам, по обстановке
 AIControlOff — командует полководец: слушать мою команду, мои приказы, командую я, беру командование
 
+CloseGate — закрыть ворота
+OpenGate — открыть ворота
+Guard — встать или ждать у ворот, у лестницы, у башни, возле, рядом, охранять или прикрыть их. «К воротам», «возле внутренних ворот» без атаки — Guard
+Man — к орудию, за орудие, стрелять из него, на лестницу, лезть по ней, толкать таран или башню, сбрасывать камни
+Leave — уйти от орудия, тарана, башни: отойти, оставить, бросить
+Destroy — войскам ломать, бить, крушить ворота или чужое орудие. Атака или штурм ворот, «на ворота», «бегом на ворота», «на внутренние ворота», «на вторые ворота» — всегда Destroy с Gate, не Charge и не MoveTo
+ShootAt — своим орудиям стрелять по вражеской машине (не «из» неё), она в "object". Каждая цель — отдельный шаг. Цель на их выбор — без "object". Сами орудия — не отряд, "formations" пуст
+
+"object" — у Man, Leave, Destroy, Guard: Ram — таран, SiegeTower — башня, Ladder — лестница, Gate — ворота, Ballista, Catapult, Trebuchet, Stones — камни, SiegeEngine — орудие без уточнения, «орудия» — оно же с "every". "side" — Left, Middle, Right, только если названа. "every": true — объекты во множественном числе: «к катапультам», «все лестницы». Один объект — без "every", сколько бы людей к нему ни шло.
 "target" — «их», «вражеские», «противник» — Enemy, наш отряд — Own. Враг вообще или с номером — formation "All". У Charge — только если назван вражеский отряд; если его сначала обходят, у Charge тот же "target".
 "approach" — с какой стороны от цели: Left, Right, Rear (за, сзади, в тыл), Front (перед).
-"distance" — "MissileRange" (на выстрел) или число метров. Не названо — не пиши.
+"distance" — "MissileRange" (на выстрел) или число метров. Только из слов приказа, не из справки. Не названо — не пиши.
 "waitFor" — чего дождаться перед этим шагом. Обычно null. Своего прихода на место отряд ждёт сам — null.
 EnemyWithin — враг подойдёт на N метров. «Не стрелять, пока не подойдёт» — HoldFire, затем FireAtWill с ожиданием
 Elapsed — пройдёт N секунд; срок предыдущего шага — это ожидание следующего. «Подождите N секунд» — не отдельный шаг
 Arrived — другой наш отряд дойдёт до места
 Engaged — другой наш отряд вступит в бой, сойдётся с врагом
+
+Перед приказом может стоять справка об отрядах. Отряд назван родом войск или номером — пиши его как обычно, даже если в справке такого нет. Назван только местом, размером, занятием или близостью к врагу — найди его строку и пиши Group с её номером.
 
 Примеры:
 Беглый огонь!
@@ -63,14 +75,26 @@ Engaged — другой наш отряд вступит в бой, сойдё�
 {"isOrder":true,"groups":[{"to":"","formations":[],"steps":[{"said":"с коней долой","waitFor":null,"order":"Dismount"}]}]}
 Идём на врага, строй держать.
 {"isOrder":true,"groups":[{"to":"","formations":[],"steps":[{"said":"идём на врага, строй держать","waitFor":null,"order":"Advance"}]}]}
-Щитоносцы, рассыпным строем, вторая группа арбалетчиков, рассредоточьтесь.
-{"isOrder":true,"groups":[{"to":"щитоносцы","formations":["Infantry"],"steps":[{"said":"рассыпным строем","waitFor":null,"order":"ArrangementLoose"}]},{"to":"вторая группа арбалетчиков","formations":["Ranged2"],"steps":[{"said":"рассредоточьтесь","waitFor":null,"order":"ArrangementScatter"}]}]}
+Третья группа арбалетчиков, рассыпным строем, четвёртая, рассредоточьтесь.
+{"isOrder":true,"groups":[{"to":"третья группа арбалетчиков","formations":["Ranged3"],"steps":[{"said":"рассыпным строем","waitFor":null,"order":"ArrangementLoose"}]},{"to":"четвёртая","formations":["Ranged4"],"steps":[{"said":"рассредоточьтесь","waitFor":null,"order":"ArrangementScatter"}]}]}
 Группа 4 и лучники, вперёд, второй отряд, следом за пятым, в десяти метрах.
 {"isOrder":true,"groups":[{"to":"группа 4 и лучники","formations":["Group4","Ranged"],"steps":[{"said":"вперёд","waitFor":null,"order":"Charge"}]},{"to":"второй отряд","formations":["Group2"],"steps":[{"said":"следом за пятым, в десяти метрах","waitFor":null,"order":"MoveTo","target":{"side":"Own","formation":"Group5"},"approach":"Rear","distance":10}]}]}
 Всем, кроме 6-й группы, занять ту высоту.
 {"isOrder":true,"groups":[{"to":"всем, кроме 6-й группы","formations":["All"],"except":["Group6"],"steps":[{"said":"занять ту высоту","waitFor":null,"order":"Move"}]}]}
 Пятая группа, квадратом против их рыцарей.
 {"isOrder":true,"groups":[{"to":"пятая группа","formations":["Group5"],"steps":[{"said":"квадратом против их рыцарей","waitFor":null,"order":"ArrangementSchiltron"}]}]}
+Вторая группа, к правому тарану, первые арбалетчики, за требушеты, пешие, швыряйте камни.
+{"isOrder":true,"groups":[{"to":"вторая группа","formations":["Group2"],"steps":[{"said":"к правому тарану","waitFor":null,"order":"Man","object":{"kind":"Ram","side":"Right"}}]},{"to":"первые арбалетчики","formations":["Ranged1"],"steps":[{"said":"за требушеты","waitFor":null,"order":"Man","object":{"kind":"Trebuchet","every":true}}]},{"to":"пешие","formations":["Infantry"],"steps":[{"said":"швыряйте камни","waitFor":null,"order":"Man","object":{"kind":"Stones"}}]}]}
+Копейщики, бросьте требушет и к наружным воротам, 4-я группа, затворите ворота.
+{"isOrder":true,"groups":[{"to":"копейщики","formations":["Infantry"],"steps":[{"said":"бросьте требушет","waitFor":null,"order":"Leave","object":{"kind":"Trebuchet"}},{"said":"и к наружным воротам","waitFor":null,"order":"Guard","object":{"kind":"Gate"}}]},{"to":"4-я группа","formations":["Group4"],"steps":[{"said":"затворите ворота","waitFor":null,"order":"CloseGate"}]}]}
+Рыцари, приступом на наружные ворота, арбалетчики, бейте по их катапульте.
+{"isOrder":true,"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"said":"приступом на наружные ворота","waitFor":null,"order":"Destroy","object":{"kind":"Gate"}}]},{"to":"арбалетчики","formations":["Ranged"],"steps":[{"said":"бейте по их катапульте","waitFor":null,"order":"Destroy","object":{"kind":"Catapult"}}]}]}
+Требушеты, стреляйте по их баллисте, потом по правой катапульте.
+{"isOrder":true,"groups":[{"to":"требушеты","formations":[],"steps":[{"said":"стреляйте по их баллисте","waitFor":null,"order":"ShootAt","object":{"kind":"Ballista"}},{"said":"потом по правой катапульте","waitFor":null,"order":"ShootAt","object":{"kind":"Catapult","side":"Right"}}]}]}
+Баллисты, цель на ваш выбор.
+{"isOrder":true,"groups":[{"to":"баллисты","formations":[],"steps":[{"said":"цель на ваш выбор","waitFor":null,"order":"ShootAt"}]}]}
+Шестая группа, через сорок секунд на левую башню.
+{"isOrder":true,"groups":[{"to":"шестая группа","formations":["Group6"],"steps":[{"said":"через сорок секунд на левую башню","waitFor":{"event":"Elapsed","seconds":40},"order":"Man","object":{"kind":"SiegeTower","side":"Left"}}]}]}
 Отряд номер три, фронт вон туда.
 {"isOrder":true,"groups":[{"to":"отряд номер три","formations":["Group3"],"steps":[{"said":"фронт вон туда","waitFor":null,"order":"LookAtDirection"}]}]}
 Первая группа, решайте сами, вторая, теперь командую я.
@@ -95,11 +119,25 @@ Engaged — другой наш отряд вступит в бой, сойдё�
 {"isOrder":true,"groups":[{"to":"щитоносцы","formations":["Infantry"],"steps":[{"said":"щиты сомкнуть","waitFor":null,"order":"ArrangementCloseOrder"},{"said":"а как подойдут на двадцать пять метров, руби","waitFor":{"event":"EnemyWithin","meters":25},"order":"Charge"}]}]}
 Арбалетчики, бейте пятнадцать секунд и отходите.
 {"isOrder":true,"groups":[{"to":"арбалетчики","formations":["Ranged"],"steps":[{"said":"бейте пятнадцать секунд","waitFor":null,"order":"FireAtWill"},{"said":"и отходите","waitFor":{"event":"Elapsed","seconds":15},"order":"FallBack"}]}]}
-Рыцари, переждите полминуты и вперёд.
-{"isOrder":true,"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"said":"переждите полминуты и вперёд","waitFor":{"event":"Elapsed","seconds":30},"order":"Charge"}]}]}
+Рыцари, подождите полминуты и вперёд.
+{"isOrder":true,"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"said":"подождите полминуты и вперёд","waitFor":{"event":"Elapsed","seconds":30},"order":"Charge"}]}]}
 Рыцари, как только стрелки встанут на место, руби.
 {"isOrder":true,"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"said":"как только стрелки встанут на место, руби","waitFor":{"event":"Arrived","formation":"Ranged"},"order":"Charge"}]}]}
-Их копейщики построились клином и стоят.
+Отряды:
+3 — пехота, 90 чел., справа 35 м, стоит
+5 — лучники, 40 чел., слева 20 м, стреляет
+6 — лучники, 15 чел., впереди 70 м, стоит
+Враг: пехота 140, лучники 50; впереди 210 м
+
+Приказ: Арбалетчики слева, врассыпную, самый малый отряд, отойти и беречь стрелы, вторые арбалетчики, через минуту огонь, копейщики, рассыпным строем и на наружные ворота, четвёртая группа, у правой башни стоять.
+{"isOrder":true,"groups":[{"to":"арбалетчики слева","formations":["Group5"],"steps":[{"said":"врассыпную","waitFor":null,"order":"ArrangementScatter"}]},{"to":"самый малый отряд","formations":["Group6"],"steps":[{"said":"отойти","waitFor":null,"order":"FallBack"},{"said":"и беречь стрелы","waitFor":null,"order":"HoldFire"}]},{"to":"вторые арбалетчики","formations":["Ranged2"],"steps":[{"said":"через минуту огонь","waitFor":{"event":"Elapsed","seconds":60},"order":"FireAtWill"}]},{"to":"копейщики","formations":["Infantry"],"steps":[{"said":"рассыпным строем","waitFor":null,"order":"ArrangementLoose"},{"said":"и на наружные ворота","waitFor":null,"order":"Destroy","object":{"kind":"Gate"}}]},{"to":"четвёртая группа","formations":["Group4"],"steps":[{"said":"у правой башни стоять","waitFor":null,"order":"Guard","object":{"kind":"SiegeTower","side":"Right"}}]}]}
+Отряды:
+3 — пехота, 90 чел., справа 35 м, стоит
+5 — лучники, 40 чел., слева 20 м, стреляет
+6 — лучники, 15 чел., впереди 70 м, стоит
+Враг: пехота 140, лучники 50; впереди 210 м
+
+Приказ: Их копейщики построились клином и стоят.
 {"isOrder":false,"groups":[]}
 Их всадники зашли нам в тыл.
 {"isOrder":false,"groups":[]}

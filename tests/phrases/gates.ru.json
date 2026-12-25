@@ -1,0 +1,13 @@
+[
+  {"text": "Первый отряд, в атаку на ворота", "expected": [{"formations": ["Group1"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, на ворота", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Все в атаку на внутренние ворота", "expected": [{"formations": ["All"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Все отряды, атаковать ворота", "expected": [{"formations": ["All"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, в атаку на ворота", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Все, штурмуйте ворота", "expected": [{"formations": ["All"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, бегом к воротам", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Guard", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, к воротам", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Guard", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, в атаку на их лучников", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Charge", "target": {"side": "Enemy", "formation": "Ranged"}}]}]},
+  {"text": "Конница, на врага", "expected": [{"formations": ["Cavalry"], "order": "Charge"}]},
+  {"text": "Лучники, подойдите к врагу поближе", "expected": [{"formations": ["Ranged"], "order": "Advance"}]}
+]
