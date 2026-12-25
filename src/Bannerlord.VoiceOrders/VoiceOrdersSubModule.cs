@@ -36,7 +36,9 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private IVoice? _voice;
     private MicrophoneControl? _microphoneControl;
     private ConversationWarmUp? _conversationWarmUp;
+    private ModelServers? _servers;
     private string? _startupProblem;
+    private bool _isMenuShown;
 
     protected override void OnSubModuleLoad()
     {
@@ -46,6 +48,12 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         {
             var path = Path.Combine(ModuleHelper.GetModuleFullPath(ModuleId), SettingsFileName);
             var settings = VoiceOrdersSettings.Parse(File.ReadAllText(path));
+            if (settings.StartServersScript is { } script)
+            {
+                _servers = new ModelServers(new[] { settings.WhisperUrl, settings.QwenUrl }, new PowerShellScript(script).Run, GameLog.Show);
+                _ = _servers.StartMissing();
+            }
+
             _interpreter = new SpeechInterpreter(
                 new WhisperClient(_http, settings.WhisperUrl),
                 new QwenClient(_http, settings.QwenUrl),
@@ -77,6 +85,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     {
         base.OnBeforeInitialModuleScreenSetAsRoot();
         GameLog.Show(_startupProblem is null ? "loaded" : $"disabled, {_startupProblem}");
+        _isMenuShown = true;
     }
 
     protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
@@ -91,6 +100,11 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     protected override void OnApplicationTick(float dt)
     {
         base.OnApplicationTick(dt);
+        if (_isMenuShown)
+        {
+            _servers?.Tick();
+        }
+
         _conversationWarmUp?.Tick();
         _microphoneControl?.Tick();
         _voice?.Tick();
