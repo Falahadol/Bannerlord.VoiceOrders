@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
@@ -34,7 +35,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     {
         InformationManager.DisplayMessageInternal += OnMessage;
         _battle.LetThePlayerCommand();
-        _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, null, _models.Interpreter, new OrderJournal(_journal.Add, _log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))).With("Mission", _battle.Mission);
+        _behavior = CreateBehavior();
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { _behavior });
         var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show, _models.Interpreter.StartTranscribing);
         _switch = new MicrophoneSwitch(listening);
@@ -113,6 +114,36 @@ public sealed class HandsFreeVoiceTests : IDisposable
         TickUntil(() => _battle.Orders.Received.Count > 0);
 
         _battle.Orders.Received.Should().ContainSingle().Which.Formations.Should().Equal(_battle.Cavalry);
+    }
+
+    [Fact]
+    public void Unavailable_whisper_is_reported_in_every_battle()
+    {
+        SayToNobody();
+        TickUntil(() => CountFailures() == 1);
+        SayToNobody();
+        Settle();
+        CountFailures().Should().Be(1, "the player may be just talking");
+
+        var nextBattle = CreateBehavior();
+        _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { nextBattle });
+        SayToNobody();
+        TickUntil(() => _models.UnusedTranscripts == 0);
+        for (var i = 0; i < 20; i++)
+        {
+            nextBattle.OnMissionTick(0);
+            Thread.Sleep(5);
+        }
+
+        CountFailures().Should().Be(2, "the player has to know why the troops do not obey");
+
+        void SayToNobody()
+        {
+            _models.WhisperFails();
+            Record();
+        }
+
+        int CountFailures() => _messages.Count(message => message == "Voice Orders: Whisper failed: connection refused");
     }
 
     [Fact]
@@ -279,6 +310,9 @@ public sealed class HandsFreeVoiceTests : IDisposable
         TickUntil(() => microphone.IsDisposed);
     }
 
+    private VoiceOrdersMissionBehavior CreateBehavior() =>
+        new VoiceOrdersMissionBehavior(_battle.Mission, null, _models.Interpreter, new OrderJournal(_journal.Add, _log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))).With("Mission", _battle.Mission);
+
     private static GameConversation OfferAnswers()
     {
         var conversation = new GameConversation();
@@ -289,6 +323,11 @@ public sealed class HandsFreeVoiceTests : IDisposable
     private void Say(string transcript)
     {
         _models.Hears(transcript);
+        Record();
+    }
+
+    private void Record()
+    {
         var microphone = TurnOn();
         microphone.Record(Sound.Silence(0.02));
         microphone.Record(Speech);

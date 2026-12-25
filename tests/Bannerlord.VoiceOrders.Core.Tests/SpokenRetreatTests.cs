@@ -51,6 +51,8 @@ public sealed class SpokenRetreatTests
 
     [Theory]
     [InlineData("Лучники, отступаем!", OrderKind.FallBack)]
+    [InlineData("Лучники, бегом отступаем к холму!", OrderKind.FallBack)]
+    [InlineData("Лучники, отступаем бегом с поля боя!", OrderKind.Retreat)]
     [InlineData("Лучники, отступаем, бегите!", OrderKind.Retreat)]
     [InlineData("Лучники, спасайтесь!", OrderKind.Retreat)]
     public void Whole_phrase_is_read_when_the_model_does_not_repeat_the_words(string phrase, OrderKind expected) =>
@@ -59,9 +61,10 @@ public sealed class SpokenRetreatTests
     [Theory]
     [InlineData("Пехота, отступайте, конница, бейте бегущих.", OrderKind.FallBack, OrderKind.Charge)]
     [InlineData("Конница, бейте бегущих, пехота, отступайте.", OrderKind.Charge, OrderKind.FallBack)]
+    [InlineData("Отступайте, пехота, а конница, вперёд.", OrderKind.FallBack, OrderKind.Charge)]
     public void Words_said_to_other_troops_are_not_read(string phrase, OrderKind first, OrderKind second)
     {
-        var names = phrase.StartsWith("Пехота") ? ("пехота", "конница") : ("конница", "пехота");
+        var names = first == OrderKind.FallBack ? ("пехота", "конница") : ("конница", "пехота");
         var orders = new[] { first, second }.Select(order => order == OrderKind.FallBack ? "Retreat" : "Charge").ToArray();
 
         VoicePlan.Parse($$"""{"groups":[{"to":"{{names.Item1}}","formations":[],"steps":[{"order":"{{orders[0]}}"}]},{"to":"{{names.Item2}}","formations":[],"steps":[{"order":"{{orders[1]}}"}]}]}""", phrase)

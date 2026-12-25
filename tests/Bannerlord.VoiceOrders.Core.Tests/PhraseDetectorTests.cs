@@ -134,6 +134,18 @@ public sealed class PhraseDetectorTests
     }
 
     [Fact]
+    public void Quiet_music_after_an_order_does_not_send_it_to_whisper_again()
+    {
+        var pauses = new List<Utterance>();
+        var speech = Sound.Join(Sound.Silence(3), Sound.Vowel(1.5), Sound.Silence(1.5));
+        var music = Sound.Music(speech.Length / (double)SpeechFormat.BytesPerSecond, 0.01);
+
+        var order = Detect(Sound.Mix(speech, music), onPause: pauses.Add).Should().ContainSingle().Subject;
+
+        pauses.Should().ContainSingle("nothing was said after the order").Which.Should().BeSameAs(order.Speech);
+    }
+
+    [Fact]
     public void Endless_talk_does_not_flood_whisper()
     {
         var pauses = new List<Utterance>();

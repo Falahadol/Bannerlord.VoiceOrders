@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Bannerlord.VoiceOrders.Core.Plans;
 
 internal static class SpokenRetreat
 {
-    private const string FallBackStem = "отступ";
-
-    private static readonly string[] FleeWords = ["бег", "беж", "спас", "поля боя", "из боя"];
+    private static readonly Regex FallBackWords = new("отступ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex FleeWords = new(@"бег(?!ом\b)|беж|спас|поля боя|из боя", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static void ReadAsFallBack(IReadOnlyList<GroupPlan> groups, string phrase)
     {
@@ -17,7 +17,8 @@ internal static class SpokenRetreat
         {
             from = Find(groups[index], phrase, from) ?? from;
             var to = groups.Skip(index + 1).Select(group => Find(group, phrase, from + 1)).FirstOrDefault(found => found is not null) ?? phrase.Length;
-            ReadAsFallBack(groups[index].Steps, phrase.Substring(from, to - from));
+            var start = index == 0 ? 0 : from;
+            ReadAsFallBack(groups[index].Steps, phrase.Substring(start, to - start));
         }
     }
 
@@ -26,18 +27,17 @@ internal static class SpokenRetreat
 
     private static void ReadAsFallBack(IReadOnlyList<PlanStep> steps, string heard)
     {
-        if (!steps.Any(step => Mentions(step, FallBackStem)))
+        if (!steps.Any(step => Mentions(step, FallBackWords)))
         {
             return;
         }
 
-        foreach (var step in steps.Where(step => step.Order == OrderKind.Retreat && !FleeWords.Any(word => Mentions(step, word))))
+        foreach (var step in steps.Where(step => step.Order == OrderKind.Retreat && !Mentions(step, FleeWords)))
         {
             step.FallBackInstead();
         }
 
-        bool Mentions(PlanStep step, string word) =>
-            (step.Said.Length > 0 ? step.Said : heard).IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+        bool Mentions(PlanStep step, Regex words) => words.IsMatch(step.Said.Length > 0 ? step.Said : heard);
     }
 
 }

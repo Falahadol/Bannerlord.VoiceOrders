@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Bannerlord.VoiceOrders.Core.Plans;
@@ -72,8 +73,7 @@ internal sealed class TroopNames
     private IEnumerable<string> All()
     {
         var ordinal = Group(NumberWords.Ordinal);
-        var cardinal = Group(NumberWords.Cardinal);
-        var any = $"(?:{ordinal}|{cardinal})";
+        var any = Group(number => OrderWords.AnyOf(NumberWords.Ordinal(number), NumberWords.Cardinal(number)));
         return OrderWords.Kinds.SelectMany(NamesOf).Concat(
         [
             $"{ordinal} {OneGroup}",
@@ -103,7 +103,7 @@ internal sealed class TroopNames
     private IEnumerable<string> AllExcepted()
     {
         var ordinal = Group(Excepted);
-        var any = $"(?:{ordinal}|{Group(NumberWords.Cardinal)})";
+        var any = Group(number => OrderWords.AnyOf(Excepted(number), NumberWords.Cardinal(number)));
         return OrderWords.Kinds.SelectMany(NamesOfExcepted).Concat(
         [
             $"{OneOrMore(ordinal)} {GroupExcepted}",
@@ -139,7 +139,8 @@ internal sealed class TroopNames
         }
 
         var words = Enumerable.Range(1, NumberWords.Greatest).Select(word).ToList();
+        var existingDigits = OrderWords.AnyOf(existing.Select(item => item.Number.ToString(CultureInfo.InvariantCulture)));
         return OrderWords.AnyOf(names.Append(
-            $@"(?<{WrongNumber}>\d+|{OrderWords.AnyOf(words.Skip(existing.Count))}|{NumberWords.Tens} {OrderWords.AnyOf(words)})"));
+            $@"(?<{WrongNumber}>(?!{existingDigits}\b)\d+|{OrderWords.AnyOf(words.Skip(existing.Count))}|{NumberWords.Tens} {OrderWords.AnyOf(words)})"));
     }
 }

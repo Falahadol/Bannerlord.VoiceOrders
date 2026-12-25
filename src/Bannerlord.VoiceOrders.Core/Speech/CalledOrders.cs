@@ -54,7 +54,7 @@ public sealed class CalledOrders
         (await interpretation.ConfigureAwait(false))?.WithWhisperTime(whisperTime);
 
     private static bool IsFragment(string text, SpokenPhrase phrase) =>
-        phrase.VoiceDuration <= LongestFragmentVoice && SimpleOrders.Find(text) is null;
+        phrase.VoiceDuration <= LongestFragmentVoice && SimpleOrders.Find(text) is null && !SimpleOrders.NamesOnlyTroops(text);
 
     private Task<Interpretation<VoicePlan>?> FindOrder(string text, SpokenPhrase phrase, BattleReport? report, CancellationToken cancellation)
     {
