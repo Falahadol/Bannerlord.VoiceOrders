@@ -14,6 +14,7 @@ internal static class SpokenTactics
     private static readonly Regex OneVolley = new(@"\bзалп(?:ом)?\b", RegexOptions.CultureInvariant);
     private static readonly Regex ManyVolleys = new(@"\bзалпами\b", RegexOptions.CultureInvariant);
     private static readonly Regex FireBeforeVolley = new(@"\bогонь\b|\bстреля", RegexOptions.CultureInvariant);
+    private static readonly Regex ToMe = new(@"\bко мне\b", RegexOptions.CultureInvariant);
     private static readonly Regex Story = new(@"^(?:а |но |ну )?(?:в прошлый раз|в прошлом бою|в тот раз|вчера|помнишь|помню)\b", RegexOptions.CultureInvariant);
     private static readonly Regex WithoutStopping = new(@"\bне (?:останавлива|задержива|ввязыва|вступа)\w*|\b(?:скач|скак|беж|бег|нес|мч|идит|ид)\w* дальше", RegexOptions.CultureInvariant);
     private static readonly Regex TheSameWayBack = new(@"\bобратно\b|\bтем же путем\b", RegexOptions.CultureInvariant);
@@ -61,6 +62,7 @@ internal static class SpokenTactics
             AttackWhomTheyGoRound(group.Steps);
         }
 
+        ReturnToThePlayer(plan.Groups.SelectMany(group => group.Steps).ToList(), said);
         RescueInsteadOfAttackingTheSameKind(plan.Groups);
         CoverTheRetreat(plan.Groups);
         AttackWhereThePlayerStops(plan.Groups);
@@ -104,6 +106,14 @@ internal static class SpokenTactics
             {
                 early.ShootInstead(OrderKind.HoldFire);
             }
+        }
+    }
+
+    private static void ReturnToThePlayer(IReadOnlyList<PlanStep> steps, string said)
+    {
+        if (ToMe.IsMatch(said) && steps.All(step => step.Order != OrderKind.FollowMe))
+        {
+            steps.LastOrDefault(step => step is { Order: OrderKind.MoveTo, Target: { Side: TargetSide.Own, Formation: FormationKind.All } })?.FollowMeInstead();
         }
     }
 
