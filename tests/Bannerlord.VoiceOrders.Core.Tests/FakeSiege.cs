@@ -66,6 +66,8 @@ internal sealed class FakeSiege : ISiege
 
     public void Destroy(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject) => Record(OrderKind.Destroy, nameof(Destroy), troops, siegeObject);
 
+    public void DestroyAnew(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject) => Record(OrderKind.Destroy, nameof(DestroyAnew), troops, siegeObject);
+
     public void SwitchGate(IReadOnlyList<ITroop> troops, ISiegeObject gate)
     {
         Record(gate.State == SiegeObjectState.Open ? OrderKind.CloseGate : OrderKind.OpenGate, nameof(SwitchGate), troops, gate);
@@ -110,6 +112,8 @@ internal sealed class FakeSiegeObject : ISiegeObject
     public GroundPoint GuardPoint { get; }
 
     public SiegeObjectState State { get; set; }
+
+    public float Strength { get; set; } = 1000;
 
     public int CrewSize { get; set; }
 

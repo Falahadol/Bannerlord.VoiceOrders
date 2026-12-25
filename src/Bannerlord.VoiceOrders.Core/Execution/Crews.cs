@@ -65,6 +65,14 @@ internal sealed class Crews
         }
     }
 
+    public void FreeFromFinishedWork(IReadOnlyList<ITroop> troops)
+    {
+        foreach (var siegeObject in _field.Siege!.Objects.Where(siegeObject => siegeObject.State is SiegeObjectState.Finished or SiegeObjectState.Climbable))
+        {
+            Relieve(troops.Where(siegeObject.IsMannedBy).ToList(), siegeObject);
+        }
+    }
+
     public void Tick()
     {
         if (_field.Siege is not { } siege)

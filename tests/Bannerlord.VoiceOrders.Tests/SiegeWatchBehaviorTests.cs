@@ -218,6 +218,23 @@ public sealed class SiegeWatchBehaviorTests : IDisposable
     }
 
     [Fact]
+    public void Troop_that_does_not_strike_the_gate_is_noticed()
+    {
+        var gate = Gate(CastleGate.GateState.Closed)
+            .With("_gameEntity", Entity())
+            .With("DestructionComponent", Internals.CreateWithoutEngine<DestructableComponent>().With("_hitPoint", 500f));
+        _objects.Add(gate);
+        object order = default(MovementOrder);
+        typeof(MovementOrder).GetField(nameof(MovementOrder.OrderEnum)).SetValue(order, MovementOrder.MovementOrderEnum.AttackEntity);
+        typeof(MovementOrder).GetField(nameof(MovementOrder.TargetEntity)).SetValue(order, Internals.CreateWithoutEngine<GameEntity>().With("Pointer", new UIntPtr(1)));
+        Command(_battle.Infantry, (MovementOrder)order);
+
+        Wait(10);
+
+        Jams().Should().ContainSingle().Which.Should().Contain(nameof(JamCause.GateNotStruck)).And.Contain("30 m away").And.Contain("strength 500");
+    }
+
+    [Fact]
     public void Watching_gives_no_orders()
     {
         AddLadder(SiegeLadder.LadderState.OnWall);
@@ -305,7 +322,7 @@ public sealed class SiegeWatchBehaviorTests : IDisposable
             .With("TotalDistanceTraveled", travelled);
         SiegeWeapon engine = kind == "tower" ? Internals.CreateWithoutEngine<SiegeTower>() : Internals.CreateWithoutEngine<BatteringRam>().With("_gate", Gate(CastleGate.GateState.Closed));
         engine
-            .With("_gameEntity", Activator.CreateInstance(typeof(WeakGameEntity), BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { new UIntPtr(1) }, null))
+            .With("_gameEntity", Entity())
             .With("MovementComponent", Internals.CreateWithoutEngine<SiegeWeaponMovementComponent>().With("_pathTracker", tracker))
             .With("_hasArrivedAtTarget", travelled >= WayOfEngine)
             .With(kind == "tower" ? "WeaponSide" : "_weaponSide", FormationAI.BehaviorSide.Left)
@@ -316,6 +333,9 @@ public sealed class SiegeWatchBehaviorTests : IDisposable
         _objects.Add(engine);
         return engine;
     }
+
+    private static object Entity() =>
+        Activator.CreateInstance(typeof(WeakGameEntity), BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { new UIntPtr(1) }, null);
 
     private static CastleGate Gate(CastleGate.GateState state) => Internals.CreateWithoutEngine<CastleGate>().With("State", state);
 

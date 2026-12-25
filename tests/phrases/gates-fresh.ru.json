@@ -1,0 +1,14 @@
+[
+  {"text": "Вторая группа, на ворота", "expected": [{"formations": ["Group2"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Копейщики, атакуйте внутренние ворота", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Конница, спешиться и в атаку на ворота", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "Dismount"}, {"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Всем на штурм ворот", "expected": [{"formations": ["All"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, вперёд на вторые ворота", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Лучники, огонь, пехота, штурмуйте ворота", "expected": [{"formations": ["Ranged"], "order": "FireAtWill"}, {"formations": ["Infantry"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Первая пехота, бегом на ворота", "expected": [{"formations": ["Infantry1"], "steps": [{"order": "Destroy", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, через десять секунд в атаку на ворота", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Destroy", "waitFor": {"event": "Elapsed", "seconds": 10}, "object": {"kind": "Gate"}}]}]},
+  {"text": "Третья группа, к воротам", "expected": [{"formations": ["Group3"], "steps": [{"order": "Guard", "object": {"kind": "Gate"}}]}]},
+  {"text": "Пехота, станьте возле внутренних ворот", "expected": [{"formations": ["Infantry"], "steps": [{"order": "Guard", "object": {"kind": "Gate"}}]}]},
+  {"text": "Лучники, к воротам и огонь по готовности", "expected": [{"formations": ["Ranged"], "steps": [{"order": "Guard", "object": {"kind": "Gate"}}, {"order": "FireAtWill"}]}]},
+  {"text": "Пехота, стена щитов и на ворота", "expected": [{"formations": ["Infantry"], "steps": [{"order": "ArrangementCloseOrder"}, {"order": "Destroy", "object": {"kind": "Gate"}}]}]}
+]

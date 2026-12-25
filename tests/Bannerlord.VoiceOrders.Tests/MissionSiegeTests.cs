@@ -318,6 +318,35 @@ public sealed class MissionSiegeTests
     }
 
     [Fact]
+    public void Attack_on_the_gate_is_begun_anew_through_a_stop_because_the_game_ignores_the_same_order()
+    {
+        _siege.Add<CastleGate>().With("State", CastleGate.GateState.Closed);
+        Start("Infantry", OrderKind.Destroy, SiegeObjectKind.Gate);
+        var siege = _siege.Battle.Field.Siege!;
+        var before = Infantry.AttackEntityOrderSecondaryDetachment;
+
+        siege.Destroy(_siege.Battle.Field.CommandedTroops.Where(troop => troop.Number == 1).ToList(), Objects.Single());
+        Infantry.AttackEntityOrderSecondaryDetachment.Should().BeSameAs(before, "the game ignores the same order");
+
+        siege.DestroyAnew(_siege.Battle.Field.CommandedTroops.Where(troop => troop.Number == 1).ToList(), Objects.Single());
+
+        _siege.Received.Skip(2).Select(order => order.ToString()).Should().Equal("SetOrder(StandYourGround)", "SetOrderWithOrderableObject(AttackEntity)");
+        _siege.Received.Skip(2).Should().OnlyContain(order => !order.IsVoiced, "the player has not given the order again");
+        Movement(Infantry).OrderEnum.Should().Be(MovementOrder.MovementOrderEnum.AttackEntity);
+        _siege.Received.Should().OnlyContain(order => order.IsIssuing, "own orders must not cancel the plan");
+    }
+
+    [Fact]
+    public void Strength_of_the_gate_is_read()
+    {
+        var gate = _siege.Add<CastleGate>();
+
+        gate.DestructionComponent.With("_hitPoint", 70f);
+
+        Objects.Single().Strength.Should().Be(70);
+    }
+
+    [Fact]
     public void Defender_breaks_the_ram()
     {
         _siege = new GameSiege(BattleSideEnum.Defender);

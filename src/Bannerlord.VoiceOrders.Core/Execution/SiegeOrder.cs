@@ -87,7 +87,7 @@ internal sealed class SiegeOrder
 
         return order == OrderKind.Leave
             ? CallOff(suitable, troops, name)
-            : Assign(order, !isEvery && suitable.Contains(pointedAt!) ? [pointedAt!] : suitable, troops, name, isEvery);
+            : Assign(order, isEvery ? suitable : Narrow(order, suitable, pointedAt, siege.ClosedInnerGate), troops, name, isEvery);
     }
 
     public static SiegeOrder ForGuns(ISiege? siege, PlanStep step, GroupPlan group, IReadOnlyList<ITroop> troops, ISiegeObject? pointedAt)
@@ -116,6 +116,14 @@ internal sealed class SiegeOrder
         }
 
         return troops.Where(troop => ours.Any(machine => machine.IsMannedBy(troop))).ToList();
+    }
+
+    private static IReadOnlyList<ISiegeObject> Narrow(OrderKind order, IReadOnlyList<ISiegeObject> suitable, ISiegeObject? pointedAt, ISiegeObject? closedInnerGate)
+    {
+        var pointed = suitable.Where(siegeObject => siegeObject == pointedAt).ToList();
+        return order == OrderKind.Destroy && suitable.Contains(closedInnerGate!) && !pointed.Any(gate => IsReadyFor(order, gate))
+            ? [closedInnerGate!]
+            : pointed.Count > 0 ? pointed : suitable;
     }
 
     private static SiegeObjectKind? KindOf(OrderKind order, PlanStep step) =>

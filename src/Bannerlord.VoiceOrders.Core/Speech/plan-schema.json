@@ -482,8 +482,32 @@
               "$ref": "#/$defs/waitFor"
             },
             "order": {
+              "const": "Man"
+            },
+            "object": {
+              "$ref": "#/$defs/machine"
+            }
+          },
+          "required": [
+            "said",
+            "waitFor",
+            "order",
+            "object"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "waitFor": {
+              "$ref": "#/$defs/waitFor"
+            },
+            "order": {
               "enum": [
-                "Man",
                 "Destroy",
                 "Guard"
               ]
@@ -528,6 +552,37 @@
           "additionalProperties": false
         }
       ]
+    },
+    "machine": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "Ram",
+            "SiegeTower",
+            "Ladder",
+            "Ballista",
+            "Catapult",
+            "Trebuchet",
+            "Stones",
+            "SiegeEngine"
+          ]
+        },
+        "side": {
+          "enum": [
+            "Left",
+            "Middle",
+            "Right"
+          ]
+        },
+        "every": {
+          "const": true
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
     }
   }
 }

@@ -371,6 +371,40 @@ public sealed class SiegeWatchTests
     }
 
     [Fact]
+    public void Gate_that_nobody_strikes_on_an_order_is_a_jam()
+    {
+        TellToBreakTheGate();
+        _infantry.MenAtMachines = 8;
+        _moment.Engines = [_ram];
+        _ram.Crew = 4;
+
+        Wait(4);
+        _journal.Should().BeEmpty("the men need some time to begin");
+
+        Wait(3);
+        _journal.Should().ContainSingle().Which.Should()
+            .Contain(nameof(JamCause.GateNotStruck)).And.Contain("Infantry 1").And.Contain("12 m away").And.Contain("strength 900").And.Contain("at machines 8");
+    }
+
+    [Theory]
+    [InlineData("the gate is struck")]
+    [InlineData("the men fight")]
+    [InlineData("the troop is on its way")]
+    public void Gate_order_that_is_being_carried_out_is_not_a_jam(string circumstance)
+    {
+        TellToBreakTheGate();
+        _infantry.MenFighting = circumstance == "the men fight" ? 20 : 0;
+
+        Watch(40, () =>
+        {
+            _infantry.Gate!.Strength -= circumstance == "the gate is struck" ? 5 : 0;
+            _infantry.Position += new FieldVector(circumstance == "the troop is on its way" ? 1 : 0, 0);
+        });
+
+        _journal.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Troop_that_walks_slowly_is_not_a_jam()
     {
         March(60, 0.4f);
@@ -501,6 +535,12 @@ public sealed class SiegeWatchTests
         }
 
         _journal.Should().ContainSingle().Which.Should().Contain("since 100.3 s");
+    }
+
+    private void TellToBreakTheGate()
+    {
+        _infantry.Task = TroopTask.BreakGate;
+        _infantry.Gate = new GateToBreak { Position = _infantry.Position + new FieldVector(0, 12), Strength = 900 };
     }
 
     private void QueueUp(SiegePassage passage, int men)

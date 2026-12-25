@@ -30,6 +30,8 @@ public interface ISiege
 
     void Destroy(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject);
 
+    void DestroyAnew(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject);
+
     void SwitchGate(IReadOnlyList<ITroop> troops, ISiegeObject gate);
 
     IReadOnlyCollection<ISiegeObject> GunsReaching(ISiegeObject target);

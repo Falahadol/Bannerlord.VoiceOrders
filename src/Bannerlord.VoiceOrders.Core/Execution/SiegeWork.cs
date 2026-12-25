@@ -8,6 +8,13 @@ namespace Bannerlord.VoiceOrders.Core.Execution;
 
 internal sealed class SiegeWork
 {
+    private const float PatienceWithoutStrikes = 10;
+    private const float NoticeableMove = 2;
+
+    private float? _quietSince;
+    private float _strength;
+    private FieldVector _place;
+
     public SiegeWork(OrderKind order, ISiegeObject siegeObject, IReadOnlyList<ITroop> troops, bool endsWithCharge = false, IReadOnlyList<ITroop>? shooters = null)
     {
         Order = order;
@@ -29,6 +36,8 @@ internal sealed class SiegeWork
 
     public bool IsDone => IsDoneAt(Order, Object);
 
+    public bool IsBreakingTheGate => Order == OrderKind.Destroy && Object.Kind == SiegeObjectKind.Gate;
+
     public string? Failure
     {
         get
@@ -46,6 +55,20 @@ internal sealed class SiegeWork
             return Order == OrderKind.Destroy || Troops.Any(Object.IsMannedBy) ? null : $"nobody is at {Object.Kind} any more";
         }
     }
+
+    public bool IsForgotten(IReadOnlyList<ITroop> troops, float now)
+    {
+        var place = troops.Center();
+        if (_quietSince is { } quietSince && Object.Strength >= _strength && place.DistanceTo(_place) < NoticeableMove)
+        {
+            return now - quietSince >= PatienceWithoutStrikes;
+        }
+
+        (_quietSince, _strength, _place) = (now, Object.Strength, place);
+        return false;
+    }
+
+    public void BeginAnew() => _quietSince = null;
 
     public static bool HasAnEnd(OrderKind order, SiegeObjectKind kind) =>
         order is OrderKind.Destroy or OrderKind.CloseGate or OrderKind.OpenGate
