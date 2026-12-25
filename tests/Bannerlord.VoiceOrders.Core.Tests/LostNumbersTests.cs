@@ -24,7 +24,7 @@ public sealed class LostNumbersTests
         {
             using var reader = new StreamReader(typeof(VoicePlan).Assembly.GetManifestResourceStream(
                 typeof(VoicePlan).Assembly.GetManifestResourceNames().Single(name => name.EndsWith("system-prompt.txt")))!);
-            return reader.ReadToEnd().Split('\n').Where(line => line.StartsWith("{\"isOrder\":true")).Select(line => new object[] { line.Trim() }).ToList();
+            return reader.ReadToEnd().Split('\n').Where(line => line.StartsWith("[{") && !line.Contains("\"do\":[]")).Select(line => new object[] { line.Trim() }).ToList();
         }
     }
 
@@ -297,7 +297,7 @@ public sealed class LostNumbersTests
     [MemberData(nameof(ExamplesForTheModel))]
     public async Task Examples_for_the_model_stay_as_they_are(string answer)
     {
-        var expected = JObject.Parse(answer)["groups"]!.Select(group => string.Join(", ", group["formations"]!.Values<string>()));
+        var expected = JArray.Parse(answer).Select(group => string.Join(", ", group["who"]!.Values<string>()));
 
         (await Formations(answer)).Should().Equal(expected);
     }

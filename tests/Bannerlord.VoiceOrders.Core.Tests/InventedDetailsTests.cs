@@ -29,7 +29,7 @@ public sealed class InventedDetailsTests
             var lines = reader.ReadToEnd().Split('\n').Select(line => line.Trim()).ToList();
             return lines
                 .Zip(lines.Skip(1), (phrase, answer) => new object[] { phrase, answer })
-                .Where(example => ((string)example[1]).StartsWith("{\"isOrder\":true"))
+                .Where(example => (string)example[1] is var answer && answer.StartsWith("[{") && !answer.Contains("\"do\":[]"))
                 .ToList();
         }
     }
