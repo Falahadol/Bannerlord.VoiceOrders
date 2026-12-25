@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
@@ -30,9 +29,9 @@ public sealed class SpokenAnswer
             return;
         }
 
-        var answers = menu.Answers.Select(answer => answer.Text).ToList();
+        var question = AnswerQuestion.From(menu);
         var cancellation = new CancellationTokenSource();
-        _request = new Request(menu, Task.Run(() => _interpret(utterance, answers, cancellation.Token), cancellation.Token), cancellation);
+        _request = new Request(menu, Task.Run(() => _interpret(utterance, question, cancellation.Token), cancellation.Token), cancellation);
     }
 
     public void Tick()

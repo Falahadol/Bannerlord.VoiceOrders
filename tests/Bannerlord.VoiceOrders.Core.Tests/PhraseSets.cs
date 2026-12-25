@@ -39,6 +39,7 @@ internal sealed class ExpectedPlan
     public ExpectedPlan(string phrase, JArray groups)
     {
         Phrase = phrase;
+        Answer = new JObject { ["groups"] = new JArray(groups.Select(AnswerFor)) }.ToString();
         Steps = groups
             .SelectMany(group => (group["steps"] ?? new JArray(group)).Select(step => Describe(group, step)))
             .ToList();
@@ -47,9 +48,19 @@ internal sealed class ExpectedPlan
 
     public string Phrase { get; }
 
+    public string Answer { get; }
+
     public IReadOnlyList<string> Steps { get; }
 
     public bool IsSimple { get; }
+
+    private static JObject AnswerFor(JToken group) =>
+        new()
+        {
+            ["formations"] = group["formations"],
+            ["except"] = group["except"] ?? new JArray(),
+            ["steps"] = group["steps"] ?? new JArray(new JObject { ["order"] = group["order"] })
+        };
 
     private static string Describe(JToken group, JToken step) =>
         $"{string.Join(", ", group["formations"]!.Values<string>())}{group["except"]}: {step.Value<string>("order")}{Details(step)}";

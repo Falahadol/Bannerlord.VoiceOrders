@@ -11,7 +11,10 @@ internal static class SpeechExpectation
         {
             if (Conversation.IsInProgress)
             {
-                return ConversationMenu.IsShownOn(Conversation.FocusedScreen) ? ExpectedSpeech.Answer : ExpectedSpeech.Nothing;
+                var screen = Conversation.FocusedScreen;
+                return ConversationMenu.IsShownOn(screen) ? ExpectedSpeech.Answer
+                    : ConversationPage.IsShownOn(screen) ? ExpectedSpeech.Continuation
+                    : ExpectedSpeech.Nothing;
             }
 
             return !IsGamePaused && Mission.Current?.GetMissionBehavior<VoiceOrdersMissionBehavior>() is { CanPlayerGiveOrders: true }
@@ -19,6 +22,8 @@ internal static class SpeechExpectation
                 : ExpectedSpeech.Nothing;
         }
     }
+
+    public static bool IsPlaceToSpeak => Conversation.FocusedScreen is not null || Current == ExpectedSpeech.Order;
 
     private static bool IsGamePaused => MBCommon.IsPaused || GameStateManager.Current is { ActiveStateDisabledByUser: true };
 }

@@ -4,8 +4,12 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Speech\system-prompt.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.system-prompt.txt" />
+    <EmbeddedResource Include="Speech\game-words.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.game-words.txt" />
     <EmbeddedResource Include="Speech\plan-schema.json" LogicalName="Bannerlord.VoiceOrders.Core.Speech.plan-schema.json" />
     <EmbeddedResource Include="Speech\answer-prompt.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.answer-prompt.txt" />
+    <EmbeddedResource Include="Speech\talk-prompt.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.talk-prompt.txt" />
+    <EmbeddedResource Include="Speech\talk-prompt-talk-key.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.talk-prompt-talk-key.txt" />
+    <EmbeddedResource Include="Speech\talk-prompt-hands-free.txt" LogicalName="Bannerlord.VoiceOrders.Core.Speech.talk-prompt-hands-free.txt" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

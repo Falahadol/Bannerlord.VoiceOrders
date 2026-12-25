@@ -9,6 +9,8 @@ namespace Bannerlord.VoiceOrders;
 internal sealed class FormationTroop : ITroop
 {
     private const float ArrivalTolerance = 5;
+    private const float NoticeableShareOfShooters = 0.1f;
+    private const float NoticeableSpeed = 0.5f;
 
     public FormationTroop(Formation formation) => Formation = formation;
 
@@ -35,6 +37,23 @@ internal sealed class FormationTroop : ITroop
         || Formation.CurrentPosition.Distance(Formation.OrderPosition) <= ArrivalTolerance + Formation.Depth / 2;
 
     public bool IsInMelee => Formation.GetMovementTypeOfUnits() == Agent.MovementBehaviorType.Engaged;
+
+    public bool HasMissiles
+    {
+        get
+        {
+            var shooters = 0;
+            Formation.ApplyActionOnEachUnit(agent => shooters += agent.HasRangedWeapon(true) ? 1 : 0);
+            return shooters >= Math.Max(1, UnitCount * NoticeableShareOfShooters);
+        }
+    }
+
+    public bool IsShooting => Formation.QuerySystem.MakingRangedAttackRatio >= NoticeableShareOfShooters;
+
+    public bool IsFollowingPlayer =>
+        Formation.GetReadonlyMovementOrderReference() is { OrderEnum: MovementOrder.MovementOrderEnum.Follow } order && order._targetAgent == Mission.Current.MainAgent;
+
+    public bool IsMoving => Formation.CachedCurrentVelocity.Length >= NoticeableSpeed;
 
     private static FormationKind? ToKind(FormationClass formationClass) =>
         formationClass switch

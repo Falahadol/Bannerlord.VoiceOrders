@@ -4,8 +4,10 @@ using System.Linq;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Conversation;
+using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Conversation;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Map.MapConversation;
+using TaleWorlds.Core;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.Library;
@@ -16,7 +18,12 @@ namespace Bannerlord.VoiceOrders.Tests;
 
 internal sealed class GameConversation : IDisposable
 {
-    private readonly ConversationManager _manager = Internals.CreateWithoutEngine<ConversationManager>().With("IsConversationInProgress", true);
+    private const string WaitsForClick = "_isProcessingOption";
+
+    private readonly ConversationManager _manager = Internals.CreateWithoutEngine<ConversationManager>()
+        .With("IsConversationInProgress", true)
+        .With("_conversationAgents", new List<IAgent>())
+        .With("CurOptions", new List<ConversationSentenceOption> { default, default });
     private readonly MissionConversationVM _screen = Internals.CreateWithoutEngine<MissionConversationVM>();
     private readonly MapConversationVM _map = Internals.CreateWithoutEngine<MapConversationVM>();
 
@@ -24,6 +31,7 @@ internal sealed class GameConversation : IDisposable
     {
         Internals.SetStatic(typeof(Campaign), "Current", Internals.CreateWithoutEngine<Campaign>().With("ConversationManager", _manager));
         _map.With("_dialogController", _screen);
+        _screen.With("_conversationManager", _manager).With(WaitsForClick, true);
         Offer();
         ShowInMission();
     }
@@ -31,6 +39,8 @@ internal sealed class GameConversation : IDisposable
     public MissionConversationVM Screen => _screen;
 
     public List<string> Clicked { get; } = new();
+
+    public int PagesTurned => Internals.Read<bool>(_screen, WaitsForClick) ? 0 : 1;
 
     public void Offer(params ConversationItemVM[] items)
     {
@@ -50,11 +60,25 @@ internal sealed class GameConversation : IDisposable
             .With("_optionHint", new HintViewModel(new TextObject(hint)))
             .With("ActionWihIntIndex", new Action<int>(_ => Clicked.Add(text)));
 
+    public void TalkTo(Occupation occupation, bool isHero, MobileParty? party = null)
+    {
+        var character = Internals.CreateWithoutEngine<CharacterObject>().With("_occupation", occupation);
+        if (isHero)
+        {
+            character.With("_heroObject", Internals.CreateWithoutEngine<Hero>().With("Occupation", occupation));
+        }
+
+        var agent = (IAgent)Stub.Of(typeof(IAgent), new Dictionary<string, Func<object?[], object?>> { ["get_Character"] = _ => character });
+        _manager.With("_conversationAgents", new List<IAgent> { agent }).With("_conversationParty", party);
+    }
+
     public void ShowInMission() => Focus(("SPConversation", _screen));
 
     public void ShowOnMap(bool isBarterActive = false) => Focus(("MapConversation", _map.With("_isBarterActive", isBarterActive)));
 
     public void CoverWithAnotherLayer() => Focus(("EscapeMenu", Internals.CreateWithoutEngine<MissionConversationVM>()));
+
+    public void ChooseWithoutMissionTick() => _screen.With("<SelectedAnOptionOrLinkThisFrame>k__BackingField", true);
 
     public void End() => _manager.With("IsConversationInProgress", false);
 

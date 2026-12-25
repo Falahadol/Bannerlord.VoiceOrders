@@ -36,6 +36,14 @@ internal sealed class FakeTroop : ITroop
 
     public bool IsInMelee { get; set; }
 
+    public bool HasMissiles { get; set; } = true;
+
+    public bool IsShooting { get; set; }
+
+    public bool IsFollowingPlayer { get; set; }
+
+    public bool IsMoving { get; set; }
+
     public void SetOut(FieldVector goal)
     {
         Goal = goal;

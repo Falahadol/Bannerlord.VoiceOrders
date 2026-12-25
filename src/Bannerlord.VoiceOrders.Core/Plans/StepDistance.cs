@@ -8,20 +8,20 @@ public sealed class StepDistance
 {
     public const string MissileRangeName = "MissileRange";
 
-    private readonly float? _meters;
-
-    private StepDistance(float? meters) => _meters = meters;
+    private StepDistance(float? meters) => Meters = meters;
 
     public static StepDistance MissileRange { get; } = new(null);
 
     public static StepDistance FromMeters(float meters) => new(meters);
 
-    public float Resolve(float missileRange) => _meters ?? missileRange;
+    public float? Meters { get; }
 
-    public bool NeedsMissiles => _meters is null;
+    public float Resolve(float missileRange) => Meters ?? missileRange;
+
+    public bool NeedsMissiles => Meters is null;
 
     public override string ToString() =>
-        _meters is { } meters ? meters.ToString("0.#", CultureInfo.InvariantCulture) + " m" : MissileRangeName;
+        Meters is { } meters ? meters.ToString("0.#", CultureInfo.InvariantCulture) + " m" : MissileRangeName;
 }
 
 internal sealed class StepDistanceConverter : JsonConverter<StepDistance>

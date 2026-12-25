@@ -4,6 +4,8 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public interface IAnswerMenu
 {
+    string PartnerLine { get; }
+
     IReadOnlyList<AnswerOption> Answers { get; }
 
     bool IsOpen { get; }

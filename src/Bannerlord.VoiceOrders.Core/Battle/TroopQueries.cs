@@ -6,6 +6,8 @@ namespace Bannerlord.VoiceOrders.Core.Battle;
 
 internal static class TroopQueries
 {
+    private const float StraightTowards = 0.7f;
+
     public static IReadOnlyList<ITroop> OfKind(this IEnumerable<ITroop> troops, FormationKind kind) =>
         troops.Where(troop => troop.UnitCount > 0 && (kind == FormationKind.All || troop.Kind == kind)).ToList();
 
@@ -30,10 +32,15 @@ internal static class TroopQueries
     public static ITroop NearestTo(this IEnumerable<ITroop> troops, FieldVector position) =>
         troops.OrderBy(troop => TroopArea.Of(troop).DistanceTo(position)).First();
 
+    public static bool IsAttacking(this ITroop attacker, ITroop victim) =>
+        attacker.IsMoving && attacker.Facing.Dot((victim.Position - attacker.Position).DirectionOr(attacker.Facing)) >= StraightTowards;
+
+    public static bool IsShooter(this ITroop troop) => troop.MissileRange > 0 && troop.Kind is FormationKind.Ranged or FormationKind.HorseArcher;
+
     public static float MissileRange(this IReadOnlyCollection<ITroop> troops)
     {
         var armed = troops.Where(troop => troop.MissileRange > 0).ToList();
-        var shooters = armed.Where(troop => troop.Kind is FormationKind.Ranged or FormationKind.HorseArcher).ToList();
+        var shooters = armed.Where(IsShooter).ToList();
         return (shooters.Count > 0 ? shooters : armed).Select(troop => troop.MissileRange).DefaultIfEmpty(0).Min();
     }
 }

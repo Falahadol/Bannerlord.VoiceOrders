@@ -1,0 +1,182 @@
+[
+  {
+    "phrase": "Беглый огонь!",
+    "short": [{"to":"","who":[],"do":[{"wait":null,"do":"FireAtWill"}]}],
+    "long": {"groups":[{"to":"","formations":[],"steps":[{"order":"FireAtWill"}]}]}
+  },
+  {
+    "phrase": "Вперёд, руби!",
+    "short": [{"to":"","who":[],"do":[{"wait":null,"do":"Charge"}]}],
+    "long": {"groups":[{"to":"","formations":[],"steps":[{"order":"Charge"}]}]}
+  },
+  {
+    "phrase": "Рыцари, вперёд!",
+    "short": [{"to":"рыцари","who":["Cavalry"],"do":[{"wait":null,"do":"Charge"}]}],
+    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"order":"Charge"}]}]}
+  },
+  {
+    "phrase": "Рыцари, на четыре шага назад.",
+    "short": [{"to":"рыцари","who":["Cavalry"],"do":[{"wait":null,"do":"FallBack","m":4}]}],
+    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"order":"FallBack","distance":4}]}]}
+  },
+  {
+    "phrase": "С коней долой!",
+    "short": [{"to":"","who":[],"do":[{"wait":null,"do":"Dismount"}]}],
+    "long": {"groups":[{"to":"","formations":[],"steps":[{"order":"Dismount"}]}]}
+  },
+  {
+    "phrase": "Идём на врага, строй держать.",
+    "short": [{"to":"","who":[],"do":[{"wait":null,"do":"Advance"}]}],
+    "long": {"groups":[{"to":"","formations":[],"steps":[{"order":"Advance"}]}]}
+  },
+  {
+    "phrase": "Третья группа арбалетчиков, рассыпным строем, четвёртая, рассредоточьтесь.",
+    "short": [{"to":"третья группа арбалетчиков","who":["Ranged3"],"do":[{"wait":null,"do":"ArrangementLoose"}]},{"to":"четвёртая","who":["Ranged4"],"do":[{"wait":null,"do":"ArrangementScatter"}]}],
+    "long": {"groups":[{"to":"третья группа арбалетчиков","formations":["Ranged3"],"steps":[{"order":"ArrangementLoose"}]},{"to":"четвёртая","formations":["Ranged4"],"steps":[{"order":"ArrangementScatter"}]}]}
+  },
+  {
+    "phrase": "Группа 4 и лучники, вперёд, второй отряд, следом за пятым, в десяти метрах.",
+    "short": [{"to":"группа 4 и лучники","who":["Group4","Ranged"],"do":[{"wait":null,"do":"Charge"}]},{"to":"второй отряд","who":["Group2"],"do":[{"wait":null,"do":"MoveTo","at":"Own Group5","side":"Rear","m":10}]}],
+    "long": {"groups":[{"to":"группа 4 и лучники","formations":["Group4","Ranged"],"steps":[{"order":"Charge"}]},{"to":"второй отряд","formations":["Group2"],"steps":[{"order":"MoveTo","target":{"side":"Own","formation":"Group5"},"approach":"Rear","distance":10}]}]}
+  },
+  {
+    "phrase": "Всем, кроме 6-й группы, занять ту высоту.",
+    "short": [{"to":"всем, кроме 6-й группы","who":["All"],"except":["Group6"],"do":[{"wait":null,"do":"Move"}]}],
+    "long": {"groups":[{"to":"всем, кроме 6-й группы","formations":["All"],"except":["Group6"],"steps":[{"order":"Move"}]}]}
+  },
+  {
+    "phrase": "Пятая группа, квадратом против их рыцарей.",
+    "short": [{"to":"пятая группа","who":["Group5"],"do":[{"wait":null,"do":"ArrangementSchiltron"}]}],
+    "long": {"groups":[{"to":"пятая группа","formations":["Group5"],"steps":[{"order":"ArrangementSchiltron"}]}]}
+  },
+  {
+    "phrase": "Вторая группа, к правому тарану, первые арбалетчики, за требушеты, пешие, швыряйте камни.",
+    "short": [{"to":"вторая группа","who":["Group2"],"do":[{"wait":null,"do":"Man","obj":"Ram","side":"Right"}]},{"to":"первые арбалетчики","who":["Ranged1"],"do":[{"wait":null,"do":"Man","obj":"Trebuchet","every":true}]},{"to":"пешие","who":["Infantry"],"do":[{"wait":null,"do":"Man","obj":"Stones"}]}],
+    "long": {"groups":[{"to":"вторая группа","formations":["Group2"],"steps":[{"order":"Man","object":{"kind":"Ram","side":"Right"}}]},{"to":"первые арбалетчики","formations":["Ranged1"],"steps":[{"order":"Man","object":{"kind":"Trebuchet","every":true}}]},{"to":"пешие","formations":["Infantry"],"steps":[{"order":"Man","object":{"kind":"Stones"}}]}]}
+  },
+  {
+    "phrase": "Копейщики, бросьте требушет и к наружным воротам, 4-я группа, затворите ворота.",
+    "short": [{"to":"копейщики","who":["Infantry"],"do":[{"wait":null,"do":"Leave","obj":"Trebuchet"},{"wait":null,"do":"Guard","obj":"Gate"}]},{"to":"4-я группа","who":["Group4"],"do":[{"wait":null,"do":"CloseGate"}]}],
+    "long": {"groups":[{"to":"копейщики","formations":["Infantry"],"steps":[{"order":"Leave","object":{"kind":"Trebuchet"}},{"order":"Guard","object":{"kind":"Gate"}}]},{"to":"4-я группа","formations":["Group4"],"steps":[{"order":"CloseGate"}]}]}
+  },
+  {
+    "phrase": "Рыцари, приступом на наружные ворота, арбалетчики, бейте по их катапульте.",
+    "short": [{"to":"рыцари","who":["Cavalry"],"do":[{"wait":null,"do":"Destroy","obj":"Gate"}]},{"to":"арбалетчики","who":["Ranged"],"do":[{"wait":null,"do":"Destroy","obj":"Catapult"}]}],
+    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"order":"Destroy","object":{"kind":"Gate"}}]},{"to":"арбалетчики","formations":["Ranged"],"steps":[{"order":"Destroy","object":{"kind":"Catapult"}}]}]}
+  },
+  {
+    "phrase": "Требушеты, стреляйте по их баллисте, потом по правой катапульте.",
+    "short": [{"to":"требушеты","who":[],"do":[{"wait":null,"do":"ShootAt","obj":"Ballista"},{"wait":null,"do":"ShootAt","obj":"Catapult","side":"Right"}]}],
+    "long": {"groups":[{"to":"требушеты","formations":[],"steps":[{"order":"ShootAt","object":{"kind":"Ballista"}},{"order":"ShootAt","object":{"kind":"Catapult","side":"Right"}}]}]}
+  },
+  {
+    "phrase": "Баллисты, цель на ваш выбор.",
+    "short": [{"to":"баллисты","who":[],"do":[{"wait":null,"do":"ShootAt"}]}],
+    "long": {"groups":[{"to":"баллисты","formations":[],"steps":[{"order":"ShootAt"}]}]}
+  },
+  {
+    "phrase": "Шестая группа, через сорок секунд на левую башню.",
+    "short": [{"to":"шестая группа","who":["Group6"],"do":[{"wait":{"Elapsed":40},"do":"Man","obj":"SiegeTower","side":"Left"}]}],
+    "long": {"groups":[{"to":"шестая группа","formations":["Group6"],"steps":[{"waitFor":{"event":"Elapsed","seconds":40},"order":"Man","object":{"kind":"SiegeTower","side":"Left"}}]}]}
+  },
+  {
+    "phrase": "Отряд номер три, фронт вон туда.",
+    "short": [{"to":"отряд номер три","who":["Group3"],"do":[{"wait":null,"do":"LookAtDirection"}]}],
+    "long": {"groups":[{"to":"отряд номер три","formations":["Group3"],"steps":[{"order":"LookAtDirection"}]}]}
+  },
+  {
+    "phrase": "Первая группа, решайте сами, вторая, теперь командую я.",
+    "short": [{"to":"первая группа","who":["Group1"],"do":[{"wait":null,"do":"AIControlOn"}]},{"to":"вторая","who":["Group2"],"do":[{"wait":null,"do":"AIControlOff"}]}],
+    "long": {"groups":[{"to":"первая группа","formations":["Group1"],"steps":[{"order":"AIControlOn"}]},{"to":"вторая","formations":["Group2"],"steps":[{"order":"AIControlOff"}]}]}
+  },
+  {
+    "phrase": "Всадники, на тот берег, там спешиться и ждать.",
+    "short": [{"to":"всадники","who":["Cavalry"],"do":[{"wait":null,"do":"Move"},{"wait":null,"do":"Dismount"},{"wait":null,"do":"StandYourGround"}]}],
+    "long": {"groups":[{"to":"всадники","formations":["Cavalry"],"steps":[{"order":"Move"},{"order":"Dismount"},{"order":"StandYourGround"}]}]}
+  },
+  {
+    "phrase": "Все, кроме стрелков, рубите вражеских арбалетчиков.",
+    "short": [{"to":"все, кроме стрелков","who":["All"],"except":["Ranged"],"do":[{"wait":null,"do":"Charge","at":"Enemy Ranged"}]}],
+    "long": {"groups":[{"to":"все, кроме стрелков","formations":["All"],"except":["Ranged"],"steps":[{"order":"Charge","target":{"side":"Enemy","formation":"Ranged"}}]}]}
+  },
+  {
+    "phrase": "Всадники, удар в тыл!",
+    "short": [{"to":"всадники","who":["Cavalry"],"do":[{"wait":null,"do":"MoveTo","at":"Enemy All","side":"Rear"},{"wait":null,"do":"Charge"}]}],
+    "long": {"groups":[{"to":"всадники","formations":["Cavalry"],"steps":[{"order":"MoveTo","target":{"side":"Enemy","formation":"All"},"approach":"Rear"},{"order":"Charge"}]}]}
+  },
+  {
+    "phrase": "Рыцари, объезжайте их справа и бейте в тыл.",
+    "short": [{"to":"рыцари","who":["Cavalry"],"do":[{"wait":null,"do":"MoveTo","at":"Enemy All","side":"Right"},{"wait":null,"do":"MoveTo","at":"Enemy All","side":"Rear"},{"wait":null,"do":"Charge"}]}],
+    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"order":"MoveTo","target":{"side":"Enemy","formation":"All"},"approach":"Right"},{"order":"MoveTo","target":{"side":"Enemy","formation":"All"},"approach":"Rear"},{"order":"Charge"}]}]}
+  },
+  {
+    "phrase": "Всадники, проскочите за спину их копейщикам и атакуйте.",
+    "short": [{"to":"всадники","who":["Cavalry"],"do":[{"wait":null,"do":"MoveTo","at":"Enemy Infantry","side":"Rear"},{"wait":null,"do":"Charge","at":"Enemy Infantry"}]}],
+    "long": {"groups":[{"to":"всадники","formations":["Cavalry"],"steps":[{"order":"MoveTo","target":{"side":"Enemy","formation":"Infantry"},"approach":"Rear"},{"order":"Charge","target":{"side":"Enemy","formation":"Infantry"}}]}]}
+  },
+  {
+    "phrase": "Конные стрелки, на дистанцию выстрела и огонь, щитоносцы, ни с места.",
+    "short": [{"to":"конные стрелки","who":["HorseArcher"],"do":[{"wait":null,"do":"MoveTo","at":"Enemy All","m":"MissileRange"},{"wait":null,"do":"FireAtWill"}]},{"to":"щитоносцы","who":["Infantry"],"do":[{"wait":null,"do":"StandYourGround"}]}],
+    "long": {"groups":[{"to":"конные стрелки","formations":["HorseArcher"],"steps":[{"order":"MoveTo","target":{"side":"Enemy","formation":"All"},"distance":"MissileRange"},{"order":"FireAtWill"}]},{"to":"щитоносцы","formations":["Infantry"],"steps":[{"order":"StandYourGround"}]}]}
+  },
+  {
+    "phrase": "Пешие, встаньте перед стрелками, стена щитов.",
+    "short": [{"to":"пешие","who":["Infantry"],"do":[{"wait":null,"do":"MoveTo","at":"Own Ranged","side":"Front"},{"wait":null,"do":"ArrangementCloseOrder"}]}],
+    "long": {"groups":[{"to":"пешие","formations":["Infantry"],"steps":[{"order":"MoveTo","target":{"side":"Own","formation":"Ranged"},"approach":"Front"},{"order":"ArrangementCloseOrder"}]}]}
+  },
+  {
+    "phrase": "Арбалетчики, беречь стрелы, пока они не будут в тридцати пяти шагах.",
+    "short": [{"to":"арбалетчики","who":["Ranged"],"do":[{"wait":null,"do":"HoldFire"},{"wait":{"EnemyWithin":35},"do":"FireAtWill"}]}],
+    "long": {"groups":[{"to":"арбалетчики","formations":["Ranged"],"steps":[{"order":"HoldFire"},{"waitFor":{"event":"EnemyWithin","meters":35},"order":"FireAtWill"}]}]}
+  },
+  {
+    "phrase": "Щитоносцы, щиты сомкнуть, а как подойдут на двадцать пять метров, руби!",
+    "short": [{"to":"щитоносцы","who":["Infantry"],"do":[{"wait":null,"do":"ArrangementCloseOrder"},{"wait":{"EnemyWithin":25},"do":"Charge"}]}],
+    "long": {"groups":[{"to":"щитоносцы","formations":["Infantry"],"steps":[{"order":"ArrangementCloseOrder"},{"waitFor":{"event":"EnemyWithin","meters":25},"order":"Charge"}]}]}
+  },
+  {
+    "phrase": "Арбалетчики, бейте пятнадцать секунд и отходите.",
+    "short": [{"to":"арбалетчики","who":["Ranged"],"do":[{"wait":null,"do":"FireAtWill"},{"wait":{"Elapsed":15},"do":"FallBack"}]}],
+    "long": {"groups":[{"to":"арбалетчики","formations":["Ranged"],"steps":[{"order":"FireAtWill"},{"waitFor":{"event":"Elapsed","seconds":15},"order":"FallBack"}]}]}
+  },
+  {
+    "phrase": "Рыцари, подождите полминуты и вперёд.",
+    "short": [{"to":"рыцари","who":["Cavalry"],"do":[{"wait":{"Elapsed":30},"do":"Charge"}]}],
+    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"waitFor":{"event":"Elapsed","seconds":30},"order":"Charge"}]}]}
+  },
+  {
+    "phrase": "Рыцари, как только стрелки встанут на место, руби.",
+    "short": [{"to":"рыцари","who":["Cavalry"],"do":[{"wait":{"Arrived":"Ranged"},"do":"Charge"}]}],
+    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"waitFor":{"event":"Arrived","formation":"Ranged"},"order":"Charge"}]}]}
+  },
+  {
+    "phrase": "Приказ: Арбалетчики слева, врассыпную, самый малый отряд, отойти и беречь стрелы, вторые арбалетчики, через минуту огонь, копейщики, рассыпным строем и на наружные ворота, четвёртая группа, у правой башни стоять.",
+    "short": [{"to":"арбалетчики слева","who":["Group5"],"do":[{"wait":null,"do":"ArrangementScatter"}]},{"to":"самый малый отряд","who":["Group6"],"do":[{"wait":null,"do":"FallBack"},{"wait":null,"do":"HoldFire"}]},{"to":"вторые арбалетчики","who":["Ranged2"],"do":[{"wait":{"Elapsed":60},"do":"FireAtWill"}]},{"to":"копейщики","who":["Infantry"],"do":[{"wait":null,"do":"ArrangementLoose"},{"wait":null,"do":"Destroy","obj":"Gate"}]},{"to":"четвёртая группа","who":["Group4"],"do":[{"wait":null,"do":"Guard","obj":"SiegeTower","side":"Right"}]}],
+    "long": {"groups":[{"to":"арбалетчики слева","formations":["Group5"],"steps":[{"order":"ArrangementScatter"}]},{"to":"самый малый отряд","formations":["Group6"],"steps":[{"order":"FallBack"},{"order":"HoldFire"}]},{"to":"вторые арбалетчики","formations":["Ranged2"],"steps":[{"waitFor":{"event":"Elapsed","seconds":60},"order":"FireAtWill"}]},{"to":"копейщики","formations":["Infantry"],"steps":[{"order":"ArrangementLoose"},{"order":"Destroy","object":{"kind":"Gate"}}]},{"to":"четвёртая группа","formations":["Group4"],"steps":[{"order":"Guard","object":{"kind":"SiegeTower","side":"Right"}}]}]}
+  },
+  {
+    "phrase": "Приказ: Их копейщики построились клином и стоят.",
+    "short": [],
+    "long": {"groups":[]}
+  },
+  {
+    "phrase": "Их всадники зашли нам в тыл.",
+    "short": [],
+    "long": {"groups":[]}
+  },
+  {
+    "phrase": "Эх, если бы стрелки попадали почаще.",
+    "short": [],
+    "long": {"groups":[]}
+  },
+  {
+    "phrase": "Вчера щитоносцы два часа стояли под стрелами.",
+    "short": [],
+    "long": {"groups":[]}
+  },
+  {
+    "phrase": "Погоди, мне звонят.",
+    "short": [],
+    "long": {"groups":[]}
+  }
+]

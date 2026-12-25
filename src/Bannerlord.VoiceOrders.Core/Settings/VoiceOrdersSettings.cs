@@ -14,13 +14,14 @@ public sealed class VoiceOrdersSettings
     };
 
     [JsonConstructor]
-    private VoiceOrdersSettings(MicrophoneMode microphoneMode, string pushToTalkKey, string keyword, Uri whisperUrl, Uri qwenUrl)
+    private VoiceOrdersSettings(MicrophoneMode microphoneMode, string pushToTalkKey, string keyword, Uri whisperUrl, Uri qwenUrl, string? startServersScript)
     {
         MicrophoneMode = microphoneMode;
         PushToTalkKey = pushToTalkKey;
         Keyword = keyword;
         WhisperUrl = whisperUrl;
         QwenUrl = qwenUrl;
+        StartServersScript = startServersScript;
     }
 
     [JsonProperty("microphoneMode")]
@@ -37,6 +38,9 @@ public sealed class VoiceOrdersSettings
 
     [JsonProperty("qwenUrl")]
     public Uri QwenUrl { get; }
+
+    [JsonProperty("startServersScript", Required = Required.DisallowNull)]
+    public string? StartServersScript { get; }
 
     public static VoiceOrdersSettings Parse(string json) =>
         JsonConvert.DeserializeObject<VoiceOrdersSettings>(json, SerializerSettings)

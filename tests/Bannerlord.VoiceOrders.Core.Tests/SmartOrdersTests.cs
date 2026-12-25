@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Battle;
+using Bannerlord.VoiceOrders.Core.Execution;
+using Bannerlord.VoiceOrders.Core.Plans;
+using FluentAssertions;
+using Xunit;
+
+namespace Bannerlord.VoiceOrders.Core.Tests;
+
+public sealed class SmartOrdersTests
+{
+    private readonly FakeBattlefield _field = new();
+    private readonly List<string> _messages = new();
+    private readonly PlanExecutor _executor;
+    private readonly FakeTroop _infantry = new(FormationKind.Infantry, 0, 0);
+    private readonly FakeTroop _archers = new(FormationKind.Ranged, 0, -20) { MissileRange = 100 };
+    private readonly FakeTroop _cavalry = new(FormationKind.Cavalry, -60, 0);
+    private readonly FakeTroop _horseArchers = new(FormationKind.HorseArcher, 60, 0) { MissileRange = 80 };
+    private readonly FakeTroop _enemyInfantry = new(FormationKind.Infantry, 0, 300) { Facing = FakeTroop.South, Width = 60 };
+    private readonly FakeTroop _enemyCavalry = new(FormationKind.Cavalry, 150, 300) { Facing = FakeTroop.South };
+    private float _now = 100;
+
+    public SmartOrdersTests()
+    {
+        _field.Own.AddRange([_infantry, _archers, _cavalry, _horseArchers]);
+        _field.Enemies.AddRange([_enemyInfantry, _enemyCavalry]);
+        _executor = new PlanExecutor(_field, _messages.Add);
+    }
+
+    [Theory]
+    [InlineData("""{"order":"FallBack"}""", -40)]
+    [InlineData("""{"order":"FallBack","distance":25}""", -25)]
+    public void Troop_strikes_before_it_falls_back(string retreat, float shift)
+    {
+        Start("Cavalry", """{"order":"Charge"}""", retreat, """{"order":"StandYourGround"}""");
+        Wait(20);
+        Issued().Should().Equal([OrderKind.Charge], "nobody has been struck yet");
+
+        _cavalry.IsInMelee = true;
+        Wait(4);
+        Issued().Should().Equal([OrderKind.Charge], "the strike has only begun");
+
+        var here = _cavalry.Position;
+        Wait(3);
+        Issued().Should().Equal(OrderKind.Charge, OrderKind.MoveTo);
+        _field.Orders.Last().Point.DistanceTo(here).Should().BeApproximately(Math.Abs(shift), 0.1f);
+        _field.Orders.Last().Point.Y.Should().BeLessThan(here.Y);
+        _cavalry.Goal.Should().NotBeNull("it is still on its way back");
+    }
+
+    [Fact]
+    public void Second_enemy_is_attacked_after_the_first_one_is_gone()
+    {
+        Start("Cavalry", """{"order":"Charge","target":{"side":"Enemy","formation":"Cavalry"}}""", """{"order":"Charge","target":{"side":"Enemy","formation":"Infantry"}}""");
+        _cavalry.IsInMelee = true;
+        Wait(30);
+        _field.Orders.Select(order => order.Target).Should().Equal(_enemyCavalry);
+
+        _enemyCavalry.UnitCount = 0;
+        Wait(1);
+        _field.Orders.Select(order => order.Target).Should().Equal(_enemyCavalry, _enemyInfantry);
+    }
+
+    [Fact]
+    public void Horse_archers_ride_around_the_named_enemy_and_shoot()
+    {
+        Start("HorseArcher", """{"order":"Circle","target":{"side":"Enemy","formation":"Infantry"}}""");
+
+        var places = new List<FieldVector>();
+        for (var second = 0; second < 240; second++)
+        {
+            Wait(1);
+            _horseArchers.Walk(10);
+            places.Add(_horseArchers.Position - _enemyInfantry.Position);
+        }
+
+        _field.Orders[0].Order.Should().Be(OrderKind.FireAtWill);
+        _field.Orders.Skip(1).Should().OnlyContain(order => order.Troops.Single() == _horseArchers);
+        var circle = places.Skip(60).ToList();
+        circle.Should().Contain(place => place.X > 50).And.Contain(place => place.X < -50).And.Contain(place => place.Y > 20).And.Contain(place => place.Y < -20);
+        circle.Should().OnlyContain(place => GapTo(_enemyInfantry, place) > 15, "a circle is not an attack");
+        circle.Should().OnlyContain(place => GapTo(_enemyInfantry, place) < _horseArchers.MissileRange);
+        _messages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Circle_ends_with_the_next_order()
+    {
+        Start("HorseArcher", """{"order":"Circle","target":{"side":"Enemy","formation":"All"}}""");
+        Start("HorseArcher", """{"order":"StandYourGround"}""");
+        var given = _field.Orders.Count;
+
+        Wait(10);
+
+        _field.Orders.Should().HaveCount(given);
+    }
+
+    [Fact]
+    public void Protectors_meet_the_attacker_and_come_back()
+    {
+        Start("Cavalry", """{"order":"Protect","target":{"side":"Own","formation":"Ranged"}}""");
+        Issued().Should().Equal(OrderKind.MoveTo);
+        Settle(_cavalry);
+        Wait(5);
+        Issued().Should().Equal([OrderKind.MoveTo], "nobody threatens the archers");
+
+        _enemyCavalry.Position = new FieldVector(0, 45);
+        _enemyCavalry.IsMoving = true;
+        Wait(2);
+        _field.Orders.Last().Order.Should().Be(OrderKind.Charge);
+        _field.Orders.Last().Target.Should().Be(_enemyCavalry);
+        _field.Orders.Last().Troops.Should().Equal(_cavalry);
+
+        Wait(5);
+        Issued().Should().Equal([OrderKind.MoveTo, OrderKind.Charge], "the order is not repeated");
+
+        _enemyCavalry.UnitCount = 0;
+        Wait(2);
+        Issued().Should().Equal(OrderKind.MoveTo, OrderKind.Charge, OrderKind.MoveTo);
+        _messages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Protectors_ignore_whom_they_were_not_told_about()
+    {
+        Start("Infantry", """{"order":"Protect","against":"Cavalry","target":{"side":"Own","formation":"Ranged"}}""");
+        Settle(_infantry);
+
+        _enemyInfantry.Position = new FieldVector(0, 15);
+        _enemyInfantry.IsMoving = true;
+        Wait(3);
+
+        Issued().Should().NotContain(OrderKind.Charge);
+    }
+
+    [Fact]
+    public void Everyone_told_to_protect_the_archers_leaves_the_archers_in_place()
+    {
+        Start("All", """{"order":"Protect","target":{"side":"Own","formation":"Ranged"}}""");
+
+        _field.Orders.SelectMany(order => order.Troops).Should().BeEquivalentTo([_infantry, _cavalry, _horseArchers]);
+    }
+
+    [Fact]
+    public void Square_is_formed_only_when_the_cavalry_attacks_the_archers()
+    {
+        Start("Infantry", """{"order":"ArrangementSchiltron","waitFor":{"event":"Attacked","formation":"Ranged","by":"Cavalry"}}""");
+        _enemyInfantry.Position = new FieldVector(0, 50);
+        _enemyInfantry.IsMoving = true;
+        _enemyCavalry.Position = new FieldVector(0, 60);
+        Wait(3);
+        Issued().Should().BeEmpty("the cavalry stands and the infantry was not named");
+
+        _enemyCavalry.IsMoving = true;
+        Wait(1);
+        Issued().Should().Equal(OrderKind.ArrangementSchiltron);
+    }
+
+    [Fact]
+    public void Archers_attack_when_the_arrows_are_gone()
+    {
+        Start("Ranged", """{"order":"Charge","waitFor":{"event":"NoArrows","formation":"Ranged"}}""");
+        Wait(3);
+        Issued().Should().BeEmpty();
+
+        _archers.HasMissiles = false;
+        Wait(1);
+        Issued().Should().Equal(OrderKind.Charge);
+    }
+
+    [Fact]
+    public void Line_is_formed_where_the_player_stops()
+    {
+        _field.PlayerPosition = new FieldVector(0, 0);
+        Start("Infantry", """{"order":"FollowMe"}""", """{"order":"ArrangementLine","waitFor":{"event":"PlayerStopped"}}""");
+        Wait(5);
+        Issued().Should().Equal([OrderKind.FollowMe], "the player has not set out yet");
+
+        for (var step = 1; step <= 10; step++)
+        {
+            _field.PlayerPosition = new FieldVector(0, step * 3);
+            Wait(1);
+        }
+
+        Issued().Should().Equal(OrderKind.FollowMe);
+        Wait(3);
+        Issued().Should().Equal(OrderKind.FollowMe, OrderKind.ArrangementLine);
+    }
+
+    [Fact]
+    public void Enemy_is_surrounded_from_all_sides()
+    {
+        _field.Enemies.Remove(_enemyCavalry);
+
+        Start("All", """{"order":"Surround","target":{"side":"Enemy","formation":"All"}}""");
+        for (var second = 0; second < 120; second++)
+        {
+            Wait(1);
+            _field.Own.ForEach(troop => troop.Walk(10));
+        }
+
+        _infantry.Position.Y.Should().BeLessThan(280);
+        _cavalry.Position.Y.Should().BeGreaterThan(320);
+        _horseArchers.Position.X.Should().BeLessThan(-30);
+        _archers.Position.X.Should().BeGreaterThan(30);
+    }
+
+    [Fact]
+    public void Troops_fall_back_by_turns()
+    {
+        _executor.Start(VoicePlan.Parse("""{"groups":[{"formations":["Ranged"],"steps":[{"order":"FallBack"}]},{"formations":["Infantry"],"steps":[{"order":"StandYourGround"},{"order":"FallBack","waitFor":{"event":"Arrived","formation":"Ranged"}}]}]}"""), null, _now);
+        Wait(5);
+        _field.Orders.Where(order => order.Troops.Contains(_infantry)).Select(order => order.Order).Should().Equal([OrderKind.StandYourGround], "the archers are still on their way");
+
+        Settle(_archers);
+        Wait(2);
+        _field.Orders.Last().Troops.Should().Equal(_infantry);
+        _field.Orders.Last().Order.Should().Be(OrderKind.FallBack);
+    }
+
+    [Fact]
+    public void Steps_forward_are_counted_from_the_place_of_the_troop()
+    {
+        _field.Enemies.Remove(_enemyCavalry);
+
+        Start("Infantry", """{"order":"Advance","distance":100}""", """{"order":"StandYourGround"}""");
+        Issued().Should().Equal([OrderKind.MoveTo], "it has to get there first");
+        _field.Orders.Single().Point.DistanceTo(new FieldVector(0, 100)).Should().BeLessThan(0.1f);
+
+        Settle(_infantry);
+        Wait(2);
+        Issued().Should().Equal(OrderKind.MoveTo, OrderKind.StandYourGround);
+    }
+
+    [Fact]
+    public void Archers_shoot_at_the_named_enemy()
+    {
+        Start("Ranged", """{"order":"FireAtWill","target":{"side":"Enemy","formation":"Cavalry"}}""");
+
+        _field.Orders.Single().Order.Should().Be(OrderKind.FireAtWill);
+        _field.Orders.Single().Target.Should().Be(_enemyCavalry);
+    }
+
+    [Fact]
+    public void Archers_change_the_target_after_the_first_one_is_gone()
+    {
+        Start("Ranged", """{"order":"FireAtWill","target":{"side":"Enemy","formation":"Cavalry"}}""", """{"order":"FireAtWill","target":{"side":"Enemy","formation":"Infantry"}}""");
+        Wait(20);
+        _field.Orders.Select(order => order.Target).Should().Equal(_enemyCavalry);
+
+        _enemyCavalry.UnitCount = 0;
+        Wait(1);
+        _field.Orders.Select(order => order.Target).Should().Equal(_enemyCavalry, _enemyInfantry);
+    }
+
+    [Theory]
+    [InlineData("""{"wait":null,"do":"Charge","at":"Enemy Cavalry"}""", "MoveTo (Enemy Cavalry, Right) > Charge (Enemy Cavalry)")]
+    [InlineData("""{"wait":null,"do":"Charge"}""", "MoveTo (Enemy All, Right) > Charge")]
+    [InlineData("""{"wait":null,"do":"StandYourGround"}""", "MoveTo (Own All, Right) > StandYourGround")]
+    [InlineData("""{"wait":{"Elapsed":20},"do":"Charge"}""", "MoveTo (Own All, Right) > Charge (after 20 s)")]
+    public async Task Attack_from_the_flank_goes_around_the_enemy_and_not_to_our_line(string next, string plan)
+    {
+        var models = new FakeModels { QwenAnswer = $$"""[{"to":"кавалерия","who":["Cavalry"],"do":[{"wait":null,"do":"MoveTo","at":"Own All","side":"Right"},{{next}}]}]""" };
+
+        var order = await models.Interpreter.InterpretOrderAsync("", "Кавалерия, на правый фланг и дальше как сказано, через двадцать секунд.", null, CancellationToken.None);
+
+        order.Meaning!.Describe().Should().Be($"Cavalry: {plan}");
+    }
+
+    [Theory]
+    [InlineData("Конница и конные лучники, возьмите их в клещи.", """[{"to":"","who":["Cavalry","HorseArcher"],"do":[{"wait":null,"do":"Surround","at":"Enemy Infantry"}]}]""", "Cavalry: MoveTo (Enemy Infantry, Left) > Charge (Enemy Infantry); HorseArcher: MoveTo (Enemy Infantry, Right) > Charge (Enemy Infantry)")]
+    [InlineData("Конница справа, пехота слева, ударьте с двух сторон.", """[{"to":"","who":["Cavalry"],"do":[{"wait":null,"do":"Charge"}]},{"to":"","who":["Infantry"],"do":[{"wait":null,"do":"Charge"}]}]""", "Cavalry: MoveTo (Enemy All, Right) > Charge; Infantry: MoveTo (Enemy All, Left) > Charge")]
+    [InlineData("Пехота, в атаку, а конница и конные лучники с двух сторон.", """[{"to":"","who":["Infantry"],"do":[{"wait":null,"do":"Charge"}]},{"to":"","who":["Cavalry","HorseArcher"],"do":[{"wait":null,"do":"MoveTo","at":"Enemy All","side":"Left"},{"wait":null,"do":"MoveTo","at":"Enemy All","side":"Right"}]}]""", "Infantry: Charge; Cavalry: MoveTo (Enemy All, Left) > Charge; HorseArcher: MoveTo (Enemy All, Right) > Charge")]
+    [InlineData("Все за мной, а как дойдём, в атаку.", """[{"to":"","who":["All"],"do":[{"wait":null,"do":"FollowMe"},{"wait":{"Arrived":"All"},"do":"Charge"}]}]""", "All: FollowMe > Charge (when the player stops)")]
+    [InlineData("Лучники, отойдите за пехоту, как только враг подойдёт на сорок метров.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"MoveTo","at":"Own Infantry","side":"Rear"},{"wait":{"EnemyWithin":40},"do":"FallBack"}]}]""", "Ranged: MoveTo (Own Infantry, Rear, when All enemy is within 40 m)")]
+    [InlineData("Лучники, встаньте за пехоту, отойдите, когда враг подойдёт на сорок метров.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"MoveTo","at":"Own Infantry","side":"Rear"},{"wait":{"EnemyWithin":40},"do":"FallBack"}]}]""", "Ranged: MoveTo (Own Infantry, Rear) > FallBack (when All enemy is within 40 m)")]
+    [InlineData("Если на лучников нападут, конница, помогите им.", """[{"to":"","who":["Cavalry"],"do":[{"wait":{"Attacked":"Ranged"},"do":"Charge","at":"Enemy Ranged"}]}]""", "Cavalry: Charge (when Ranged is attacked)")]
+    [InlineData("Прикройте лучников.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"Protect","at":"Own Ranged"}]}]""", "All: Protect (Own Ranged)")]
+    [InlineData("Лучники, залп по моей команде.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"HoldFire"},{"wait":null,"do":"FireAtWill"}]}]""", "Ranged: HoldFire")]
+    [InlineData("Лучники, отходите, пехота, держите врага, потом отходите за ними.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"FallBack"}]},{"to":"","who":["Infantry"],"do":[{"wait":null,"do":"StandYourGround"},{"wait":null,"do":"FallBack"}]}]""", "Ranged: FallBack; Infantry: StandYourGround > FallBack (when Ranged arrives)")]
+    [InlineData("Конница, в клещи.", """[{"to":"","who":["Cavalry"],"do":[{"wait":null,"do":"Surround","at":"Enemy All"}]}]""", "Cavalry: Surround (Enemy All)")]
+    public async Task Words_of_the_trade_are_read_by_rules(string phrase, string answer, string plan)
+    {
+        var models = new FakeModels { QwenAnswer = answer };
+
+        var order = await models.Interpreter.InterpretOrderAsync("", phrase, null, CancellationToken.None);
+
+        order.Meaning!.Describe().Should().Be(plan);
+    }
+
+    private void Start(string formation, params string[] steps) =>
+        _executor.Start(VoicePlan.Parse($$"""{"groups":[{"formations":["{{formation}}"],"steps":[{{string.Join(",", steps)}}]}]}"""), null, _now);
+
+    private static float GapTo(FakeTroop troop, FieldVector place) =>
+        new FieldVector(Math.Max(0, Math.Abs(place.X) - troop.Width / 2), Math.Max(0, Math.Abs(place.Y) - troop.Depth / 2)).Length;
+
+    private static void Settle(FakeTroop troop)
+    {
+        while (troop.Goal is not null)
+        {
+            troop.Walk(1000);
+        }
+    }
+
+    private void Wait(float seconds)
+    {
+        const float tick = 0.25f;
+        for (var end = _now + seconds; _now < end;)
+        {
+            _now += tick;
+            _executor.Tick(_now);
+        }
+    }
+
+    private IEnumerable<OrderKind> Issued() => _field.Orders.Select(order => order.Order);
+}

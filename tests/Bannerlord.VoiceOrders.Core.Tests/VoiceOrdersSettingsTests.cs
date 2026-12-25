@@ -57,6 +57,16 @@ public sealed class VoiceOrdersSettingsTests
     }
 
     [Fact]
+    public void Servers_are_started_only_by_a_named_script()
+    {
+        VoiceOrdersSettings.Parse(_json.ToString()).StartServersScript.Should().BeNull("without the key the player starts the servers");
+
+        _json["startServersScript"] = @"D:\speech\start-servers.ps1";
+
+        VoiceOrdersSettings.Parse(_json.ToString()).StartServersScript.Should().Be(@"D:\speech\start-servers.ps1");
+    }
+
+    [Fact]
     public void Reads_the_keyword_mode()
     {
         _json["microphoneMode"] = "Keyword";

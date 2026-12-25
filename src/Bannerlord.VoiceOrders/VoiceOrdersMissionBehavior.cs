@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Execution;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Plans;
 using Bannerlord.VoiceOrders.Core.Speech;
 using TaleWorlds.Core;
@@ -17,18 +18,22 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 {
     private readonly PushToTalk? _talk;
     private readonly SpeechInterpreter _interpreter;
+    private readonly PressedOrders _pressedOrders;
+    private readonly OrderJournal _journal;
     private readonly MissionBattlefield _battlefield;
     private readonly PlanExecutor _executor;
     private readonly CancellationTokenSource _missionEnd = new();
     private readonly Queue<SpokenOrder> _spokenOrders = new();
     private OrderController? _watchedOrders;
 
-    public VoiceOrdersMissionBehavior(Mission mission, PushToTalk? talk, SpeechInterpreter interpreter)
+    public VoiceOrdersMissionBehavior(Mission mission, PushToTalk? talk, SpeechInterpreter interpreter, OrderJournal journal)
     {
         _battlefield = new MissionBattlefield(mission);
         _executor = new PlanExecutor(_battlefield, GameLog.Show);
         _talk = talk;
         _interpreter = interpreter;
+        _pressedOrders = new PressedOrders(interpreter);
+        _journal = journal;
     }
 
     public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
@@ -43,6 +48,14 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         && Mission.MainAgent is { } player
         && player.IsActive();
 
+    public override void AfterStart()
+    {
+        if (Mission.MissionTeamAIType != Mission.MissionTeamAITypeEnum.NoTeamAI)
+        {
+            _ = _interpreter.WarmUpForOrdersAsync();
+        }
+    }
+
     public override void OnMissionTick(float dt)
     {
         Listen();
@@ -56,10 +69,11 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         WatchOrdersGivenByHand();
         ObeySpokenOrders();
         _executor.Tick(Mission.CurrentTime);
+        _journal.Write();
     }
 
-    public void Hear(Func<CancellationToken, Task<Interpretation<VoicePlan>?>> interpret) =>
-        _spokenOrders.Enqueue(new SpokenOrder(interpret(_missionEnd.Token), _battlefield.FindPointUnderCrosshair()));
+    public void Hear(SpeechTiming timing, Func<BattleReport?, CancellationToken, Task<Interpretation<VoicePlan>?>> interpret) =>
+        _spokenOrders.Enqueue(new SpokenOrder(timing, interpret(_battlefield.ReportToPlayer(), _missionEnd.Token), _battlefield.FindPointUnderCrosshair(), _battlefield.FindSiegeObjectUnderCrosshair()));
 
     public override void OnRemoveBehavior()
     {
@@ -79,7 +93,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 
         if (talk.Listen(CanPlayerGiveOrders) is { } utterance)
         {
-            Hear(cancellation => Task.Run(async () => (Interpretation<VoicePlan>?)await _interpreter.InterpretOrderAsync(utterance, cancellation), cancellation));
+            Hear(SpeechTiming.EndingNow(utterance), (report, cancellation) => _pressedOrders.HearAsync(utterance, report, cancellation));
         }
 
         if (Mission.Mode == MissionMode.Deployment && talk.IsKeyPressed)
@@ -109,6 +123,12 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
             return;
         }
 
+        _journal.Heard(interpretation, order.Timing);
+        if (interpretation.IsTalk)
+        {
+            return;
+        }
+
         if (interpretation.Phrase.Length > 0)
         {
             GameLog.Show($"heard \"{interpretation.Phrase}\"");
@@ -116,18 +136,30 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 
         if (interpretation.Meaning is not { } plan)
         {
-            GameLog.Show(interpretation.Problem!);
+            Refuse(interpretation, interpretation.Problem!);
             return;
         }
 
         if (plan.Groups.Count == 0)
         {
-            GameLog.Show("this is not an order");
+            Refuse(interpretation, "this is not an order");
             return;
         }
 
         GameLog.Show(plan.Describe());
-        _executor.Start(plan, order.PointedAt, Mission.CurrentTime);
+        _executor.Start(
+            plan,
+            order.PointedAt,
+            Mission.CurrentTime,
+            order.PointedObject,
+            reason => _journal.NotDone(interpretation, reason),
+            troops => _journal.Given(interpretation, troops));
+    }
+
+    private void Refuse(Interpretation<VoicePlan> order, string reason)
+    {
+        GameLog.Show(reason);
+        _journal.NotDone(order, reason);
     }
 
     private void WatchOrdersGivenByHand()
@@ -162,14 +194,20 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
 
     private sealed class SpokenOrder
     {
-        public SpokenOrder(Task<Interpretation<VoicePlan>?> interpretation, GroundPoint? pointedAt)
+        public SpokenOrder(SpeechTiming timing, Task<Interpretation<VoicePlan>?> interpretation, GroundPoint? pointedAt, ISiegeObject? pointedObject)
         {
+            Timing = timing;
             Interpretation = interpretation;
             PointedAt = pointedAt;
+            PointedObject = pointedObject;
         }
+
+        public SpeechTiming Timing { get; }
 
         public Task<Interpretation<VoicePlan>?> Interpretation { get; }
 
         public GroundPoint? PointedAt { get; }
+
+        public ISiegeObject? PointedObject { get; }
     }
 }

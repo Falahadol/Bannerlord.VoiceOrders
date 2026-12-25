@@ -6,8 +6,10 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -17,12 +19,23 @@ public sealed class QwenClient
 {
     private const int MaxPlanTokens = 700;
     private const int MaxChoiceTokens = 20;
+    private const int MaxWarmUpTokens = 1;
     private const string ChoiceField = "option";
     private const int NoAnswer = 0;
+    private const int MaxTalkTokens = 300;
+    private const int MaxTroopTokens = 80;
+    private const double LivelyTemperature = 0.8;
 
     private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
     private static readonly string PlanSchema = ReadResource("plan-schema.json");
+    private static readonly string PlanSchemaWithOrders = DemandOrders(PlanSchema);
     private static readonly string AnswerPrompt = ReadResource("answer-prompt.txt");
+
+    private static readonly Dictionary<MicrophoneMode, string> TalkPrompts = new()
+    {
+        [MicrophoneMode.PushToTalk] = ReadResource("talk-prompt.txt") + ReadResource("talk-prompt-talk-key.txt"),
+        [MicrophoneMode.Keyword] = ReadResource("talk-prompt.txt") + ReadResource("talk-prompt-hands-free.txt")
+    };
 
     private readonly HttpClient _http;
     private readonly Uri _endpoint;
@@ -33,13 +46,15 @@ public sealed class QwenClient
         _endpoint = new Uri(serverUrl, "/v1/chat/completions");
     }
 
-    public async Task<VoicePlan> PlanAsync(string phrase, CancellationToken cancellation) =>
-        VoicePlan.Parse(await CompleteAsync(phrase, cancellation).ConfigureAwait(false));
+    public static VoicePlan ReadPlan(string answer, string phrase, BattleReport? report) =>
+        SpokenTactics.Read(FlankAttack.LeadAroundTheEnemy(MistakenEnemy.ReplaceWithTheGate(InventedDetails.Remove(LostNumbers.Restore(VoicePlan.Parse(answer, phrase)), phrase), phrase, report)), phrase);
 
-    public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
+    public async Task<AnswerChoice> ChooseAsync(AnswerQuestion menu, string phrase, CancellationToken cancellation)
     {
+        var answers = menu.Answers;
+        var said = menu.PartnerLine.Length > 0 ? $"Персонаж сказал: «{menu.PartnerLine}»\n\n" : "";
         var numbered = answers.Select((answer, index) => $"{index + 1}. {answer}");
-        var question = $"Варианты:\n{string.Join("\n", numbered)}\n\nФраза игрока: «{phrase}»";
+        var question = $"{said}Варианты:\n{string.Join("\n", numbered)}\n\nФраза игрока: «{phrase}»";
         var content = await AskAsync(AnswerPrompt, question, "choice", ChoiceSchema(answers.Count), MaxChoiceTokens, cancellation).ConfigureAwait(false);
         var number = JObject.Parse(content)[ChoiceField] is JValue { Type: JTokenType.Integer } value ? value.Value<int>() : -1;
         if (number < NoAnswer || number > answers.Count)
@@ -50,15 +65,57 @@ public sealed class QwenClient
         return number == NoAnswer ? AnswerChoice.None : AnswerChoice.Of(number - 1);
     }
 
-    public Task<string> CompleteAsync(string phrase, CancellationToken cancellation) =>
-        AskAsync(SystemPrompt, phrase, "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
+    public Task WarmUpForPlansAsync(CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, "", "plan", JObject.Parse(PlanSchema), MaxWarmUpTokens, cancellation);
 
-    private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation)
+    public Task WarmUpForChoicesAsync(CancellationToken cancellation) =>
+        AskAsync(AnswerPrompt, "", "choice", ChoiceSchema(1), MaxWarmUpTokens, cancellation);
+
+    public Task<string> CompleteAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, BattleReportText.Before(phrase, report), "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
+
+    internal Task<string> CompleteWithOrdersAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, BattleReportText.Before(phrase, report), "plan", JObject.Parse(PlanSchemaWithOrders), MaxPlanTokens, cancellation);
+
+    internal async Task<IReadOnlyList<FormationKind>> ChooseTroopAsync(TroopQuestion question, CancellationToken cancellation) =>
+        question.Read(await AskAsync(SystemPrompt, question.Describe(), "plan", question.Schema(), MaxTroopTokens, cancellation).ConfigureAwait(false));
+
+    public async Task<TalkDecision> TalkAsync(TalkQuestion question, CancellationToken cancellation)
+    {
+        var schema = TalkDecision.SchemaFor(question.Actions, question.Microphone);
+        var decision = await DecideAsync(question.Describe(), 0).ConfigureAwait(false);
+        if (decision.Reply.Length == 0)
+        {
+            return decision;
+        }
+
+        var fresh = SaidBefore.Remove(decision.Reply, question.Said);
+        if (fresh.Length > 0)
+        {
+            return decision.WithReply(fresh);
+        }
+
+        var another = await DecideAsync($"{question.Describe()}\n\nТы уже говорил: «{decision.Reply}» Ответь совсем другими словами.", LivelyTemperature).ConfigureAwait(false);
+        if (another.Reply.Length == 0)
+        {
+            return decision;
+        }
+
+        fresh = SaidBefore.Remove(another.Reply, question.Said);
+        return fresh.Length > 0 ? another.WithReply(fresh) : another;
+
+        async Task<TalkDecision> DecideAsync(string request, double temperature) =>
+            TalkDecision.Parse(
+                await AskAsync(TalkPrompts[question.Microphone], request, "talk", schema, MaxTalkTokens, cancellation, temperature).ConfigureAwait(false),
+                question.Actions);
+    }
+
+    private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation, double temperature = 0)
     {
         var request = new JObject
         {
             ["messages"] = new JArray(Message("system", instructions), Message("user", question)),
-            ["temperature"] = 0,
+            ["temperature"] = temperature,
             ["max_tokens"] = maxTokens,
             ["chat_template_kwargs"] = new JObject { ["enable_thinking"] = false },
             ["response_format"] = new JObject
@@ -78,6 +135,17 @@ public sealed class QwenClient
 
         return JObject.Parse(body).SelectToken("choices[0].message.content")?.Value<string>()
             ?? throw new HttpRequestException($"Qwen returned no content: {body}");
+    }
+
+    private static string DemandOrders(string schema)
+    {
+        var strict = JObject.Parse(schema);
+        foreach (var orders in strict.SelectTokens("$..do").OfType<JObject>().Where(orders => orders["type"]?.ToString() == "array"))
+        {
+            orders["minItems"] = 1;
+        }
+
+        return strict.ToString(Formatting.None);
     }
 
     private static JObject ChoiceSchema(int answerCount) => new()

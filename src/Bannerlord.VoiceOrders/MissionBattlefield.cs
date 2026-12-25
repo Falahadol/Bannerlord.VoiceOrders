@@ -18,8 +18,13 @@ internal sealed class MissionBattlefield : IBattlefield
 
     private readonly Mission _mission;
     private readonly Dictionary<Formation, FormationTroop> _troops = new();
+    private readonly MissionSiege _siege;
 
-    public MissionBattlefield(Mission mission) => _mission = mission;
+    public MissionBattlefield(Mission mission)
+    {
+        _mission = mission;
+        _siege = new MissionSiege(mission, Troops, Command);
+    }
 
     public bool IsIssuing { get; private set; }
 
@@ -31,6 +36,10 @@ internal sealed class MissionBattlefield : IBattlefield
     public IReadOnlyList<ITroop> EnemyTroops =>
         Troops(_mission.Teams.Where(team => team.IsEnemyOf(_mission.PlayerTeam)).SelectMany(team => team.FormationsIncludingSpecialAndEmpty));
 
+    public ISiege? Siege => FindSiege();
+
+    public FieldVector? PlayerPosition => _mission.MainAgent?.Position.AsVec2.ToField();
+
     private OrderController Orders => _mission.PlayerTeam.PlayerOrderController;
 
     public IReadOnlyList<ITroop> Troops(IEnumerable<Formation> formations) =>
@@ -39,7 +48,28 @@ internal sealed class MissionBattlefield : IBattlefield
             .Select(TroopOf)
             .ToList();
 
-    public GroundPoint? FindPointUnderCrosshair()
+    public BattleReport? ReportToPlayer() =>
+        _mission.MainAgent is { } player
+            ? BattleReport.Of(this, new Viewpoint(player.Position.AsVec2.ToField(), _mission.GetCameraFrame().rotation.s.AsVec2.ToField().Left.DirectionOr(new FieldVector(0, 1))))
+            : null;
+
+    public GroundPoint? FindPointUnderCrosshair() => LookThroughCrosshair().Ground;
+
+    public ISiegeObject? FindSiegeObjectUnderCrosshair()
+    {
+        if (FindSiege() is not { } siege)
+        {
+            return null;
+        }
+
+        var (ground, entity) = LookThroughCrosshair();
+        return siege.Find(entity, ground);
+    }
+
+    private MissionSiege? FindSiege() =>
+        _mission.MissionTeamAIType is Mission.MissionTeamAITypeEnum.Siege or Mission.MissionTeamAITypeEnum.SallyOut ? _siege : null;
+
+    private (GroundPoint? Ground, WeakGameEntity Entity) LookThroughCrosshair()
     {
         var camera = _mission.GetCameraFrame();
         var sightEnd = camera.origin - camera.rotation.u * MaxSightDistance;
@@ -48,9 +78,10 @@ internal sealed class MissionBattlefield : IBattlefield
             sightEnd,
             out float _,
             out Vec3 point,
+            out WeakGameEntity entity,
             SightThickness,
             BodyFlags.CommonFocusRayCastExcludeFlags | BodyFlags.BodyOwnerFlora);
-        return isGroundHit ? new GroundPoint(point.AsVec2.ToField(), point.z) : null;
+        return isGroundHit ? (new GroundPoint(point.AsVec2.ToField(), point.z), entity) : (null, WeakGameEntity.Invalid);
     }
 
     public FieldVector KeepInside(FieldVector position)
@@ -111,7 +142,20 @@ internal sealed class MissionBattlefield : IBattlefield
         Command(troops, true, orders => orders.SetOrderWithPosition(OrderType.LookAtDirection, ToWorld(point)));
 
     public void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target) =>
-        Command(troops, true, orders => orders.SetOrderWithFormation(ToGame(order), FormationOf(target)));
+        Command(troops, true, orders =>
+        {
+            if (order != OrderKind.FireAtWill)
+            {
+                orders.SetOrderWithFormation(ToGame(order), FormationOf(target));
+                return;
+            }
+
+            orders.SetOrder(OrderType.FireAtWill);
+            foreach (var formation in orders.SelectedFormations)
+            {
+                formation.SetTargetFormation(FormationOf(target));
+            }
+        });
 
     public void Issue(IReadOnlyList<ITroop> troops, OrderKind order) =>
         Command(troops, true, orders =>

@@ -11,5 +11,17 @@ internal static class OrderKindTraits
             or OrderKind.FallBack
             or OrderKind.StandYourGround
             or OrderKind.Retreat
-            or OrderKind.AIControlOn;
+            or OrderKind.AIControlOn
+            or OrderKind.Circle
+            or OrderKind.Protect
+            or OrderKind.Surround
+        || order.ConcernsSiege();
+
+    public static bool ConcernsSiege(this OrderKind order) =>
+        order is OrderKind.Man
+            or OrderKind.Leave
+            or OrderKind.Destroy
+            or OrderKind.CloseGate
+            or OrderKind.OpenGate
+            or OrderKind.Guard;
 }

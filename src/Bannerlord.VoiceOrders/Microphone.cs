@@ -25,7 +25,20 @@ internal sealed class Microphone : IMicrophone
 
     public Exception? Failure => _failure;
 
-    public string Name => WaveInEvent.GetCapabilities(_device.DeviceNumber).ProductName;
+    public string Name
+    {
+        get
+        {
+            try
+            {
+                return WaveInEvent.GetCapabilities(_device.DeviceNumber).ProductName;
+            }
+            catch (MmException exception)
+            {
+                throw new MicrophoneUnavailableException(exception);
+            }
+        }
+    }
 
     public void Start()
     {
@@ -39,5 +52,15 @@ internal sealed class Microphone : IMicrophone
         }
     }
 
-    public void Dispose() => _device.Dispose();
+    public void Dispose()
+    {
+        try
+        {
+            _device.Dispose();
+        }
+        catch (MmException exception)
+        {
+            _failure = exception;
+        }
+    }
 }

@@ -10,17 +10,14 @@ internal sealed class March
     private const float SettleSeconds = 1;
     private const float RefreshSeconds = 2;
     private const float NoticeableShift = 5;
-    private const float StallSeconds = 10;
-    private const float StallDistance = 2;
 
     private readonly IBattlefield _field;
     private readonly List<ITroop> _troops;
     private readonly IRoute? _route;
+    private readonly Standstill _standstill;
     private Destination? _destination;
     private float _orderedAt;
     private float _routeCheckedAt;
-    private FieldVector _lastProgress;
-    private float _lastProgressAt;
 
     private March(IBattlefield field, List<ITroop> troops, IRoute? route, float now)
     {
@@ -29,8 +26,7 @@ internal sealed class March
         _route = route;
         _orderedAt = now;
         _routeCheckedAt = now;
-        _lastProgress = troops.Center();
-        _lastProgressAt = now;
+        _standstill = new Standstill(troops.Center(), now);
     }
 
     public bool IsComplete { get; private set; }
@@ -40,6 +36,16 @@ internal sealed class March
     public static March ToPoint(IBattlefield field, List<ITroop> troops, GroundPoint point, float now)
     {
         field.Move(troops, point);
+        return new March(field, troops, null, now);
+    }
+
+    public static March ByDistance(IBattlefield field, List<ITroop> troops, FieldVector way, FieldVector facing, float now)
+    {
+        foreach (var troop in troops)
+        {
+            field.FormUp(new[] { troop }, field.KeepInside(troop.Position + way), facing, troop != troops[0]);
+        }
+
         return new March(field, troops, null, now);
     }
 
@@ -68,7 +74,7 @@ internal sealed class March
             return;
         }
 
-        IsComplete = HasReachedTheEnd(now) || IsStalled(now);
+        IsComplete = HasReachedTheEnd(now) || _standstill.IsLong(_troops.Center(), now);
     }
 
     private void FollowRoute(float now)
@@ -108,16 +114,4 @@ internal sealed class March
         && _destination is null or { IsFinal: true }
         && _troops.All(troop => troop.HasArrived)
         && _route is null or { IsTargetSettled: true };
-
-    private bool IsStalled(float now)
-    {
-        var here = _troops.Center();
-        if (here.DistanceTo(_lastProgress) >= StallDistance)
-        {
-            _lastProgress = here;
-            _lastProgressAt = now;
-        }
-
-        return now - _lastProgressAt >= StallSeconds;
-    }
 }

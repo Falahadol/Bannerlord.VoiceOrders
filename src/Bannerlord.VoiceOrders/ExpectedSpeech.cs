@@ -4,5 +4,6 @@ internal enum ExpectedSpeech
 {
     Nothing,
     Order,
-    Answer
+    Answer,
+    Continuation
 }

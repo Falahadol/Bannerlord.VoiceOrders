@@ -8,7 +8,7 @@ namespace Bannerlord.VoiceOrders.Core.Execution;
 
 internal sealed class RouteToEnemy : IRoute
 {
-    private const float ShareOfMissileRange = 0.9f;
+    public const float ShareOfMissileRange = 0.9f;
     private const float DefaultGap = 40;
 
     private readonly IBattlefield _field;
@@ -19,14 +19,14 @@ internal sealed class RouteToEnemy : IRoute
     private readonly FieldVector _initialAxis;
     private bool? _isClosingIn;
 
-    public RouteToEnemy(IBattlefield field, IReadOnlyList<ITroop> troops, PlanStep step, IReadOnlyList<ITroop> enemies)
+    public RouteToEnemy(IBattlefield field, IReadOnlyList<ITroop> troops, FormationKind enemy, Approach? approach, StepDistance? distance)
     {
         _field = field;
         _troops = troops;
-        _enemy = step.Target!.Formation;
-        _approach = step.Approach ?? Approach.Front;
-        _distance = step.Distance;
-        _initialAxis = (enemies.Center() - troops.Center()).DirectionOr(troops.Facing());
+        _enemy = enemy;
+        _approach = approach ?? Approach.Front;
+        _distance = distance;
+        _initialAxis = (field.EnemyTroops.OfKind(enemy).Center() - troops.Center()).DirectionOr(troops.Facing());
     }
 
     public bool IsTargetSettled => true;

@@ -7,6 +7,8 @@ internal sealed class FakeMenu : IAnswerMenu
 {
     public FakeMenu(params AnswerOption[] answers) => Answers = answers;
 
+    public string PartnerLine { get; set; } = "";
+
     public IReadOnlyList<AnswerOption> Answers { get; }
 
     public bool IsOpen { get; set; } = true;

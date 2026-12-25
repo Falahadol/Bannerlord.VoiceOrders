@@ -13,7 +13,7 @@ internal sealed class FriendlyTroops
     public FriendlyTroops(IBattlefield field)
     {
         _field = field;
-        var troops = field.FriendlyTroops;
+        var troops = field.CommandedTroops;
         _numberedAtTheStart = FormationKindTraits.NumberedInKind.ToDictionary(formation => formation, formation => troops.Called(formation));
     }
 

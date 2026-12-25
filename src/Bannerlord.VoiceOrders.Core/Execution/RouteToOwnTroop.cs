@@ -8,6 +8,7 @@ namespace Bannerlord.VoiceOrders.Core.Execution;
 internal sealed class RouteToOwnTroop : IRoute
 {
     private const float DefaultGap = 5;
+    private const float GapOnHorsebackFlank = 30;
     private const float GapInLine = 1.5f;
 
     private readonly IBattlefield _field;
@@ -16,12 +17,12 @@ internal sealed class RouteToOwnTroop : IRoute
     private readonly Approach _approach;
     private readonly StepDistance? _distance;
 
-    public RouteToOwnTroop(IBattlefield field, IReadOnlyList<ITroop> troops, PlanStep step, IReadOnlyList<ITroop> targets)
+    public RouteToOwnTroop(IBattlefield field, IReadOnlyList<ITroop> troops, PlanStep step, IReadOnlyList<ITroop> targets, Approach? usualPlace = null)
     {
         _field = field;
         _troops = troops;
         _targets = targets;
-        _approach = step.Approach ?? NearerFlank(troops.Center(), targets);
+        _approach = step.Approach ?? usualPlace ?? NearerFlank(troops.Center(), targets);
         _distance = step.Distance;
     }
 
@@ -37,7 +38,7 @@ internal sealed class RouteToOwnTroop : IRoute
 
         var facing = targets.Facing();
         var area = TroopArea.Around(targets, facing);
-        var gap = _distance?.Resolve(_troops.MissileRange()) ?? DefaultGap;
+        var gap = _distance?.Resolve(_troops.MissileRange()) ?? UsualGap;
         var ourWidth = _troops.Sum(troop => troop.Width) + (_troops.Count - 1) * GapInLine;
         var targetFront = area.Center + facing * area.HalfDepth;
         var sideways = area.HalfWidth + gap + ourWidth / 2;
@@ -50,6 +51,8 @@ internal sealed class RouteToOwnTroop : IRoute
         };
         return Destination.Final(_field.KeepInside(frontCenter), facing);
     }
+
+    private float UsualGap => _approach is Approach.Left or Approach.Right && _troops.All(troop => troop.Kind.IsMounted()) ? GapOnHorsebackFlank : DefaultGap;
 
     private static Approach NearerFlank(FieldVector here, IReadOnlyList<ITroop> targets) =>
         (here - targets.Center()).Dot(targets.Facing().Left) >= 0 ? Approach.Left : Approach.Right;

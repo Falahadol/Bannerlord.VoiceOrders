@@ -11,12 +11,15 @@ internal sealed class ConversationMenu : IAnswerMenu
     private readonly Func<MissionConversationVM?> _findScreen;
     private readonly List<ConversationItemVM> _items;
 
-    private ConversationMenu(Func<MissionConversationVM?> findScreen, IEnumerable<ConversationItemVM> items)
+    private ConversationMenu(Func<MissionConversationVM?> findScreen, MissionConversationVM screen)
     {
         _findScreen = findScreen;
-        _items = items.ToList();
+        _items = screen.AnswerList.ToList();
+        PartnerLine = PlainText.From(screen.DialogText ?? "");
         Answers = _items.Select(item => new AnswerOption(item.ItemText, item.IsEnabled, item.OptionHint?.HintText?.ToString() ?? "")).ToList();
     }
+
+    public string PartnerLine { get; }
 
     public IReadOnlyList<AnswerOption> Answers { get; }
 
@@ -30,7 +33,7 @@ internal sealed class ConversationMenu : IAnswerMenu
     public static ConversationMenu? Find(Func<MissionConversationVM?> findScreen)
     {
         var screen = findScreen();
-        return IsShownOn(screen) ? new ConversationMenu(findScreen, screen!.AnswerList) : null;
+        return IsShownOn(screen) ? new ConversationMenu(findScreen, screen!) : null;
     }
 
     public void Choose(int index) => _items[index].ExecuteAction();

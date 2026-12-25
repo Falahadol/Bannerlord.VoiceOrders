@@ -19,7 +19,7 @@ public sealed class WhisperClient
         _endpoint = new Uri(serverUrl, "/inference");
     }
 
-    public async Task<string> TranscribeAsync(Utterance utterance, CancellationToken cancellation)
+    public async Task<string> TranscribeAsync(Utterance utterance, CancellationToken cancellation, string hint = "")
     {
         using var audio = new ByteArrayContent(utterance.ToWav());
         audio.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
@@ -30,6 +30,11 @@ public sealed class WhisperClient
             { new StringContent("0"), "temperature" },
             { new StringContent("0"), "temperature_inc" }
         };
+        if (hint.Length > 0)
+        {
+            form.Add(new StringContent(hint), "prompt");
+        }
+
         using var response = await _http.PostAsync(_endpoint, form, cancellation).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var body = JObject.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
