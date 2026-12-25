@@ -69,6 +69,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         WatchOrdersGivenByHand();
         ObeySpokenOrders();
         _executor.Tick(Mission.CurrentTime);
+        _battlefield.Tick(Mission.CurrentTime);
         _journal.Write();
     }
 
@@ -188,7 +189,9 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
     {
         if (!_battlefield.IsIssuing)
         {
-            _executor.Cancel(_battlefield.Troops(formations));
+            var troops = _battlefield.Troops(formations);
+            _executor.Cancel(troops);
+            _battlefield.Notice(troops, orderType);
         }
     }
 

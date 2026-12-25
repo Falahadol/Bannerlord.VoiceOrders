@@ -131,7 +131,18 @@ public sealed class PlanExecutor
             .SelectMany(assignment => assignment.Troops)
             .ToList();
         var others = _field.CommandedTroops.OfKind(FormationKind.All).Except(movedSeparately).ToList();
-        return groups.Where(group => group.IsForEveryone).Select(group => (group, WithoutExcepted(group, others))).Concat(named).ToList();
+        return groups.Where(group => group.IsForEveryone).Select(group => (group, Shooting(group, WithoutExcepted(group, others)))).Concat(named).ToList();
+    }
+
+    private static IReadOnlyList<ITroop> Shooting(GroupPlan group, IReadOnlyList<ITroop> troops)
+    {
+        if (!group.Steps.All(step => step.Order.IsAboutVolleys()))
+        {
+            return troops;
+        }
+
+        var aiming = troops.Where(troop => troop.IsAiming).ToList();
+        return aiming.Count > 0 && group.Steps[0].Order == OrderKind.Volley ? aiming : troops.Where(troop => troop.IsShooter()).ToList();
     }
 
     private IReadOnlyList<ITroop> WithoutExcepted(GroupPlan group, IReadOnlyList<ITroop> troops) =>

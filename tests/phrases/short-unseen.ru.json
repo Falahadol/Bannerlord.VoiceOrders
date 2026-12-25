@@ -8,7 +8,7 @@
   {"text": "По лошадям", "expected": [{"formations": [], "order": "Mount"}]},
   {"text": "Седлать коней", "expected": [{"formations": [], "order": "Mount"}]},
   {"text": "Стреляйте", "expected": [{"formations": [], "order": "FireAtWill"}]},
-  {"text": "Залп", "expected": [{"formations": [], "order": "FireAtWill"}]},
+  {"text": "Залп", "expected": [{"formations": [], "order": "Volley"}]},
   {"text": "Прекратить стрельбу", "expected": [{"formations": [], "order": "HoldFire"}]},
   {"text": "Не стреляйте", "expected": [{"formations": [], "order": "HoldFire"}]},
   {"text": "Руби их", "expected": [{"formations": [], "order": "Charge"}]},

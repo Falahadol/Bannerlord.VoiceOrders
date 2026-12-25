@@ -35,7 +35,10 @@ public enum OrderKind
     ShootAt,
     Circle,
     Protect,
-    Surround
+    Surround,
+    TakeAim,
+    Volley,
+    FireInVolleys
 }
 
 public enum FormationKind

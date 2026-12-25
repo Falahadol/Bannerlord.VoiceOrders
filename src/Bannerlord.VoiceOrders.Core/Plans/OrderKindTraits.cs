@@ -1,6 +1,6 @@
 namespace Bannerlord.VoiceOrders.Core.Plans;
 
-internal static class OrderKindTraits
+public static class OrderKindTraits
 {
     public static bool ChangesPosition(this OrderKind order) =>
         order is OrderKind.Move
@@ -16,6 +16,8 @@ internal static class OrderKindTraits
             or OrderKind.Protect
             or OrderKind.Surround
         || order.ConcernsSiege();
+
+    public static bool IsAboutVolleys(this OrderKind order) => order is OrderKind.TakeAim or OrderKind.Volley or OrderKind.FireInVolleys;
 
     public static bool ConcernsSiege(this OrderKind order) =>
         order is OrderKind.Man

@@ -153,7 +153,9 @@ internal sealed class GroupRun
         _isAttackingTheGateNext
         || (step.WaitFor is { } wait
             ? IsMet(wait, now)
-            : _works.Count == 0 && !IsStillShootingAtThePreviousTarget(step) && (!step.Order.ChangesPosition() || IsPreviousTaskDone(step, now)) && (_nextStep == 0 || !IsMovement(_plan.Steps[_nextStep - 1]) || _march is null or { IsComplete: true }));
+            : _works.Count == 0 && !IsWaitingForTheVolley && !IsStillShootingAtThePreviousTarget(step) && (!step.Order.ChangesPosition() || IsPreviousTaskDone(step, now)) && (_nextStep == 0 || !IsMovement(_plan.Steps[_nextStep - 1]) || _march is null or { IsComplete: true }));
+
+    private bool IsWaitingForTheVolley => _nextStep > 0 && _plan.Steps[_nextStep - 1].Order == OrderKind.Volley && _troops.Any(troop => troop.IsShotPending);
 
     private bool IsPreviousTaskDone(PlanStep next, float now) =>
         _duties.All(duty => duty.Duty.IsBegun)
@@ -306,8 +308,8 @@ internal sealed class GroupRun
             case OrderKind.Advance or OrderKind.FallBack when WalkOf(step) is { } meters:
                 Walk(step.Order == OrderKind.Advance ? meters : -meters, now);
                 break;
-            case OrderKind.FireAtWill when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
-                ShootAt(target.Formation);
+            case OrderKind.FireAtWill or OrderKind.TakeAim or OrderKind.Volley or OrderKind.FireInVolleys when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
+                ShootAt(step.Order, target.Formation);
                 break;
             case OrderKind.Charge or OrderKind.Advance when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
                 Engage(step.Order, target.Formation);
@@ -635,17 +637,17 @@ internal sealed class GroupRun
         _field.Engage(_troops, order, enemies.NearestTo(_troops.Center()));
     }
 
-    private void ShootAt(FormationKind kind)
+    private void ShootAt(OrderKind order, FormationKind kind)
     {
         var enemies = _field.EnemyTroops.OfKind(kind);
         if (enemies.Count == 0)
         {
             Report(NoEnemy(kind));
-            _field.Issue(_troops, OrderKind.FireAtWill);
+            _field.Issue(_troops, order);
             return;
         }
 
-        _field.Engage(_troops, OrderKind.FireAtWill, enemies.NearestTo(_troops.Center()));
+        _field.Engage(_troops, order, enemies.NearestTo(_troops.Center()));
     }
 
     private void Walk(float meters, float now)
