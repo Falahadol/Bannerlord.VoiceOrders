@@ -29,6 +29,27 @@ public sealed class PressedOrdersTests
         (await Hear("Огонь!", 1 + pause))!.Meaning!.Describe().Should().Be(order);
     }
 
+    [Theory]
+    [InlineData(2, "Ranged1: FireAtWill")]
+    [InlineData(5.1, "All: FireAtWill")]
+    public async Task Press_without_a_word_does_not_make_the_named_troop_forgotten(double saidAfter, string order)
+    {
+        await Hear("Первые лучники…", 0);
+        (await Hear("", 1.5))!.Problem.Should().Be("no speech was heard");
+
+        (await Hear("Огонь!", 1 + saidAfter))!.Meaning!.Describe().Should().Be(order);
+    }
+
+    [Fact]
+    public async Task Order_repeated_after_a_failure_of_whisper_goes_to_the_named_troop()
+    {
+        await Hear("Первые лучники…", 0);
+        _models.WhisperFails();
+        (await Press(2))!.Problem.Should().Be("Whisper failed: connection refused");
+
+        (await Hear("Огонь!", 4))!.Meaning!.Describe().Should().Be("Ranged1: FireAtWill");
+    }
+
     [Fact]
     public async Task Order_after_another_order_stands_alone()
     {
@@ -68,6 +89,11 @@ public sealed class PressedOrdersTests
     private Task<Interpretation<VoicePlan>?> Hear(string transcript, double startsAt)
     {
         _models.Hears(transcript);
+        return Press(startsAt);
+    }
+
+    private Task<Interpretation<VoicePlan>?> Press(double startsAt)
+    {
         var speech = new Utterance(new byte[SpeechFormat.BytesPerSecond]);
         _now = TimeSpan.FromSeconds(startsAt) + speech.Duration;
         return _orders.HearAsync(speech, null, CancellationToken.None);

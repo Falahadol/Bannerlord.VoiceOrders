@@ -135,6 +135,16 @@ public sealed class CalledOrdersTests
     }
 
     [Fact]
+    public async Task Troop_named_as_fast_as_a_fragment_still_gets_the_order()
+    {
+        await Hear("Приказ.", 0);
+
+        (await Hear("Пехота.", 2, CalledOrders.LongestFragmentVoice))!.Problem.Should().Be("say the order");
+
+        (await Hear("В атаку!", 4))!.Meaning!.Describe().Should().Be("Infantry: Charge", "the others were not called");
+    }
+
+    [Fact]
     public async Task Unknown_phrase_longer_than_a_fragment_is_the_awaited_order()
     {
         await Hear("Приказ.", 0);

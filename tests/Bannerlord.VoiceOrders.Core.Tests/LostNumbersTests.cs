@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -14,6 +15,19 @@ namespace Bannerlord.VoiceOrders.Core.Tests;
 
 public sealed class LostNumbersTests
 {
+    [Theory]
+    [InlineData("группы ")]
+    [InlineData("все, кроме групп ")]
+    public async Task Long_list_of_numbers_does_not_hold_the_order(string beginning)
+    {
+        var troops = beginning + string.Join(", ", Enumerable.Range(0, 16).Select(index => index % 8 + 1));
+        var answer = new JArray(new JObject { ["to"] = troops, ["who"] = new JArray(), ["do"] = new JArray(new JObject { ["do"] = "Charge" }) }).ToString();
+
+        var reading = Task.Run(() => (SimpleOrders.Find($"{troops}, обойдите их"), QwenClient.ReadPlan(answer, troops, null)));
+
+        (await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(5)))).Should().BeSameAs(reading, "the orders said later wait for this one");
+    }
+
     private readonly FakeModels _models = new();
     private readonly FakeBattlefield _field = new();
     private readonly List<string> _messages = new();

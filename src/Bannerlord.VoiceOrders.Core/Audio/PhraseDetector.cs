@@ -74,7 +74,10 @@ public sealed class PhraseDetector : IAudioSink
         {
             _speech.Add((frameStart, level));
             KeepLoudest();
-            _saidBeforePause = null;
+            if (SpeechEnd > frameStart)
+            {
+                _saidBeforePause = null;
+            }
         }
 
         if (_speech.Count == 0)

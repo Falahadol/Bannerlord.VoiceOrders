@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Journal;
@@ -11,7 +12,9 @@ namespace Bannerlord.VoiceOrders;
 internal sealed class HandsFreeVoice : IVoice
 {
     private readonly MicrophoneSwitch _microphone;
-    private readonly CalledOrders _orders;
+    private readonly ConditionalWeakTable<VoiceOrdersMissionBehavior, CalledOrders> _orders = new();
+    private readonly SpeechInterpreter _interpreter;
+    private readonly Keyword _keyword;
     private readonly HandsFreeAnswers _answers;
     private readonly SpokenTalk _lordTalk;
     private ConversationMenu? _menu;
@@ -19,7 +22,8 @@ internal sealed class HandsFreeVoice : IVoice
     public HandsFreeVoice(MicrophoneSwitch microphone, SpeechInterpreter interpreter, Keyword keyword, SpokenTalk lordTalk)
     {
         _microphone = microphone;
-        _orders = new CalledOrders(interpreter, keyword);
+        _interpreter = interpreter;
+        _keyword = keyword;
         _answers = new HandsFreeAnswers(interpreter, keyword, GameLog.Show);
         _lordTalk = lordTalk;
     }
@@ -69,9 +73,10 @@ internal sealed class HandsFreeVoice : IVoice
     private void HearOrders(IReadOnlyList<SpokenPhrase> phrases)
     {
         var battle = Mission.Current.GetMissionBehavior<VoiceOrdersMissionBehavior>();
+        var orders = _orders.GetValue(battle, _ => new CalledOrders(_interpreter, _keyword));
         foreach (var phrase in phrases)
         {
-            battle.Hear(SpeechTiming.Of(phrase, () => _microphone.Now), (report, cancellation) => _orders.HearAsync(phrase, report, cancellation));
+            battle.Hear(SpeechTiming.Of(phrase, () => _microphone.Now), (report, cancellation) => orders.HearAsync(phrase, report, cancellation));
         }
     }
 }
