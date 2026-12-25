@@ -47,6 +47,12 @@ internal sealed class TroopNames
         return kinds.Count == 1 && agreements.Count == 1 && found.All(formation => formation.GroupNumber() is null) ? (kinds[0], agreements[0]) : null;
     }
 
+    public static bool AreGroups(Match match) =>
+        FoundIn(match) is { Count: > 0 } found
+        && found.All(formation => formation.GroupNumber() is not null)
+        && (match.Groups[nameof(Agreement.Feminine)].Success || match.Groups[nameof(Agreement.Masculine)].Success)
+        && !HasWrongNumber(match);
+
     public static bool HasWrongNumber(Match match) => match.Groups[WrongNumber].Success;
 
     public string OneOrSeveralNumbers(Agreement agreement) =>

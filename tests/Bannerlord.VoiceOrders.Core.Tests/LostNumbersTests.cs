@@ -89,7 +89,6 @@ public sealed class LostNumbersTests
 
     [Theory]
     [InlineData("первые лучники", "вторые лучники")]
-    [InlineData("первая группа", "вторая")]
     [InlineData("первые лучники", "вторая")]
     [InlineData("первая пехота", "вторые")]
     [InlineData("первые лучники и пехота", "вторая")]
@@ -103,6 +102,35 @@ public sealed class LostNumbersTests
         group.Formations.Should().Equal(FormationKind.Ranged2);
         group.IsKindImplied.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData("вторая группа", "третья", "Group3")]
+    [InlineData("вторая группа", "а третья", "Group3")]
+    [InlineData("вторая группа", "третий", "Group3")]
+    [InlineData("Второй отряд", "третий", "Group3")]
+    [InlineData("второй группе", "третьей", "Group3")]
+    [InlineData("группа номер два", "третья", "Group3")]
+    [InlineData("первая и вторая группы", "третья и пятая", "Group3, Group5")]
+    public async Task Number_alone_after_a_numbered_group_is_a_group(string first, string second, string expected)
+    {
+        foreach (var guess in new[] { "", "All", "Cavalry", "Cavalry3", "Ranged3", expected })
+        {
+            (await Formations((first, "Group2"), (second, guess))).Last().Should().Be(expected, "the model answered \"{0}\"", guess);
+        }
+    }
+
+    [Fact]
+    public async Task Numbers_alone_stay_groups_until_another_troop_is_named() =>
+        (await Formations(("вторая группа", "Group2"), ("третья", "Cavalry"), ("пятая", "Infantry1"), ("первые лучники", "Ranged1"), ("вторые", "Group2")))
+            .Should().Equal("Group2", "Group3", "Group5", "Ranged1", "Ranged2");
+
+    [Theory]
+    [InlineData("вторая", "третья")]
+    [InlineData("пехота и вторая группа", "третья")]
+    [InlineData("вторая группа", "третьи")]
+    [InlineData("вторая группа", "конница")]
+    public async Task Other_words_after_a_group_stay_as_the_model_understood_them(string first, string second) =>
+        (await Formations((first, "Group2"), (second, "Cavalry"))).Last().Should().Be("Cavalry");
 
     [Fact]
     public async Task Kind_is_carried_through_several_numbers() =>

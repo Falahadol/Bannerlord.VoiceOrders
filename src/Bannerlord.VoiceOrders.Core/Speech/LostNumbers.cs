@@ -20,8 +20,12 @@ internal static class LostNumbers
     private static readonly IReadOnlyDictionary<Agreement, Regex> NumbersOfTheSameKind =
         TroopNames.Agreements.ToDictionary(agreement => agreement, agreement => Address(Names.OneOrSeveralNumbers(agreement)));
 
+    private static readonly Regex NumbersOfGroups =
+        Address(OrderWords.AnyOf(Names.OneOrSeveralNumbers(Agreement.Feminine), Names.OneOrSeveralNumbers(Agreement.Masculine)));
+
     public static VoicePlan Restore(VoicePlan plan)
     {
+        var areGroupsNamed = false;
         (FormationKind Kind, Agreement Agreement)? named = null;
         foreach (var group in plan.Groups)
         {
@@ -32,9 +36,16 @@ internal static class LostNumbers
                 continue;
             }
 
+            if (areGroupsNamed && NumbersOfGroups.Match(to) is { Success: true } groups)
+            {
+                NameGroups(group, groups);
+                continue;
+            }
+
             var isNumberAloneClear = !plan.Groups.Any(other => other.Formations.Any(formation => formation.PlaceInKind() is not null));
             var name = Name.Match(to);
             named = name.Success ? TroopNames.KindIn(name) : null;
+            areGroupsNamed = name.Success && TroopNames.AreGroups(name);
             if (name.Success)
             {
                 RestoreName(group, name, isNumberAloneClear);
@@ -61,6 +72,17 @@ internal static class LostNumbers
         }
 
         group.NameByNumbers(TroopNames.FoundIn(numbers).Select(formation => formation.AsPlaceIn(kind) ?? formation).ToList());
+    }
+
+    private static void NameGroups(GroupPlan group, Match numbers)
+    {
+        if (TroopNames.HasWrongNumber(numbers))
+        {
+            group.NameNobody();
+            return;
+        }
+
+        group.Name(TroopNames.FoundIn(numbers));
     }
 
     private static void RestoreName(GroupPlan group, Match match, bool isNumberAloneClear)
