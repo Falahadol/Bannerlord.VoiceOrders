@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Journal;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using TaleWorlds.MountAndBlade;
 
@@ -15,6 +16,7 @@ internal sealed class HandsFreeVoice : IVoice
     private readonly ConditionalWeakTable<VoiceOrdersMissionBehavior, CalledOrders> _orders = new();
     private readonly SpeechInterpreter _interpreter;
     private readonly Keyword _keyword;
+    private readonly MicrophoneMode _mode;
     private readonly HandsFreeAnswers _answers;
     private readonly SpokenTalk _lordTalk;
     private readonly SpokenPages _pages;
@@ -24,11 +26,12 @@ internal sealed class HandsFreeVoice : IVoice
     private ConversationPage? _page;
     private TimeSpan _pageShownAt;
 
-    public HandsFreeVoice(MicrophoneSwitch microphone, SpeechInterpreter interpreter, Keyword keyword, SpokenTalk lordTalk, SpokenPages pages, Func<bool> isCharacterSpeaking)
+    public HandsFreeVoice(MicrophoneSwitch microphone, SpeechInterpreter interpreter, Keyword keyword, MicrophoneMode mode, SpokenTalk lordTalk, SpokenPages pages, Func<bool> isCharacterSpeaking)
     {
         _microphone = microphone;
         _interpreter = interpreter;
         _keyword = keyword;
+        _mode = mode;
         _answers = new HandsFreeAnswers(interpreter, keyword, GameLog.Show);
         _lordTalk = lordTalk;
         _pages = pages;
@@ -104,7 +107,7 @@ internal sealed class HandsFreeVoice : IVoice
     private void HearOrders(IReadOnlyList<SpokenPhrase> phrases)
     {
         var battle = Mission.Current.GetMissionBehavior<VoiceOrdersMissionBehavior>();
-        var orders = _orders.GetValue(battle, _ => new CalledOrders(_interpreter, _keyword));
+        var orders = _orders.GetValue(battle, _ => new CalledOrders(_interpreter, _keyword, _mode));
         foreach (var phrase in phrases)
         {
             battle.Hear(SpeechTiming.Of(phrase, () => _microphone.Now), (report, cancellation) => orders.HearAsync(phrase, report, cancellation));

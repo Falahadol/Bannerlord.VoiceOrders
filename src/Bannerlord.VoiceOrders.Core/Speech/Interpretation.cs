@@ -23,6 +23,8 @@ public sealed class Interpretation<T>
 
     public bool IsUnfinished { get; }
 
+    public bool IsTalk { get; private set; }
+
     public string? ModelAnswer { get; private set; }
 
     public TimeSpan? WhisperTime { get; private set; }
@@ -40,6 +42,8 @@ public sealed class Interpretation<T>
     public static Interpretation<T> Failed(string phrase, string problem) => new(phrase, null, problem);
 
     public static Interpretation<T> Unfinished(string phrase, string hint) => new(phrase, null, hint, true);
+
+    internal Interpretation<T> AsTalk() => With(copy => copy.IsTalk = true);
 
     internal Interpretation<T> WithModelAnswer(string? answer) => With(copy => copy.ModelAnswer = answer);
 

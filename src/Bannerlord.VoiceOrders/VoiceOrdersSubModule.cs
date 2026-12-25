@@ -62,12 +62,12 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
                 InterpretationTimeout);
             var talks = new TalkJournal(_journalFile.Write, () => DateTime.Now);
             var key = new KeyboardTalkKey(ReadTalkKey(settings));
-            if (settings.MicrophoneMode == MicrophoneMode.Keyword)
+            if (settings.MicrophoneMode != MicrophoneMode.PushToTalk)
             {
                 var microphone = new MicrophoneSwitch(new HandsFreeListening(OpenMicrophone, GameLog.Show, _interpreter.StartTranscribing));
                 _microphoneControl = new MicrophoneControl(microphone, key, IsTyping, new MicrophoneIcon());
                 var keyword = new Keyword(settings.Keyword);
-                _voice = new HandsFreeVoice(microphone, _interpreter, keyword, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, GameLog.Show, talks), new SpokenPages(_interpreter, keyword, talks), () => CharacterVoice.IsPlaying);
+                _voice = new HandsFreeVoice(microphone, _interpreter, keyword, settings.MicrophoneMode, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, GameLog.Show, talks), new SpokenPages(_interpreter, keyword, talks), () => CharacterVoice.IsPlaying);
             }
             else
             {

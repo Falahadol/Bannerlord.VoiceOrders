@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Settings;
 
 namespace Bannerlord.VoiceOrders.Core.Speech;
 
@@ -15,14 +16,17 @@ public sealed class CalledOrders
 
     private readonly SpeechInterpreter _interpreter;
     private readonly Keyword _keyword;
+    private readonly bool _isKeywordRequired;
     private readonly ProblemReports _problems = new();
+    private readonly ProblemReports _uncalledProblems = new();
     private Task _lastSearch = Task.CompletedTask;
     private OrderBeginning? _beginning;
 
-    public CalledOrders(SpeechInterpreter interpreter, Keyword keyword)
+    public CalledOrders(SpeechInterpreter interpreter, Keyword keyword, MicrophoneMode microphone)
     {
         _interpreter = interpreter;
         _keyword = keyword;
+        _isKeywordRequired = microphone != MicrophoneMode.AlwaysOn;
     }
 
     public Task<Interpretation<VoicePlan>?> HearAsync(SpokenPhrase phrase, BattleReport? report, CancellationToken cancellation)
@@ -73,9 +77,22 @@ public sealed class CalledOrders
                 return Answer(Interpretation<VoicePlan>.Unfinished(text, OrderBeginning.Hint));
             case { } order:
                 return Remember(() => order, _interpreter.InterpretOrderAsync(text, order, report, cancellation)!, phrase);
+            case null when beginning?.IsContinuedAt(phrase.StartedAt) == true:
+                return Continue(beginning, text, phrase, report, cancellation);
             default:
-                return beginning?.IsContinuedAt(phrase.StartedAt) == true ? Continue(beginning, text, phrase, report, cancellation) : Nothing;
+                return _isKeywordRequired ? Nothing : Remember(() => text, InterpretUncalledAsync(text, report, cancellation), phrase);
         }
+    }
+
+    private async Task<Interpretation<VoicePlan>?> InterpretUncalledAsync(string text, BattleReport? report, CancellationToken cancellation)
+    {
+        var interpretation = await _interpreter.InterpretOrderAsync(text, text, report, cancellation).ConfigureAwait(false);
+        if (_uncalledProblems.IsRepeated(interpretation.IsUnfinished ? null : interpretation.Problem))
+        {
+            return null;
+        }
+
+        return interpretation.Meaning is { Groups.Count: 0 } ? interpretation.AsTalk() : interpretation;
     }
 
     private Task<Interpretation<VoicePlan>?> Continue(OrderBeginning beginning, string text, SpokenPhrase phrase, BattleReport? report, CancellationToken cancellation)

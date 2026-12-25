@@ -5,6 +5,7 @@ using System.Threading;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Journal;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
@@ -41,7 +42,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
         var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show, _models.Interpreter.StartTranscribing);
         _switch = new MicrophoneSwitch(listening);
         var keyword = new Keyword("приказ");
-        _voice = new HandsFreeVoice(_switch, _models.Interpreter, keyword, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))), new SpokenPages(_models.Interpreter, keyword, new TalkJournal(_log.Add, () => default)), () => _isCharacterSpeaking);
+        _voice = new HandsFreeVoice(_switch, _models.Interpreter, keyword, MicrophoneMode.Keyword, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))), new SpokenPages(_models.Interpreter, keyword, new TalkJournal(_log.Add, () => default)), () => _isCharacterSpeaking);
     }
 
     public void Dispose()

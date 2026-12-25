@@ -124,6 +124,11 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         }
 
         _journal.Heard(interpretation, order.Timing);
+        if (interpretation.IsTalk)
+        {
+            return;
+        }
+
         if (interpretation.Phrase.Length > 0)
         {
             GameLog.Show($"heard \"{interpretation.Phrase}\"");
