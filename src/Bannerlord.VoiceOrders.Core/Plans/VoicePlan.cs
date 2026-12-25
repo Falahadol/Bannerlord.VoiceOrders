@@ -154,6 +154,14 @@ public sealed class PlanStep
 
     internal void ShootInstead(OrderKind manner) => Order = manner;
 
+    internal void FollowMeInstead()
+    {
+        Order = OrderKind.FollowMe;
+        Target = null;
+        Approach = null;
+        Distance = null;
+    }
+
     internal void StandInstead()
     {
         Order = OrderKind.StandYourGround;
