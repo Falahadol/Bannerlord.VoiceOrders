@@ -40,6 +40,8 @@ public sealed class TalkActions
             lines.AddRange(_unavailable.Select(option => option.Answer.Hint.Length > 0 ? $"- {option.Answer.Text} ({option.Answer.Hint})" : $"- {option.Answer.Text}"));
         }
 
+        lines.Add("Примеры для этого меню:");
+        lines.AddRange(TalkExamples.For(Available));
         return string.Join("\n", lines);
     }
 

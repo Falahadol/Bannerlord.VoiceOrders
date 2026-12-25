@@ -74,5 +74,7 @@ public static class ContractHints
         ["vo_feud_later"] = "игрок откладывает разговор"
     };
 
+    public static IEnumerable<string> OptionIds => Hints.Keys;
+
     public static string? For(string option) => Hints.TryGetValue(option, out var hint) ? hint : null;
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Events;
 using Bannerlord.VoiceOrders.Core.Settings;
 using FluentAssertions;
 using Newtonsoft.Json;
@@ -25,7 +26,7 @@ public sealed class TalkDecisionTests
     [Fact]
     public void Model_sees_the_room_together_with_the_door()
     {
-        _actions.Describe().Should().Be(
+        _actions.Describe().Should().StartWith(
             "Действия:\n1. Есть работа? (игрок сам предлагает помочь тебе; если он просит помощи у тебя, это не оно)\n2. Я хочу кое-что обсудить. (игрок просит о разговоре, но не говорит о чём)\n3. У меня есть предложение.\nСейчас нельзя:\n- Я хочу вступить в вашу армию. (Армия полна.)");
     }
 
@@ -111,7 +112,7 @@ public sealed class TalkDecisionTests
     {
         var actions = new TalkActions(new[] { Option("patrol_talk_start_ask_security", "Как дела?"), Option("patrol_talk_start_leave", "Продолжайте.") });
 
-        actions.Describe().Should().Be("Действия:\n1. Как дела?\n2. Продолжайте. (игрок прощается и уходит)");
+        actions.Describe().Should().StartWith("Действия:\n1. Как дела?\n2. Продолжайте. (игрок прощается и уходит)");
     }
 
     [Fact]
@@ -119,8 +120,39 @@ public sealed class TalkDecisionTests
     {
         var actions = new TalkActions(new[] { Option("lord_ask_ruling_philosophy", "Что вы думаете о нынешней политической ситуации?") });
 
-        actions.Describe().Should().Be("Действия:\n1. Что вы думаете о нынешней политической ситуации? (только о политике; кто ты, новости, война и народы — не оно)");
+        actions.Describe().Should().StartWith("Действия:\n1. Что вы думаете о нынешней политической ситуации? (только о политике; кто ты, новости, война и народы — не оно)");
     }
+
+    [Fact]
+    public void Examples_carry_the_numbers_of_the_menu_on_the_screen()
+    {
+        var politics = Option("lord_ask_ruling_philosophy", "Что вы думаете о нынешней политической ситуации?");
+        var farewell = Option("player_is_leaving_neutral_or_friendly", "Мне пора идти.");
+
+        var examples = TalkExamples.For([farewell, politics]);
+
+        examples.Should().Contain(["«Поеду я» — 1", "«Как вам политика короля?» — 2", "«Как идёт война?» — 0", "«Как дела?» — 0"]);
+        TalkExamples.For([politics]).Should().Contain("«Как вам политика короля?» — 1").And.NotContain(example => example.StartsWith("«Поеду я»"));
+        new TalkActions([farewell, politics]).Describe().Should().EndWith("Примеры для этого меню:\n" + string.Join("\n", examples));
+    }
+
+    [Fact]
+    public void Unavailable_answers_have_neither_a_number_nor_examples() =>
+        new TalkActions([Option("hero_barter", "У меня есть предложение.", "Мало влияния."), Option("player_is_leaving_neutral_or_friendly", "Мне пора идти.")])
+            .Describe().Should().Contain("«Поеду я» — 1").And.NotContain("«Давайте меняться»");
+
+    [Fact]
+    public void Answers_of_other_mods_get_only_unrelated_examples() =>
+        TalkExamples.For([Option("unknown_option", "Покажи карту сокровищ.")]).Should().NotBeEmpty().And.OnlyContain(example => example.EndsWith(" — 0"));
+
+    [Fact]
+    public void Phrase_shared_by_two_answers_is_shown_once() =>
+        TalkExamples.For([Option("clan_member_dont_follow", "Не ходите за мной."), Option("clan_members_dont_follow", "Разойдитесь.")])
+            .Where(example => example.StartsWith("«Хватит за мной ходить»")).Should().Equal("«Хватит за мной ходить» — 1");
+
+    [Fact]
+    public void Every_answer_with_a_hint_has_examples() =>
+        ContractHints.OptionIds.Except(TalkExamples.OptionIds).Should().BeEmpty();
 
     private static IEnumerable<string> FieldsOf(JToken shape) => ((JObject)shape["properties"]!).Properties().Select(property => property.Name);
 
