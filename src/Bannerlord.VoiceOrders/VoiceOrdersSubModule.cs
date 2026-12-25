@@ -119,6 +119,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         {
             _servers?.Tick();
             _notices.Tick();
+            RealisticBattleButtons.Hide();
         }
 
         _conversationWarmUp?.Tick();
