@@ -53,11 +53,45 @@ public sealed class TalkRulesTests
     [InlineData("Хорошо, дальше.", false, true)]
     [InlineData("Назад.", false, true)]
     [InlineData("Понятно?", false, false)]
-    [InlineData("Спасибо за помощь в бою.", false, false)]
+    [InlineData("Спасибо за помощь в бою.", false, true)]
+    [InlineData("До свидания.", false, true)]
+    [InlineData("Да, до новых встреч, король.", false, true)]
+    [InlineData("Всё, я пошёл, удачи.", false, true)]
+    [InlineData("Поставь чайник.", false, false)]
+    [InlineData("Мам, я потом поем, а ты пока сходи в магазин.", false, false)]
     [InlineData("Ну и.", false, false)]
     public void Words_that_only_turn_the_page_are_known(string phrase, bool isThanks, bool turnsThePage)
     {
         (TalkWords.IsThanks(phrase), TalkWords.TurnsThePage(phrase)).Should().Be((isThanks, turnsThePage));
+    }
+
+    [Theory]
+    [InlineData("Ну хорошо, давайте кое-что обсудим.", true)]
+    [InlineData("Давай поговорим.", true)]
+    [InlineData("Хочу поговорить с вами.", true)]
+    [InlineData("Есть разговор.", true)]
+    [InlineData("Хочу поговорить о политике.", false)]
+    [InlineData("Не хочу поговорить.", false)]
+    public void Call_for_a_discussion_is_known(string phrase, bool expected)
+    {
+        TalkWords.AsksForDiscussion(phrase).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("Пойдёте со мной против большой армии?", true)]
+    [InlineData("Поедешь со мной в Омор?", true)]
+    [InlineData("Мне пора идти.", false)]
+    [InlineData("Говорите со мной вежливо.", false)]
+    public void Invitation_is_not_taken_for_a_farewell(string phrase, bool expected)
+    {
+        TalkWords.InvitesAlong(phrase).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Voice_of_the_character_himself_does_not_turn_the_page()
+    {
+        TalkWords.OnlyTurnsThePage("Тогда до новых встреч.").Should().BeFalse();
+        TalkWords.OnlyTurnsThePage("До свидания, милорд.").Should().BeTrue();
     }
 
     [Theory]

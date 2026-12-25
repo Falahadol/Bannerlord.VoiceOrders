@@ -55,6 +55,7 @@ public sealed class SpokenTalk
             if (partner is not null)
             {
                 _conversation.Meet(_lord.OpenMemory());
+                _interpreter.Names = new KnownNames(_lord.ReadNames());
             }
         }
 
@@ -104,6 +105,7 @@ public sealed class SpokenTalk
     {
         DropTranscriptions();
         _conversation.Forget();
+        _interpreter.Names = KnownNames.None;
         _partner = null;
         _facts = null;
         _menu = null;

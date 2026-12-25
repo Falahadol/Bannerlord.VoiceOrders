@@ -23,7 +23,7 @@ internal sealed class ConversationPage : ITalkPage
     public bool IsOpen => !_isTurned && _findScreen() is { } screen && screen == _screen && IsShownOn(screen) && screen.DialogText == _line;
 
     public static bool IsShownOn(MissionConversationVM? screen) =>
-        screen is { AnswerList.Count: 0, SelectedAnOptionOrLinkThisFrame: false } && Mission.Current?.Mode != MissionMode.Barter;
+        screen is { AnswerList.Count: 0 } && Mission.Current?.Mode != MissionMode.Barter;
 
     public static ConversationPage? Find(Func<MissionConversationVM?> findScreen)
     {

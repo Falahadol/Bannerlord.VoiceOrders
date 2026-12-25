@@ -95,7 +95,7 @@ internal sealed class HandsFreeVoice : IVoice
             {
                 if (phrase.StartedAt >= _pageShownAt)
                 {
-                    _pages.Hear(phrase.Speech, SpeechTiming.Of(phrase, () => _microphone.Now), page);
+                    _pages.Hear(phrase.Speech, SpeechTiming.Of(phrase, () => _microphone.Now), page, phrase.MayBeEcho);
                 }
             }
         }

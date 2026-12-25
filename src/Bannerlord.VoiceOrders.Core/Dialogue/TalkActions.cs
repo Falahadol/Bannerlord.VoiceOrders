@@ -7,6 +7,8 @@ public sealed class TalkActions
 {
     private const string Farewell = " (игрок прощается и уходит)";
     private const string Door = " (игрок просит о разговоре, но не говорит о чём)";
+    private const string OfferOfHelp = " (игрок сам предлагает помочь тебе; если он просит помощи у тебя, это не оно)";
+    private const string OfferOfHelpId = "hero_give_issue";
 
     private readonly IReadOnlyList<TalkOption> _unavailable;
 
@@ -31,6 +33,10 @@ public sealed class TalkActions
         return string.Join("\n", lines);
     }
 
-    private static string Explain(TalkOption option) =>
-        TalkExits.IsFarewell(option) ? Farewell : option.Id == DiscussionDoor.PeacefulDoor ? Door : "";
+    private static string Explain(TalkOption option) => option.Id switch
+    {
+        DiscussionDoor.PeacefulDoor => Door,
+        OfferOfHelpId => OfferOfHelp,
+        _ => TalkExits.IsFarewell(option) ? Farewell : ""
+    };
 }

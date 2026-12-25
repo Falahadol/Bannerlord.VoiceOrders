@@ -288,6 +288,19 @@ public sealed class HandsFreeVoiceTests : IDisposable
     }
 
     [Fact]
+    public void Farewell_page_on_the_map_is_closed_by_voice()
+    {
+        using var conversation = new GameConversation();
+        conversation.ShowOnMap();
+        conversation.ChooseWithoutMissionTick();
+        Say("До свидания.");
+
+        TickUntil(() => conversation.PagesTurned > 0);
+
+        conversation.PagesTurned.Should().Be(1, "the map never clears the mark of a chosen option");
+    }
+
+    [Fact]
     public void Voice_of_the_lord_is_not_an_answer_to_him()
     {
         using var conversation = OfferAnswers();

@@ -35,7 +35,7 @@ public sealed class LordConversationTests
     public void Lord_thinks_and_then_replies()
     {
         Say("Как дела?");
-        _menu.LordLine.Should().Be($"{FirstLine}\n…обдумывает ваши слова");
+        _menu.LordLine.Should().Be("Обдумывает ваши слова…");
 
         Answer(0, "Терпимо.");
 
@@ -95,7 +95,7 @@ public sealed class LordConversationTests
     {
         Say("Как дела?");
         var second = Say("Что нового?");
-        _menu.LordLine.Should().Be($"{FirstLine}\n…обдумывает ваши слова", "the note must not pile up");
+        _menu.LordLine.Should().Be("Обдумывает ваши слова…", "the lord is still thinking");
 
         _requests.TryDequeue(out _);
         Answer(0, "Ничего.");
@@ -205,7 +205,7 @@ public sealed class LordConversationTests
         _conversation.Say("Да.", _menu, Facts, State);
 
         _menu.Chosen.Should().BeEmpty();
-        _menu.LordLine.Should().StartWith("Плен.");
+        _menu.LordLine.Should().Be("Обдумывает ваши слова…", "the question is no longer asked");
     }
 
     [Fact]

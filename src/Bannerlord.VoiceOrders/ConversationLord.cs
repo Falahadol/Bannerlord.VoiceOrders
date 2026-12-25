@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using TaleWorlds.CampaignSystem;
 
@@ -16,6 +17,8 @@ internal sealed class ConversationLord : IConversationLord
             { IsLord: true } lord => LordFactsReader.Read(lord),
             var commoner => CommonerFactsReader.Read(commoner)
         };
+
+    public IReadOnlyList<string> ReadNames() => NamesInTalk.Of(Hero.OneToOneConversationHero);
 
     public LordState ReadState() =>
         Hero.OneToOneConversationHero is { } hero ? LordFactsReader.ReadState(hero) : CommonerFactsReader.ReadState(ConversationPartner.Party);

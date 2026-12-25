@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public interface IConversationLord
@@ -7,6 +9,8 @@ public interface IConversationLord
     ITalkMenu? FindMenu();
 
     LordFacts ReadFacts();
+
+    IReadOnlyList<string> ReadNames();
 
     LordState ReadState();
 

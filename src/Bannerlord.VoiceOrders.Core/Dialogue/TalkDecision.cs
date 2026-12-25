@@ -18,8 +18,8 @@ public sealed class TalkDecision
     private const int GreatestMood = 2;
     private const int MaxAsksLength = 200;
     private const int MinReplyLength = 2;
-    private const int MaxReplyLength = 200;
-    private const int ComfortableReplyLength = 140;
+    private const int MaxReplyLength = 130;
+    private const int ComfortableReplyLength = 100;
 
     private static readonly TalkDecision ToSomeoneElse = new(false, null, "", 0);
 

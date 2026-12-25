@@ -7,6 +7,8 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public sealed class TalkQuestion
 {
+    private const string Invitation = " (игрок зовёт тебя с собой: он не прощается и помощи не предлагает)";
+
     private readonly string _brief;
     private readonly string _lastMeeting;
     private readonly string _history;
@@ -46,5 +48,5 @@ public sealed class TalkQuestion
     public string Describe() =>
         string.Join(
             "\n\n",
-            new[] { _brief, _lastMeeting, _history, _found, _state, Actions.Describe(), $"Фраза игрока: «{Phrase}»" }.Where(part => part.Length > 0));
+            new[] { _brief, _lastMeeting, _history, _found, _state, Actions.Describe(), $"Фраза игрока: «{Phrase}»{(TalkWords.InvitesAlong(Phrase) ? Invitation : "")}" }.Where(part => part.Length > 0));
 }

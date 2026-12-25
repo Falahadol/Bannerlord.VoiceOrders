@@ -22,7 +22,17 @@ public sealed class LordBriefTests
             RealmLeader = "Ингальтер",
             Personality = new Dictionary<PersonalityTrait, int> { [PersonalityTrait.Valor] = 2, [PersonalityTrait.Honor] = 0, [PersonalityTrait.Generosity] = -1 },
             ClanLands = new[] { "Саргот" },
-            Family = new[] { "жена Лизенна", "сын Тибо" },
+            Manner = SpeechManner.Ironic,
+            View = PoliticalView.Authoritarian,
+            Story = "Дертерт — нынешний король Вландии.",
+            Family = new[]
+            {
+                new Relative { Kinship = "жена", Name = "Лизенна", IsFemale = true, Age = 40, Place = "Саргот" },
+                new Relative { Kinship = "сын", Name = "Тибо", Age = 21, Spouse = "Ида", IsPrisoner = true, Place = "Омор" },
+                new Relative { Kinship = "дочь", Name = "Арда", IsFemale = true, Age = 20, Clan = "Вороны", Spouse = "Игрок" },
+                new Relative { Kinship = "зять", Name = "Игрок", IsPlayer = true },
+                new Relative { Kinship = "отец", Name = "Моринг", IsDead = true, Age = 70 }
+            },
             Date = "лето, 12-й день, 1087 год, день",
             NearSettlement = "Оритан",
             HeadingTo = "Саргот",
@@ -33,14 +43,24 @@ public sealed class LordBriefTests
         LordBrief.Describe(lord).Should().Be(string.Join(
             "\n",
             "О тебе: Дертерт, мужчина, возраст сорок шесть, народ: Вландия, клан: дей Меройк (ты его глава), королевство: Вландия.",
-            "Твой нрав: не робеешь (очень), жалеешь каждую монету.",
+            "Твой нрав: не робеешь ни перед кем, любишь риск, жалеешь каждую монету.",
+            "Ты говоришь: с насмешкой, любишь поддеть собеседника.",
+            "Ты считаешь: правитель должен быть сильным, а кланы — слушаться.",
+            "Что о тебе рассказывают: Дертерт — нынешний король Вландии.",
             "Твой правитель: Ингальтер.",
             "Земли твоего клана: Саргот.",
-            "Твоя семья: жена Лизенна, сын Тибо.",
             "Сейчас: лето, 12-й день, 1087 год, день.",
             "Ты в поле, рядом Оритан, путь держишь в Саргот.",
             "Собеседник: Игрок, клан: Вороны, ранг 2.",
             "Вы знакомы.",
+            "Твоя родня:",
+            "- жена Лизенна, возраст сорок, сейчас здесь: Саргот",
+            "- сын Тибо, возраст двадцать один, жена: Ида, сейчас в плену",
+            "- дочь Арда, возраст двадцать, муж: Игрок, клан: Вороны",
+            "- зять Игрок, это твой собеседник",
+            "- отец Моринг, умер",
+            "У тебя нет: братьев, сестёр.",
+            "О своей матери ты говорить не любишь: не называй имени и не объясняй.",
             "Новости:",
             "- 5 дн. назад: Тибо взят в плен."));
     }
@@ -143,7 +163,15 @@ public sealed class LordBriefTests
         var brief = LordBrief.Describe(new LordFacts { Name = "Дертерт", InSettlement = "Саргот", HeadingTo = "Саргот" });
 
         brief.Should().Contain("Ты в поселении Саргот.");
-        brief.Should().NotContain("Новости").And.NotContain("Характер").And.NotContain("правитель").And.NotContain("семья");
+        brief.Should().NotContain("Новости").And.NotContain("Характер").And.NotContain("правитель").And.NotContain("родня");
+    }
+
+    [Fact]
+    public void Distant_relatives_of_a_big_family_are_not_listed()
+    {
+        var family = Enumerable.Range(1, 20).Select(number => new Relative { Kinship = "племянник", Name = $"Имя{number}" }).ToList();
+
+        LordBrief.Describe(new LordFacts { Family = family }).Should().Contain("Имя16").And.NotContain("Имя17").And.Contain("есть и другая родня");
     }
 
     [Fact]

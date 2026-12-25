@@ -78,6 +78,8 @@ internal sealed class GameConversation : IDisposable
 
     public void CoverWithAnotherLayer() => Focus(("EscapeMenu", Internals.CreateWithoutEngine<MissionConversationVM>()));
 
+    public void ChooseWithoutMissionTick() => _screen.With("<SelectedAnOptionOrLinkThisFrame>k__BackingField", true);
+
     public void End() => _manager.With("IsConversationInProgress", false);
 
     public void Dispose()
