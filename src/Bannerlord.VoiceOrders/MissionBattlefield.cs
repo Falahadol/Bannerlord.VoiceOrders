@@ -16,6 +16,7 @@ internal sealed class MissionBattlefield : IBattlefield
     private const float MaxSightDistance = 1000;
     private const float SightThickness = 0.3f;
     private const float FacingPointDistance = 100;
+    private const int UsualTroops = 4;
 
     private readonly Mission _mission;
     private readonly Dictionary<Formation, FormationTroop> _troops = new();
@@ -168,6 +169,10 @@ internal sealed class MissionBattlefield : IBattlefield
         foreach (var troop in troops.Cast<FormationTroop>())
         {
             troop.Obey(order);
+            if (order is OrderType.ArrangementLine or OrderType.ArrangementCloseOrder or OrderType.ArrangementLoose or OrderType.ArrangementCircular or OrderType.ArrangementSchiltron or OrderType.ArrangementVee or OrderType.ArrangementColumn or OrderType.ArrangementScatter)
+            {
+                troop.Straighten();
+            }
         }
 
         if (order is not (OrderType.FireAtWill or OrderType.HoldFire or OrderType.Charge or OrderType.ChargeWithTarget or OrderType.Retreat or OrderType.AIControlOn))
@@ -220,6 +225,17 @@ internal sealed class MissionBattlefield : IBattlefield
             return;
         }
 
+        if (order.IsArc())
+        {
+            Issue(troops, OrderKind.ArrangementLine);
+            foreach (var troop in troops.Cast<FormationTroop>())
+            {
+                troop.Bend(Arc.Of(order));
+            }
+
+            return;
+        }
+
         if (order == OrderKind.FollowMe)
         {
             Command(troops, true, orders => orders.SetOrderWithAgent(OrderType.FollowMe, _mission.MainAgent));
@@ -229,6 +245,61 @@ internal sealed class MissionBattlefield : IBattlefield
         Notice(troops, ToGame(order));
         Command(troops, true, orders => orders.SetOrder(ToGame(order)));
     }
+
+    public ITroop? SeparateRightHalf(ITroop troop)
+    {
+        var formation = FormationOf(troop);
+        var free = _mission.PlayerTeam.FormationsIncludingEmpty
+            .Where(other => other.CountOfUnits == 0)
+            .OrderBy(other => other.Index < UsualTroops)
+            .ThenBy(other => other.Index)
+            .FirstOrDefault();
+        var men = MenOf(formation);
+        var toTheRight = formation.Direction.RightVec();
+        var leaving = men
+            .Where(man => man != _mission.MainAgent && man != formation.Captain)
+            .OrderByDescending(man => man.Position.AsVec2.DotProduct(toTheRight))
+            .Take(men.Count / 2)
+            .ToList();
+        if (free is null || leaving.Count == 0)
+        {
+            return null;
+        }
+
+        Transfer(troop, free, leaving, men);
+        if (free.PlayerOwner != formation.PlayerOwner)
+        {
+            free.PlayerOwner = formation.PlayerOwner;
+        }
+
+        formation.ForceCalculateCaches();
+        free.ForceCalculateCaches();
+        var separated = TroopOf(free);
+        separated.TakeAfter((FormationTroop)troop);
+        return separated;
+    }
+
+    public void Unite(ITroop troop, IReadOnlyList<ITroop> others)
+    {
+        var formation = FormationOf(troop);
+        foreach (var other in others)
+        {
+            var men = MenOf(FormationOf(other));
+            Transfer(other, formation, men, men);
+        }
+
+        formation.ForceCalculateCaches();
+    }
+
+    private static List<Agent> MenOf(Formation formation)
+    {
+        var men = new List<Agent>();
+        formation.ApplyActionOnEachUnit(men.Add);
+        return men;
+    }
+
+    private void Transfer(ITroop from, Formation to, IReadOnlyCollection<Agent> leaving, IEnumerable<Agent> everyone) =>
+        Command([from], false, orders => orders.TransferUnitWithPriorityFunction(to, leaving.Count, false, false, false, false, false, false, false, everyone.Except(leaving).ToList()));
 
     private void FireByCommand(IReadOnlyList<ITroop> troops, OrderKind order)
     {

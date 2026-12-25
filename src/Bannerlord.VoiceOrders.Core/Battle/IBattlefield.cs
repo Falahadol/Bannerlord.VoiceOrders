@@ -26,4 +26,8 @@ public interface IBattlefield
     void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target);
 
     void Issue(IReadOnlyList<ITroop> troops, OrderKind order);
+
+    ITroop? SeparateRightHalf(ITroop troop);
+
+    void Unite(ITroop troop, IReadOnlyList<ITroop> others);
 }

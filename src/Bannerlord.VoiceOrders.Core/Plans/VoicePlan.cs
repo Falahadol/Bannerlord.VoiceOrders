@@ -57,6 +57,9 @@ public sealed class GroupPlan
     [JsonProperty("except", NullValueHandling = NullValueHandling.Ignore)]
     public IReadOnlyList<FormationKind> Except { get; private set; } = [];
 
+    [JsonProperty("part")]
+    public Half? Part { get; private set; }
+
     [JsonProperty("crewOf")]
     public PlanObject? CrewOf { get; private set; }
 
@@ -64,6 +67,13 @@ public sealed class GroupPlan
     public IReadOnlyList<PlanStep> Steps { get; private set; } = [];
 
     internal static GroupPlan Of(IReadOnlyList<FormationKind> formations, params PlanStep[] steps) => new() { Formations = formations, Steps = steps };
+
+    internal static GroupPlan OfHalf(IReadOnlyList<FormationKind> formations, Half part, params PlanStep[] steps)
+    {
+        var plan = Of(formations, steps);
+        plan.Part = part;
+        return plan;
+    }
 
     internal static GroupPlan OfCrew(PlanObject siegeObject, PlanStep step)
     {
@@ -94,6 +104,8 @@ public sealed class GroupPlan
     }
 
     internal void Follow(IReadOnlyList<PlanStep> steps) => Steps = steps;
+
+    internal void NameHalf(Half part) => Part = part;
 
     internal void NameNobody()
     {
@@ -139,6 +151,14 @@ public sealed class PlanStep
     internal static PlanStep ChargeAt(FormationKind enemy) => new() { Order = OrderKind.Charge, Target = enemy == FormationKind.All ? null : PlanTarget.OfEnemy(enemy) };
 
     internal void FallBackInstead() => Order = OrderKind.FallBack;
+
+    internal void ShootInstead(OrderKind manner) => Order = manner;
+
+    internal void StandInstead()
+    {
+        Order = OrderKind.StandYourGround;
+        Target = null;
+    }
 
     internal void TakeAimInstead(PlanTarget? target)
     {

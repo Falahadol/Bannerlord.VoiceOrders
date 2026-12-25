@@ -38,7 +38,13 @@ public enum OrderKind
     Surround,
     TakeAim,
     Volley,
-    FireInVolleys
+    FireInVolleys,
+    ArrangementArc,
+    ArrangementWideArc,
+    ArrangementConvexArc,
+    Split,
+    Unite,
+    Skirmish
 }
 
 public enum FormationKind
@@ -85,7 +91,14 @@ public enum Approach
     Front,
     Left,
     Right,
-    Rear
+    Rear,
+    Through
+}
+
+public enum Half
+{
+    Left,
+    Right
 }
 
 public enum SiegeObjectKind

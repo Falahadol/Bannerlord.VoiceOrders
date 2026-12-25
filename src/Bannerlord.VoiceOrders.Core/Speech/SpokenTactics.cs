@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -7,9 +8,15 @@ namespace Bannerlord.VoiceOrders.Core.Speech;
 
 internal static class SpokenTactics
 {
-    private static readonly Regex Pincers = new(@"\bклещ|\b(?:с|со) (?:двух|обеих|обоих) (?:сторон|боков|флангов)", RegexOptions.CultureInvariant);
+    private static readonly Regex Pincers = new(@"\bкле(?:щ|шн)|\b(?:с|со) (?:двух|обеих|обоих) (?:сторон|боков|флангов)", RegexOptions.CultureInvariant);
     private static readonly Regex OnCommand = new(@"\bпо мо(?:ей|ему) (?:команде|знаку|сигналу|приказу)", RegexOptions.CultureInvariant);
     private static readonly Regex VolleyOnCommand = new(@"\b(?:залп\w*|пли),? по мо(?:ей|ему) (?:команде|знаку|сигналу|приказу)|\b(?:при)?готов\w* (?:дать |к )?залп", RegexOptions.CultureInvariant);
+    private static readonly Regex OneVolley = new(@"\bзалп(?:ом)?\b", RegexOptions.CultureInvariant);
+    private static readonly Regex ManyVolleys = new(@"\bзалпами\b", RegexOptions.CultureInvariant);
+    private static readonly Regex FireBeforeVolley = new(@"\bогонь\b|\bстреля", RegexOptions.CultureInvariant);
+    private static readonly Regex Story = new(@"^(?:а |но |ну )?(?:в прошлый раз|в прошлом бою|в тот раз|вчера|помнишь|помню)\b", RegexOptions.CultureInvariant);
+    private static readonly Regex WithoutStopping = new(@"\bне (?:останавлива|задержива|ввязыва|вступа)\w*|\b(?:скач|скак|беж|бег|нес|мч|идит|ид)\w* дальше", RegexOptions.CultureInvariant);
+    private static readonly Regex TheSameWayBack = new(@"\bобратно\b|\bтем же путем\b", RegexOptions.CultureInvariant);
     private static readonly Regex FromTheRight = new("справа.*слева", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
     private static readonly Regex RetreatBehindOwnTroopOnApproach = new(@"\b(?:отойд|отход|отступ)\w* (?:за|к) \w+,? (?:если|когда|как только) .*(?:метр|шаг)\w*$", RegexOptions.CultureInvariant);
@@ -17,6 +24,11 @@ internal static class SpokenTactics
     public static VoicePlan Read(VoicePlan plan, string phrase)
     {
         var said = SpokenText.Normalize(phrase);
+        if (Story.IsMatch(said))
+        {
+            return VoicePlan.Of(Array.Empty<GroupPlan>());
+        }
+
         if (plan.Groups.Any(IsToldToProtectItself))
         {
             plan = VoicePlan.Of(plan.Groups.Select(group => IsToldToProtectItself(group) ? GroupPlan.Of([FormationKind.All], group.Steps[0]) : group).ToList());
@@ -37,15 +49,23 @@ internal static class SpokenTactics
             }
         }
 
+        ShootInVolleys(plan.Groups.SelectMany(group => group.Steps).ToList(), said);
         if (RetreatBehindOwnTroopOnApproach.IsMatch(said) && plan.Groups.LastOrDefault() is { } retreating)
         {
             retreating.Follow(WithOneRetreat(retreating.Steps));
         }
 
+        foreach (var group in plan.Groups)
+        {
+            group.Follow(AfterBreakingThrough(group.Steps, said));
+            AttackWhomTheyGoRound(group.Steps);
+        }
+
         RescueInsteadOfAttackingTheSameKind(plan.Groups);
         CoverTheRetreat(plan.Groups);
         AttackWhereThePlayerStops(plan.Groups);
-        return Pincers.IsMatch(said) ? InPincers(plan, FromTheRight.IsMatch(said)) : plan;
+        plan = SpokenHalves.Read(plan, said);
+        return Pincers.IsMatch(said) && plan.Groups.All(group => group.Part is null) ? InPincers(plan, FromTheRight.IsMatch(said)) : plan;
     }
 
     private static bool IsToldToProtectItself(GroupPlan group) =>
@@ -62,6 +82,55 @@ internal static class SpokenTactics
 
         behind.WaitForThe(wait);
         return steps.Take(steps.Count - 1).ToList();
+    }
+
+    private static void ShootInVolleys(IReadOnlyList<PlanStep> steps, string said)
+    {
+        if (ManyVolleys.IsMatch(said))
+        {
+            foreach (var step in steps.Where(step => step.Order == OrderKind.Volley))
+            {
+                step.ShootInstead(OrderKind.FireInVolleys);
+            }
+        }
+        else if (OneVolley.IsMatch(said) && !steps.Any(step => step.Order.IsAboutVolleys()) && steps.LastOrDefault(step => step.Order == OrderKind.FireAtWill) is { } shot)
+        {
+            shot.ShootInstead(OrderKind.Volley);
+        }
+
+        foreach (var (early, volley) in steps.Zip(steps.Skip(1), (early, volley) => (early, volley)))
+        {
+            if (early is { Order: OrderKind.FireAtWill, WaitFor: null } && volley is { Order: OrderKind.Volley, WaitFor: not null } && !FireBeforeVolley.IsMatch(said))
+            {
+                early.ShootInstead(OrderKind.HoldFire);
+            }
+        }
+    }
+
+    private static void AttackWhomTheyGoRound(IReadOnlyList<PlanStep> steps)
+    {
+        foreach (var (way, attack) in steps.Zip(steps.Skip(1), (way, attack) => (way, attack)))
+        {
+            if (way is { Order: OrderKind.MoveTo, Approach: Approach.Left or Approach.Right or Approach.Rear, Target: { Side: TargetSide.Enemy, Formation: not FormationKind.All } enemy } && attack is { Order: OrderKind.Charge, Target: null })
+            {
+                attack.GoAgainst(enemy.Formation);
+            }
+        }
+    }
+
+    private static IReadOnlyList<PlanStep> AfterBreakingThrough(IReadOnlyList<PlanStep> steps, string said)
+    {
+        if (steps.Count < 2 || steps[steps.Count - 2] is not { Approach: Approach.Through, Target: { Side: TargetSide.Enemy } enemy } || steps[steps.Count - 1] is not { WaitFor: null } last)
+        {
+            return steps;
+        }
+
+        return last.Order switch
+        {
+            OrderKind.Charge when WithoutStopping.IsMatch(said) => steps.Take(steps.Count - 1).ToList(),
+            OrderKind.FallBack when TheSameWayBack.IsMatch(said) => steps.Take(steps.Count - 1).Append(PlanStep.Around(enemy.Formation, Approach.Through)).ToList(),
+            _ => steps
+        };
     }
 
     private static void RescueInsteadOfAttackingTheSameKind(IReadOnlyList<GroupPlan> groups)
@@ -81,8 +150,15 @@ internal static class SpokenTactics
         var together = attacking.Where(group => group.Formations.Count > 1).ToList();
         var pincers = together.Count == 1 ? together : attacking;
         var attackers = Attackers(pincers);
-        return attackers.Count > 1 ? VoicePlan.Of(plan.Groups.Except(pincers).Concat(FromBothFlanks(attackers, startsFromTheRight)).ToList()) : plan;
+        var closing = attackers.Count == 1 ? HalvesFromBothFlanks(attackers[0]) : FromBothFlanks(attackers, startsFromTheRight);
+        return attackers.Count > 0 ? VoicePlan.Of(plan.Groups.Except(pincers).Concat(closing).ToList()) : plan;
     }
+
+    private static IReadOnlyList<GroupPlan> HalvesFromBothFlanks((FormationKind Formation, FormationKind Enemy) attacker) =>
+    [
+        GroupPlan.OfHalf([attacker.Formation], Half.Left, PlanStep.Around(attacker.Enemy, Approach.Left), PlanStep.ChargeAt(attacker.Enemy)),
+        GroupPlan.OfHalf([attacker.Formation], Half.Right, PlanStep.Around(attacker.Enemy, Approach.Right), PlanStep.ChargeAt(attacker.Enemy))
+    ];
 
     private static void AttackWhereThePlayerStops(IReadOnlyList<GroupPlan> groups)
     {
@@ -103,8 +179,9 @@ internal static class SpokenTactics
         foreach (var (first, second) in groups.Zip(groups.Skip(1), (first, second) => (first, second)))
         {
             if (first is { Formations.Count: 1, Steps.Count: 1 } && first.Steps[0] is { Order: OrderKind.FallBack, WaitFor: null }
-                && second.Steps.Count == 2 && second.Steps[0].Order == OrderKind.StandYourGround && second.Steps[1] is { Order: OrderKind.FallBack, WaitFor: null } retreat)
+                && second.Steps.Count == 2 && second.Steps[0] is { Order: OrderKind.StandYourGround } or { Order: OrderKind.Protect, Target: { Side: TargetSide.Own, Formation: FormationKind.All } } && second.Steps[1] is { Order: OrderKind.FallBack, WaitFor: null } retreat)
             {
+                second.Steps[0].StandInstead();
                 retreat.WaitForArrivalOf(first.Formations[0]);
             }
         }
@@ -112,7 +189,7 @@ internal static class SpokenTactics
 
     private static IReadOnlyList<PlanStep> AimingInsteadOfFire(IReadOnlyList<PlanStep> steps)
     {
-        var fire = steps.Where(step => step is { WaitFor: null, Order: OrderKind.HoldFire or OrderKind.FireAtWill or OrderKind.TakeAim or OrderKind.Volley }).ToList();
+        var fire = steps.Where(step => step is { WaitFor: null, Order: OrderKind.HoldFire or OrderKind.FireAtWill or OrderKind.TakeAim or OrderKind.Volley or OrderKind.FireInVolleys }).ToList();
         if (fire.Count == 0)
         {
             return steps;
