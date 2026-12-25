@@ -17,4 +17,6 @@ public interface IConversationLord
     LordMemory? OpenMemory();
 
     string? TakeOutcome();
+
+    void OnReplied(string reply);
 }

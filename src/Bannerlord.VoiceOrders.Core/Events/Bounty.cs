@@ -45,8 +45,14 @@ public sealed class Bounty
     [JsonProperty("isCustomerKnown")]
     public bool IsCustomerKnown { get; internal set; }
 
-    [JsonProperty("isCaptainPersuadable")]
-    public bool IsCaptainPersuadable { get; internal set; }
+    [JsonProperty("rider")]
+    public string? Rider { get; internal set; }
+
+    [JsonProperty("nextRiderOn")]
+    public double NextRiderOn { get; internal set; }
+
+    [JsonProperty("isHunterPersuadable")]
+    public bool IsHunterPersuadable { get; internal set; }
 
     [JsonProperty("isApologyHeard")]
     public bool IsApologyHeard { get; internal set; }

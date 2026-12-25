@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Events;
 using Helpers;
 using TaleWorlds.CampaignSystem;
@@ -26,15 +27,20 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
     private readonly Random _random;
     private EventBookFolder? _folder;
     private EventBook _book = new();
+    private readonly EventBriefs _briefs;
     private bool _isCaptainInBattle;
 
     public HuntCampaign(CampaignEventWorld world, Random random)
     {
         _world = world;
         _random = random;
+        _briefs = new EventBriefs(this, world);
         Hunters = new HuntersOnMap(() => _book);
+        Squads = new SquadsOnMap(Hunters);
         Hunt = new PlayerHunt(_book, world, random);
         HuntOnPlayer = new HuntOnPlayer(_book, world, Hunters, random);
+        Manhunts = new Manhunts(_book, world, Squads, random);
+        Captains = new CaughtCaptains(_book, world, Hunters, HuntOnPlayer);
     }
 
     public static HuntCampaign? Current { get; private set; }
@@ -43,7 +49,13 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
 
     public HuntOnPlayer HuntOnPlayer { get; private set; }
 
+    public Manhunts Manhunts { get; private set; }
+
+    public CaughtCaptains Captains { get; private set; }
+
     public HuntersOnMap Hunters { get; }
+
+    public SquadsOnMap Squads { get; }
 
     private EventBookFolder Folder => _folder ??= new EventBookFolder(FindFolder(), GameLog.Show);
 
@@ -63,7 +75,7 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
         CampaignEvents.OnBeforeSaveEvent.AddNonSerializedListener(this, () => Folder.StartSaving(_book, _world.Today));
         CampaignEvents.OnSaveOverEvent.AddNonSerializedListener(this, (isSuccessful, saveName) => Folder.FinishSaving(isSuccessful, saveName));
         CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, StartDay);
-        CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, () => Hunters.PassHour(HuntOnPlayer));
+        CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, PassHour);
         CampaignEvents.MapEventStarted.AddNonSerializedListener(this, (_, attacker, defender) => OnBattleStarted(attacker, defender));
         CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, OnPrisonerTaken);
         CampaignEvents.HeroPrisonerReleased.AddNonSerializedListener(this, (prisoner, _, _, detail, _) => OnPrisonerReleased(prisoner, detail));
@@ -80,30 +92,33 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
 
     public string TellReason(Offer offer) => GrudgeWords.Tell(ReasonsOf(offer), _world.IsFemale(offer.Target));
 
-    public string? DescribeTrouble(Hero hero)
+    public string? DescribeTrouble(Hero hero) => _briefs.DescribeTrouble(hero);
+
+    public IReadOnlyList<string> DescribeKnowledge(Hero hero) => _briefs.DescribeKnowledge(hero);
+
+    public IReadOnlyList<string> DescribeTavern() => _briefs.DescribeTavern();
+
+    public void OnReplied(Hero hero, string reply)
     {
-        if (FindOffer(hero) is { } offer)
+        if (Captains.Find(hero.StringId) is { } captain)
         {
-            return $"ты хочешь получить этого человека пленником: {_world.NameOf(offer.Target)}. {GrudgeWords.Remind(ReasonsOf(offer), _world.IsFemale(offer.Target))} Собеседнику можешь предложить эту работу за {offer.Price} динаров, пусть спросит подробнее";
+            if (SpokenName.IsIn(reply, _world.NameOf(captain.Customer)))
+            {
+                Captains.NameCustomer(captain);
+            }
+
+            return;
         }
 
-        if (DescribeBounty(hero) is { } bounty)
+        if (hero.IsLord
+            && HuntOnPlayer.Bounty is { IsRumourHeard: true, IsCustomerKnown: false } bounty
+            && (HuntOnPlayer.IsCustomer(hero.StringId) ? Admission.IsIn(reply) : hero.GetRelationWithPlayer() >= EventBriefs.FriendlyEnough && SpokenName.IsIn(reply, _world.NameOf(bounty.Customer))))
         {
-            return bounty;
+            HuntOnPlayer.LearnCustomer();
         }
-
-        if (Hunt.Contract is not { } contract)
-        {
-            return null;
-        }
-
-        if (Hunt.IsCustomer(hero.StringId))
-        {
-            return $"собеседник взялся привезти тебе пленника: {_world.NameOf(contract.Target)}. Дней осталось: {Math.Max(0, (int)(contract.LastDay - _world.Today))}. {DescribePlaceOf(contract.Target)}";
-        }
-
-        return Hunt.IsHuntedByPlayer(hero.StringId) && contract.IsCustomerNamed ? $"за твою голову платит {_world.NameOf(contract.Customer)}, и ты об этом знаешь" : null;
     }
+
+    public bool IsHunted(string person) => Manhunts.FindByTarget(person) is not null || Hunt.IsHuntedByPlayer(person);
 
     public static string DescribePlaceOf(string person) => CampaignEventWorld.Find(person) switch
     {
@@ -115,7 +130,7 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
     };
 
     public bool IsPersonalEnemy(PartyBase party) =>
-        party is { IsMobile: true, LeaderHero: { } leader } && party.MobileParty.Army is null && (Hunt.IsHuntedByPlayer(leader.StringId) || IsInFeud(leader));
+        party is { IsMobile: true, LeaderHero: { } leader } && party.MobileParty.Army is null && (Hunt.IsHuntedByPlayer(leader.StringId) || IsInFeud(leader) || IsRiding(leader));
 
     public bool CanAttack(Hero hero) =>
         PlayerEncounter.Current is not null
@@ -142,6 +157,33 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
         return HuntOnPlayer.Bounty?.Captain is { } captain
             ? $"{customer.Name} pays for your head. {_world.NameOf(captain)} is on the way."
             : "The hunters could not be sent.";
+    }
+
+    public string StartTrialRide()
+    {
+        if (HuntOnPlayer.Bounty is not { } bounty)
+        {
+            return "Start voiceorders.bounty first.";
+        }
+
+        bounty = HuntOnPlayer.Calm();
+        return HuntOnPlayer.SendRiderNow() is { } rider
+            ? $"{_world.NameOf(rider)} rides after you. {_world.NameOf(bounty.Customer)} pays."
+            : "No lord nearby is ready to ride: he must be neutral, close and about as strong as you.";
+    }
+
+    public string StartTrialManhunt(Hero customer, Hero target)
+    {
+        GrudgeWatch.Add(_book.Grudges, customer, target, GrudgeCause.Captivity, "", Grudge.Heavy);
+        return Manhunts.StartNow(customer.StringId, target.StringId) is { Captain: { } captain }
+            ? $"{customer.Name} pays for {target.Name} ({target.LastKnownClosestSettlement?.Name}). {_world.NameOf(captain)} is on the way."
+            : "The squad could not be sent.";
+    }
+
+    public string AllowOrder()
+    {
+        _book.ForgetOrders();
+        return "The tavern keeper will take your order now.";
     }
 
     public string StartTrial(Hero customer, Hero target)
@@ -171,9 +213,11 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
 
     private IReadOnlyList<Grudge> ReasonsOf(Offer offer) => FindReasons(offer.Customer, offer.Target);
 
-    private IReadOnlyList<Grudge> FindReasons(string holder, string offender) => _book.Grudges.Between(holder, offender, _world.Today);
+    public IReadOnlyList<Grudge> FindReasons(string holder, string offender) => _book.Grudges.Between(holder, offender, _world.Today);
 
     private bool IsInFeud(Hero hero) => HuntOnPlayer.IsKnownCustomer(hero.StringId) && !hero.MapFaction.IsAtWarWith(Hero.MainHero.MapFaction);
+
+    private bool IsRiding(Hero hero) => HuntOnPlayer.IsRider(hero.StringId) && !hero.MapFaction.IsAtWarWith(Hero.MainHero.MapFaction);
 
     private bool IsPossibleTarget(Hero customer, string target) => CampaignEventWorld.Find(target) is { } hero && IsPossibleTarget(customer, hero);
 
@@ -188,6 +232,8 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
         _book = book;
         Hunt = new PlayerHunt(book, _world, _random);
         HuntOnPlayer = new HuntOnPlayer(book, _world, Hunters, _random);
+        Manhunts = new Manhunts(book, _world, Squads, _random);
+        Captains = new CaughtCaptains(book, _world, Hunters, HuntOnPlayer);
     }
 
     private void AddLines(CampaignGameStarter starter)
@@ -195,32 +241,23 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
         var lines = new EventLines(starter);
         new ContractTalk(this, _world).AddTo(lines);
         new CaptainTalk(this, _world).AddTo(lines);
+        new RiderTalk(this, _world).AddTo(lines);
+        new SquadTalk(this, _world).AddTo(lines);
+        new OrderTalk(this, _world).AddTo(lines);
+        LordRiders.ReleaseForgotten(HuntOnPlayer.Bounty?.Rider);
     }
 
     private void StartDay()
     {
         Hunt.StartDay();
         HuntOnPlayer.StartDay();
+        Manhunts.StartDay();
     }
 
-    private string? DescribeBounty(Hero hero)
+    private void PassHour()
     {
-        if (HuntOnPlayer.Bounty is not { } bounty)
-        {
-            return null;
-        }
-
-        if (HuntOnPlayer.IsCaptain(hero.StringId))
-        {
-            return $"ты охотник за головами, и тебе платят {bounty.Price} динаров, чтобы привезти собеседника. Платит {_world.NameOf(bounty.Customer)}";
-        }
-
-        if (HuntOnPlayer.IsCustomer(hero.StringId))
-        {
-            return $"ты платишь {bounty.Price} динаров за голову собеседника. {GrudgeWords.RemindOfPlayer(FindReasons(hero.StringId, PlayerHunt.Player), Hero.MainHero.IsFemale)} Сам об этом не заговаривай, но если собеседник обвинит тебя, выбери этот ответ из списка";
-        }
-
-        return hero.IsLord && bounty is { IsRumourHeard: true, IsCustomerKnown: false } ? $"ходит слух, что за голову собеседника назначили {bounty.Price} динаров. Спросит, кто платит, выбери этот ответ из списка" : null;
+        Hunters.PassHour(HuntOnPlayer, Captains);
+        Squads.PassHour(Manhunts);
     }
 
     private void OnBattleStarted(PartyBase attacker, PartyBase defender) =>
@@ -234,6 +271,11 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
         {
             HuntOnPlayer.OnPlayerCaptured(captor.LeaderHero?.StringId ?? "");
             return;
+        }
+
+        if (captor.LeaderHero is { } captain)
+        {
+            Manhunts.OnTargetCaptured(captain.StringId, prisoner.StringId);
         }
 
         if (captor == PartyBase.MainParty && Hunt.IsHuntedByPlayer(prisoner.StringId))
@@ -253,6 +295,12 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
             HuntOnPlayer.OnPlayerFree();
         }
 
+        Captains.OnFree(prisoner.StringId);
+        if (detail != EndCaptivityDetail.ReleasedAfterBattle || Manhunts.FindByTarget(prisoner.StringId) is { State: ManhuntState.Held })
+        {
+            Manhunts.OnTargetFree(prisoner.StringId);
+        }
+
         if (!Hunt.IsHuntedByPlayer(prisoner.StringId))
         {
             return;
@@ -270,6 +318,7 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
 
     private void OnBattleEnded(MapEvent battle)
     {
+        EndSquadsBattle(battle);
         if (battle.IsPlayerMapEvent && EndHuntersBattle(battle))
         {
             return;
@@ -292,6 +341,15 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
         }
     }
 
+    private void EndSquadsBattle(MapEvent battle)
+    {
+        var isPlayerWinner = battle.IsPlayerMapEvent && battle.HasWinner && battle.WinningSide == battle.PlayerSide;
+        foreach (var hunt in Manhunts.All.Where(hunt => hunt.Captain is { } id && CampaignEventWorld.Find(id) is { IsAlive: true, PartyBelongedTo: null }).ToList())
+        {
+            Manhunts.OnCaptainBeaten(hunt, isPlayerWinner);
+        }
+    }
+
     private bool EndHuntersBattle(MapEvent battle)
     {
         var isWon = battle.HasWinner && battle.WinningSide == battle.PlayerSide;
@@ -307,13 +365,17 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
             return true;
         }
 
-        if (battle.PartiesOnSide(battle.PlayerSide.GetOppositeSide()).Select(party => GrudgeWatch.FindLord(party.Party)).FirstOrDefault(lord => lord is not null && IsInFeud(lord)) is null)
+        if (battle.PartiesOnSide(battle.PlayerSide.GetOppositeSide()).Select(party => GrudgeWatch.FindLord(party.Party)).FirstOrDefault(lord => lord is not null && (IsInFeud(lord) || IsRiding(lord))) is not { } enemy)
         {
             return false;
         }
 
         TakeInfluenceBack(battle);
-        if (isWon)
+        if (isWon && HuntOnPlayer.IsRider(enemy.StringId))
+        {
+            HuntOnPlayer.OnRiderBeaten();
+        }
+        else if (isWon)
         {
             HuntOnPlayer.OnCustomerBeaten();
         }
@@ -343,6 +405,8 @@ internal sealed class HuntCampaign : CampaignBehaviorBase
         }
 
         HuntOnPlayer.OnDied(victim.StringId);
+        Manhunts.OnDied(victim.StringId);
+        Captains.OnDied(victim.StringId);
         Hunt.Forget(victim.StringId);
     }
 }

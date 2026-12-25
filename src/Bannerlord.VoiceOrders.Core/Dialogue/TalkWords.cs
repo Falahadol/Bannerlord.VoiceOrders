@@ -18,9 +18,6 @@ public static class TalkWords
     private static readonly Regex Invitation = new(
         @"(?<!\w)(?:пойд|пойти|пошли|поед|поехали|отправ|выступ|идем|идите|иди|едем|скач).*(?<!\w)(?:со мной|с нами|вместе)(?!\w)|(?<!\w)(?:со мной|с нами|вместе) (?:пойд|поед|отправ|выступ)",
         RegexOptions.CultureInvariant);
-    private static readonly Regex OwnBounty = new(
-        @"(?<!\w)(?:мо(?:я|ю|ей) голов|наград\w* за меня|за меня (?:\w+ )?наград|(?:заказал\w*|заказыва\w*|оплатил\w*) меня|меня (?:\w+ )?(?:заказал|заказыва|оплатил)|за мной (?:\w+ )?(?:охот|гоня)|охот\w* за мной|(?:послал|подослал|нанял|отправил|прислал)\w* (?:\w+ ){0,3}охотник|охотник\w* (?:\w+ ){0,2}(?:послал|подослал|нанял|отправил|прислал))",
-        RegexOptions.CultureInvariant);
     private static readonly Regex OnlyThanks = OnlyWords(Thanks);
     private static readonly Regex OnlyReturn = OnlyWords(Return);
     private static readonly Regex OnlyNext = OnlyWords($"{Thanks}|{Return}|{Next}|{Farewell}");
@@ -33,8 +30,6 @@ public static class TalkWords
     public static bool AsksForDiscussion(string phrase) => Matches(OnlyDiscussion, phrase);
 
     public static bool InvitesAlong(string phrase) => Invitation.IsMatch(SpokenText.Normalize(phrase));
-
-    public static bool AsksAboutOwnBounty(string phrase) => OwnBounty.IsMatch(SpokenText.Normalize(phrase));
 
     public static bool OnlyTurnsThePage(string phrase) => Matches(OnlyNext, phrase);
 

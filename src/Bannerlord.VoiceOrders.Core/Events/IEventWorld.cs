@@ -22,7 +22,13 @@ public interface IEventWorld
 
     void Pay(string from, int amount);
 
-    void TakeFromPlayer(string to, int amount);
+    void TakeFromPlayer(string? to, int amount);
+
+    void Transfer(string from, string? to, int amount);
+
+    void ChangeRelationBetween(string person, string other, int amount);
+
+    void Mention(string news);
 
     void Remember(string person, string what);
 

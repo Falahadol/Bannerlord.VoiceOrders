@@ -20,12 +20,6 @@ namespace Bannerlord.VoiceOrders.Events;
 internal sealed class HuntersOnMap : IHunters
 {
     private const int NearestVillagesToSkip = 20;
-    private const int VillagesToChooseFrom = 10;
-    private const int LeastMen = 8;
-    private const int GreatestMen = 250;
-    private const int YoungestCaptain = 28;
-    private const int OldestCaptain = 46;
-    private const int Purse = 300;
     private const int HoursOfTruce = 72;
     private const float NearCustomer = 4f;
     private const float LongestRoadInDays = 3f;
@@ -38,6 +32,8 @@ internal sealed class HuntersOnMap : IHunters
         !PlayerCaptivity.IsCaptive
         && MobileParty.MainParty is { Army: null, BesiegedSettlement: null, MapEvent: null, IsCurrentlyAtSea: false }
         && MobileParty.MainParty.CurrentSettlement?.SiegeEvent is null;
+
+    public bool IsPlayerFree => Clan.PlayerClan.Kingdom is null;
 
     public int PlayerCharm => Hero.MainHero.GetSkillValue(DefaultSkills.Charm);
 
@@ -54,31 +50,39 @@ internal sealed class HuntersOnMap : IHunters
 
     public string? Send(string customer, double strength)
     {
-        if (CampaignEventWorld.Find(customer) is not { IsPrisoner: false, Culture.DefaultPartyTemplate: { } template } lord
-            || FindClan(lord) is not { } clan
-            || FindStart() is not { } start)
+        if (CampaignEventWorld.Find(customer) is not { IsPrisoner: false } lord || HunterSquad.Gather(lord, MobileParty.MainParty, strength, NearestVillagesToSkip) is not { } captain)
         {
             return null;
         }
 
-        var best = template.Stacks.Select(stack => stack.Character).OrderByDescending(troop => troop.Level).First();
-        var captain = HeroCreator.CreateSpecialHero(best, start, clan, null, MBRandom.RandomInt(YoungestCaptain, OldestCaptain));
-        captain.SetNewOccupation(Occupation.Special);
-        captain.HiddenInEncyclopedia = true;
-        captain.ChangeState(Hero.CharacterStates.Active);
-
-        var name = new TextObject("{=!}{CAPTAIN}: охотники за головами").SetTextVariable("CAPTAIN", captain.Name);
-        var party = CustomPartyComponent.CreateCustomPartyWithTroopRoster(start.GatePosition, 1f, start, name, clan, TroopRoster.CreateDummyTroopRoster(), TroopRoster.CreateDummyTroopRoster(), captain);
-        Fill(party, template, strength);
-        AddHeroToPartyAction.Apply(captain, party, false);
-        party.ChangePartyLeader(captain);
-        party.InitializePartyTrade(Purse);
-        party.SetPartyUsedByQuest(true);
-        party.IgnoreByOtherPartiesTill(CampaignTime.Never);
-        party.Ai.SetDoNotMakeNewDecisions(true);
-        party.Party.SetVisualAsDirty();
-        Chase(party);
+        Chase(captain.PartyBelongedTo);
         return captain.StringId;
+    }
+
+    public string? FindRider(string customer) => LordRiders.Find(customer);
+
+    public void Ride(string lord) => LordRiders.Ride(lord);
+
+    public void StopRiding(string lord) => LordRiders.Stop(lord);
+
+    public static void AfterTalk(Action action)
+    {
+        if (Campaign.Current.ConversationManager.IsConversationInProgress)
+        {
+            Campaign.Current.ConversationManager.ConversationEndOneShot += action;
+        }
+        else
+        {
+            action();
+        }
+    }
+
+    public void Bind(string captain)
+    {
+        if (CampaignEventWorld.Find(captain) is { IsAlive: true } hero)
+        {
+            AfterTalk(() => TakePrisonerAction.Apply(PartyBase.MainParty, hero));
+        }
     }
 
     public void Dismiss(string captain)
@@ -95,24 +99,21 @@ internal sealed class HuntersOnMap : IHunters
 
     public void Kill(string captain)
     {
-        if (CampaignEventWorld.Find(captain) is not { IsAlive: true } hero)
+        if (CampaignEventWorld.Find(captain) is { IsAlive: true } hero)
         {
-            return;
-        }
-
-        if (Campaign.Current.ConversationManager.IsConversationInProgress)
-        {
-            Campaign.Current.ConversationManager.ConversationEndOneShot += () => KillCharacterAction.ApplyByMurder(hero, Hero.MainHero);
-        }
-        else
-        {
-            KillCharacterAction.ApplyByMurder(hero, Hero.MainHero);
+            AfterTalk(() => KillCharacterAction.ApplyByMurder(hero, Hero.MainHero));
         }
     }
 
-    public void PassHour(HuntOnPlayer hunt)
+    public void PassHour(HuntOnPlayer hunt, CaughtCaptains captains)
     {
         RemoveLeaving();
+        TalkToWaiting(captains);
+        if (hunt.Bounty is { Rider: { } rider } && !LordRiders.Lead(rider))
+        {
+            hunt.EndRide();
+        }
+
         if (hunt.Bounty is not { Captain: { } captainId } bounty)
         {
             return;
@@ -126,9 +127,6 @@ internal sealed class HuntersOnMap : IHunters
 
         switch (bounty.State)
         {
-            case BountyState.CaptainBeaten when IsMapQuiet && !PlayerCaptivity.IsCaptive && MobileParty.MainParty.CurrentSettlement is null:
-                TalkTo(captain);
-                break;
             case BountyState.Chasing when captain.PartyBelongedTo is not { IsActive: true }:
                 hunt.OnCaptainLost();
                 Dismiss(captainId);
@@ -139,6 +137,23 @@ internal sealed class HuntersOnMap : IHunters
             case BountyState.PlayerCaptured:
                 BringToCustomer(hunt, bounty, captain);
                 break;
+        }
+    }
+
+    private static void TalkToWaiting(CaughtCaptains captains)
+    {
+        if (captains.Waiting is not { } waiting || !IsMapQuiet || PlayerCaptivity.IsCaptive || MobileParty.MainParty.CurrentSettlement is not null)
+        {
+            return;
+        }
+
+        if (CampaignEventWorld.Find(waiting.Person) is { IsAlive: true } captain)
+        {
+            TalkTo(captain);
+        }
+        else
+        {
+            captains.OnDied(waiting.Person);
         }
     }
 
@@ -177,14 +192,11 @@ internal sealed class HuntersOnMap : IHunters
     {
         if (!IsPlayerReachable || MobileParty.MainParty.CurrentSettlement is not null)
         {
-            if (party.DefaultBehavior != AiBehavior.PatrolAroundPoint)
-            {
-                party.SetMovePatrolAroundSettlement(party.HomeSettlement, MobileParty.NavigationType.Default, false);
-            }
+            HunterSquad.Patrol(party, party.HomeSettlement);
         }
-        else if (party.TargetParty != MobileParty.MainParty)
+        else
         {
-            party.SetMoveEngageParty(MobileParty.MainParty, MobileParty.NavigationType.Default);
+            HunterSquad.Engage(party, MobileParty.MainParty);
         }
     }
 
@@ -214,30 +226,12 @@ internal sealed class HuntersOnMap : IHunters
                 DestroyPartyAction.Apply(null, party);
             }
 
+            if (captain.IsPrisoner)
+            {
+                EndCaptivityAction.ApplyByReleasedByChoice(captain, Hero.MainHero);
+            }
+
             KillCharacterAction.ApplyByRemove(captain);
         }
-    }
-
-    private static void Fill(MobileParty party, PartyTemplateObject template, double strength)
-    {
-        var men = Math.Max(LeastMen, MobileParty.MainParty.MemberRoster.TotalHealthyCount);
-        MobilePartyHelper.FillPartyManuallyAfterCreation(party, template, men);
-        var wanted = MobileParty.MainParty.Party.CalculateCurrentStrength() * strength;
-        var needed = (int)Math.Round(men * wanted / Math.Max(1, party.Party.CalculateCurrentStrength()));
-        MobilePartyHelper.FillPartyManuallyAfterCreation(party, template, Math.Max(LeastMen, Math.Min(GreatestMen, needed)));
-    }
-
-    private static Clan? FindClan(Hero customer) =>
-        Clan.BanditFactions.Where(clan => !clan.IsEliminated).OrderByDescending(clan => clan.Culture == customer.Culture).FirstOrDefault();
-
-    private static Settlement? FindStart()
-    {
-        var villages = Settlement.All
-            .Where(settlement => settlement.IsVillage)
-            .OrderBy(village => village.GatePosition.DistanceSquared(MobileParty.MainParty.Position))
-            .Skip(NearestVillagesToSkip)
-            .Take(VillagesToChooseFrom)
-            .ToList();
-        return villages.Count == 0 ? null : villages[MBRandom.RandomInt(villages.Count)];
     }
 }

@@ -20,6 +20,8 @@ internal sealed class FakeEventWorld : IEventWorld
 
     public List<string> Marked { get; } = new();
 
+    public List<(string Person, string Other, int Amount)> Quarrels { get; } = new();
+
     public double Today { get; set; } = 100;
 
     public int PlayerGold => Gold[PlayerHunt.Player];
@@ -40,7 +42,13 @@ internal sealed class FakeEventWorld : IEventWorld
 
     public void Pay(string from, int amount) => Move(from, PlayerHunt.Player, amount);
 
-    public void TakeFromPlayer(string to, int amount) => Move(PlayerHunt.Player, to, amount);
+    public void TakeFromPlayer(string? to, int amount) => Move(PlayerHunt.Player, to ?? "nobody", amount);
+
+    public void Transfer(string from, string? to, int amount) => Move(from, to ?? "nobody", amount);
+
+    public void ChangeRelationBetween(string person, string other, int amount) => Quarrels.Add((person, other, amount));
+
+    public void Mention(string news) => News.Add(news);
 
     public void Remember(string person, string what) => Memories.Add((person, what));
 

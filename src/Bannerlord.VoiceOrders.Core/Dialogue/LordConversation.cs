@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Bannerlord.VoiceOrders.Core.Events;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 
@@ -16,17 +15,19 @@ public sealed class LordConversation
     private readonly TalkInterpreter _interpret;
     private readonly Action<string> _report;
     private readonly MicrophoneMode _microphone;
+    private readonly Action<string>? _onReplied;
     private readonly LordTalk _talk;
     private readonly ProblemReports _problems = new();
     private readonly TalkHistory _history = new();
     private LordMemory? _memory;
     private Request? _request;
 
-    public LordConversation(TalkInterpreter interpret, Action<string> report, MicrophoneMode microphone)
+    public LordConversation(TalkInterpreter interpret, Action<string> report, MicrophoneMode microphone, Action<string>? onReplied = null)
     {
         _interpret = interpret;
         _report = report;
         _microphone = microphone;
+        _onReplied = onReplied;
         _talk = new LordTalk(report, _history.AddOutcome);
     }
 
@@ -126,7 +127,6 @@ public sealed class LordConversation
         return visible.FirstOrDefault(option => words.Length > 0 && SpokenText.Normalize(option.Answer.Text) == words)
             ?? ReadAloud.Find(visible, phrase)
             ?? (TalkWords.AsksForDiscussion(phrase) ? visible.FirstOrDefault(option => option.Id == DiscussionDoor.PeacefulDoor && option.Answer.IsAvailable) : null)
-            ?? (TalkWords.AsksAboutOwnBounty(phrase) ? visible.FirstOrDefault(ContractHints.IsAboutOwnBounty) : null)
             ?? (TalkWords.IsThanks(phrase) || TalkWords.IsReturn(phrase) ? TalkExits.FindWayBack(visible) : null);
     }
 
@@ -201,6 +201,10 @@ public sealed class LordConversation
         request.Record?.Invoke(interpretation.Phrase, Describe(decision), interpretation.QwenTime);
         _history.AddLord(decision.Reply);
         _talk.Follow(decision, request.Menu);
+        if (decision.Reply.Length > 0)
+        {
+            _onReplied?.Invoke(decision.Reply);
+        }
     }
 
     private Request? StopThinking()

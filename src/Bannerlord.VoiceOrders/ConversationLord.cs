@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Events;
 using TaleWorlds.CampaignSystem;
 
 namespace Bannerlord.VoiceOrders;
@@ -26,4 +27,12 @@ internal sealed class ConversationLord : IConversationLord
     public LordMemory? OpenMemory() => Hero.OneToOneConversationHero is { } hero ? LordMeetings.Current?.OpenMemory(hero) : null;
 
     public string? TakeOutcome() => LordMeetings.Current?.TakeOutcome();
+
+    public void OnReplied(string reply)
+    {
+        if (Hero.OneToOneConversationHero is { } hero)
+        {
+            HuntCampaign.Current?.OnReplied(hero, reply);
+        }
+    }
 }

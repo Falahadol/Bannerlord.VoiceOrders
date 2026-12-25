@@ -32,7 +32,7 @@ public sealed class SpokenTalk
         _keyword = keyword;
         _report = report;
         _journal = journal;
-        _conversation = new LordConversation(interpreter.InterpretTalkAsync, report, keyword is null ? MicrophoneMode.PushToTalk : MicrophoneMode.Keyword);
+        _conversation = new LordConversation(interpreter.InterpretTalkAsync, report, keyword is null ? MicrophoneMode.PushToTalk : MicrophoneMode.Keyword, lord.OnReplied);
     }
 
     public bool CanTalk => _menu is { IsOpen: true };

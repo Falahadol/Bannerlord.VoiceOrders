@@ -27,6 +27,8 @@ public sealed class LordFacts
 
     public string? Trouble { get; set; }
 
+    public IReadOnlyList<string> Knowledge { get; set; } = Array.Empty<string>();
+
     public string? Party { get; set; }
 
     public string? CaravanOwner { get; set; }

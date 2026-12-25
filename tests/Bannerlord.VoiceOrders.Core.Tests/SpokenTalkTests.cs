@@ -52,6 +52,7 @@ public sealed class SpokenTalkTests : IDisposable
         Say(talk, "Это снова я.", 3);
         (await Reach(talk, () => _lord.Menu.LordLine == "Опять ты.", 3)).Should().BeTrue();
 
+        _lord.Replies.Should().Equal("Терпимо.", "Опять ты.");
         _models.LastQuestion.Should().Contain("Прошлая встреча с игроком, 3 дн. назад:")
             .And.Contain("Игрок: Дай мне коня.").And.Contain("Ты: Терпимо.").And.Contain("Итог: торг сорвался");
     }
@@ -275,6 +276,10 @@ public sealed class SpokenTalkTests : IDisposable
         public LordMemory? OpenMemory() => Memory;
 
         public string? TakeOutcome() => Outcomes.Count > 0 ? Outcomes.Dequeue() : null;
+
+        public List<string> Replies { get; } = new();
+
+        public void OnReplied(string reply) => Replies.Add(reply);
 
         public ITalkMenu? FindMenu() => Menu.IsOpen ? Menu : null;
 

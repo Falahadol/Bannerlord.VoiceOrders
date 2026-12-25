@@ -19,7 +19,11 @@ public sealed class HuntOnPlayer
     private const int PauseAfterBribe = 30;
     private const int FirstRevealDay = 7;
     private const int LastRevealDay = 30;
+    private const int RideDays = 4;
+    private const int PauseAfterRide = 30;
+    private const int CalmAfterRide = 3;
     private const double DailyChance = 0.1;
+    private const double RiderChance = 0.15;
     private const double FirstStrength = 0.8;
     private const double Growth = 1.15;
     private const double GreatestStrength = 1.3;
@@ -42,6 +46,8 @@ public sealed class HuntOnPlayer
     public double PersuasionChance => Math.Min(0.8, 0.15 + _hunters.PlayerCharm / 400.0);
 
     public bool IsCaptain(string person) => Bounty is { } bounty && bounty.Captain == person;
+
+    public bool IsRider(string person) => Bounty is { } bounty && bounty.Rider == person;
 
     public bool IsCustomer(string person) => Bounty is { } bounty && bounty.Customer == person;
 
@@ -87,6 +93,88 @@ public sealed class HuntOnPlayer
         {
             SendSquad(bounty);
         }
+        else if (bounty.State == BountyState.LordChasing && (_world.Today - bounty.StateSince >= RideDays || !_hunters.IsPlayerFree))
+        {
+            _world.Tell($"{_world.NameOf(bounty.Rider!)} больше не гонится за вами.");
+            EndRide();
+        }
+        else if (IsRiderPossible(bounty) && _random.NextDouble() < RiderChance)
+        {
+            SendRider(bounty);
+        }
+    }
+
+    public Bounty Calm()
+    {
+        var bounty = Bounty!;
+        if (bounty.State == BountyState.Chasing)
+        {
+            LetCaptainGo(bounty, PickPause());
+        }
+
+        bounty.IsRumourHeard = true;
+        return bounty;
+    }
+
+    public string? SendRiderNow()
+    {
+        if (Bounty is { State: BountyState.Quiet } bounty)
+        {
+            SendRider(bounty);
+        }
+
+        return Bounty?.Rider;
+    }
+
+    public void EndRide()
+    {
+        if (Bounty is not { Rider: { } rider } bounty)
+        {
+            return;
+        }
+
+        bounty.Rider = null;
+        bounty.NextRiderOn = _world.Today + PauseAfterRide;
+        bounty.NextSquadOn = Math.Max(bounty.NextSquadOn, _world.Today + CalmAfterRide);
+        Enter(bounty, BountyState.Quiet);
+        _hunters.StopRiding(rider);
+    }
+
+    public void BuyRiderOff()
+    {
+        var bounty = Demand(BountyState.LordChasing);
+        _world.TakeFromPlayer(bounty.Rider, bounty.Price);
+        _world.Remember(bounty.Rider!, $"игрок откупился от тебя: заплатил {bounty.Price}, и ты не стал везти его к заказчику");
+        EndRide();
+    }
+
+    public bool ShameRider(double bonus)
+    {
+        var bounty = Demand(BountyState.LordChasing);
+        if (!bounty.IsHunterPersuadable)
+        {
+            return false;
+        }
+
+        bounty.IsHunterPersuadable = false;
+        if (_random.NextDouble() >= PersuasionChance + bonus)
+        {
+            return false;
+        }
+
+        _world.Remember(bounty.Rider!, "ты гнался за игроком ради награды, но он тебя пристыдил, и ты уехал");
+        EndRide();
+        return true;
+    }
+
+    public void OnRiderBeaten()
+    {
+        if (Bounty is { Rider: { } rider })
+        {
+            _world.Remember(rider, "ты погнался за игроком ради награды, а он тебя разбил");
+            _world.Tell("Лорды услышат об этом бое. Месяц за вами никто из них не поедет.");
+            EndRide();
+        }
     }
 
     public void StartNow(string customer)
@@ -98,9 +186,10 @@ public sealed class HuntOnPlayer
 
     public void LearnCustomer()
     {
-        if (Bounty is { } bounty)
+        if (Bounty is { IsCustomerKnown: false } bounty)
         {
             bounty.IsCustomerKnown = true;
+            _world.Tell($"Теперь вы знаете, кто платит за вашу голову: {_world.NameOf(bounty.Customer)}.");
         }
     }
 
@@ -115,12 +204,12 @@ public sealed class HuntOnPlayer
     public bool PersuadeCaptain()
     {
         var bounty = Demand(BountyState.Chasing);
-        if (!bounty.IsCaptainPersuadable)
+        if (!bounty.IsHunterPersuadable)
         {
             return false;
         }
 
-        bounty.IsCaptainPersuadable = false;
+        bounty.IsHunterPersuadable = false;
         if (_random.NextDouble() >= PersuasionChance)
         {
             return false;
@@ -132,9 +221,11 @@ public sealed class HuntOnPlayer
 
     public void OnCaptainBeaten()
     {
-        if (Bounty is { State: BountyState.Chasing } bounty)
+        if (Bounty is { State: BountyState.Chasing, Captain: { } captain } bounty)
         {
-            Enter(bounty, BountyState.CaptainBeaten);
+            _book.CaughtCaptains.Add(new CaughtCaptain(captain, bounty.Customer, Player, bounty.Price));
+            bounty.Captain = null;
+            Pause(bounty, PickPause());
         }
     }
 
@@ -147,25 +238,21 @@ public sealed class HuntOnPlayer
         }
     }
 
-    public void SpareCaptain()
+    public void MakeFriend(string name)
     {
-        var bounty = Demand(BountyState.CaptainBeaten);
-        bounty.Friend = _world.NameOf(bounty.Captain!);
-        LetCaptainGo(bounty, PickPause());
+        if (Bounty is { } bounty)
+        {
+            bounty.Friend = name;
+        }
     }
 
-    public void KillCaptain()
+    public void PretendDeath()
     {
-        var bounty = Demand(BountyState.CaptainBeaten);
-        var captain = bounty.Captain!;
-        bounty.Captain = null;
-        Pause(bounty, PickPause());
-        _hunters.Kill(captain);
-    }
+        if (Bounty is not { } bounty)
+        {
+            return;
+        }
 
-    public void AgreeOnDeath()
-    {
-        var bounty = Demand(BountyState.CaptainBeaten);
         _book.Secrets.Add(new Secret(SecretKind.PlayerDeath, bounty.Customer, Player, _world.Today + _random.Next(FirstRevealDay, LastRevealDay + 1)));
         _world.Remember(bounty.Customer, "тебе принесли весть, что игрок мёртв, и ты заплатил за это. Пока ты в это веришь");
         Close("Для заказчика вы мертвы. Охота окончена, пока правда не вышла наружу.");
@@ -184,6 +271,12 @@ public sealed class HuntOnPlayer
             Enter(bounty, BountyState.PlayerCaptured);
             _world.Tell($"Вас везут к заказчику: {_world.NameOf(bounty.Customer)}.");
             return true;
+        }
+
+        if (bounty.Rider == captor)
+        {
+            OnPlayerBeatenByRider(bounty);
+            return false;
         }
 
         if (IsKnownCustomer(captor))
@@ -265,6 +358,10 @@ public sealed class HuntOnPlayer
         {
             Close("Тот, кто платил за вашу голову, умер. Охота окончена.");
         }
+        else if (IsRider(person))
+        {
+            EndRide();
+        }
         else if (IsCaptain(person))
         {
             OnCaptainLost();
@@ -327,8 +424,42 @@ public sealed class HuntOnPlayer
 
         bounty.Captain = captain;
         bounty.Squads++;
-        bounty.IsCaptainPersuadable = true;
+        bounty.IsHunterPersuadable = true;
         Enter(bounty, BountyState.Chasing);
+    }
+
+    private bool IsRiderPossible(Bounty bounty) =>
+        bounty is { State: BountyState.Quiet, IsRumourHeard: true }
+        && _world.Today - bounty.StartedOn >= FirstSquadDay
+        && _world.Today >= bounty.NextRiderOn
+        && _hunters is { IsPlayerFree: true, IsPlayerReachable: true }
+        && !IsRecentlyBeaten();
+
+    private void SendRider(Bounty bounty)
+    {
+        if (_hunters.FindRider(bounty.Customer) is not { } rider)
+        {
+            return;
+        }
+
+        bounty.Rider = rider;
+        bounty.IsHunterPersuadable = true;
+        Enter(bounty, BountyState.LordChasing);
+        _hunters.Ride(rider);
+        _world.Remember(rider, $"ты решил взять награду за голову игрока: {bounty.Price}");
+        _world.Tell($"Ходит слух: {_world.NameOf(rider)} хочет получить награду за вашу голову и ищет вас.");
+    }
+
+    private void OnPlayerBeatenByRider(Bounty bounty)
+    {
+        var rider = bounty.Rider!;
+        var taken = Math.Min(bounty.Price / 2, _world.PlayerGold);
+        _world.TakeFromPlayer(rider, taken);
+        _world.Transfer(bounty.Customer, rider, Math.Min(bounty.Price, _world.GoldOf(bounty.Customer)));
+        _world.Remember(rider, $"ты победил игрока и получил награду: {bounty.Price}. С него ты взял {taken}");
+        _world.Remember(bounty.Customer, $"игрока разбили за твои деньги. Победитель: {_world.NameOf(rider)}. Ты отомщён");
+        _book.Grudges.Settle(bounty.Customer, Player);
+        Close($"{_world.NameOf(rider)} забирает {taken} динаров и получает награду. Заказчик доволен, охота окончена.");
     }
 
     private void OnPlayerBeatenByCustomer()
@@ -374,12 +505,18 @@ public sealed class HuntOnPlayer
     private void Close(string news)
     {
         var captain = Bounty?.Captain;
+        var rider = Bounty?.Rider;
         _book.Bounty = null;
         _book.LastBountyEnd = _world.Today;
         _world.Tell(news);
         if (captain is not null)
         {
             _hunters.Dismiss(captain);
+        }
+
+        if (rider is not null)
+        {
+            _hunters.StopRiding(rider);
         }
     }
 

@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Events;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Extensions;
 using TaleWorlds.CampaignSystem.LogEntries;
@@ -23,7 +25,7 @@ internal static class CommonerFactsReader
         facts.Alleys = commoner.OwnedAlleys.Select(alley => LordFactsReader.Text(alley.Name)).ToList();
         facts.GovernorOf = LordFactsReader.TextOrNull(commoner.GovernorOf?.Name);
         facts.SupporterOf = LordFactsReader.TextOrNull(commoner.SupporterOf?.Name);
-        facts.Trouble = LordFactsReader.TextOrNull(commoner.Issue?.Title);
+        facts.Trouble = LordFactsReader.TextOrNull(commoner.Issue?.Title) ?? facts.Trouble;
         AddSurroundings(facts, commoner.CurrentSettlement, commoner.MapFaction);
         return facts;
     }
@@ -39,6 +41,7 @@ internal static class CommonerFactsReader
             Age = (int)agent.Age,
             Culture = LordFactsReader.Text(character.Culture?.Name),
             Trade = party is { IsCaravan: true } ? "ведёшь торговый караван" : OccupationName.Of(character.Occupation),
+            Knowledge = character.Occupation == Occupation.Tavernkeeper ? HuntCampaign.Current?.DescribeTavern() ?? Array.Empty<string>() : Array.Empty<string>(),
             Party = LordFactsReader.TextOrNull(party?.Name),
             CaravanOwner = party is { IsCaravan: true } ? LordFactsReader.TextOrNull(party.Owner?.Name) : null,
             Date = LordFactsReader.ReadDate(CampaignTime.Now),

@@ -22,6 +22,16 @@ public sealed class EventBook
 
     public List<string> Leaving { get; } = new();
 
+    public List<Manhunt> Manhunts { get; } = new();
+
+    public List<CaughtCaptain> CaughtCaptains { get; } = new();
+
+    public List<Tip> Tips { get; } = new();
+
+    public double? LastManhuntDay { get; internal set; }
+
+    public double? LastOrderDay { get; internal set; }
+
     public Dictionary<string, double> Customers { get; } = new();
 
     public List<Offer> Offers { get; } = new();
@@ -29,6 +39,8 @@ public sealed class EventBook
     public List<Secret> Secrets { get; } = new();
 
     public List<Captive> Captives { get; } = new();
+
+    public void ForgetOrders() => LastOrderDay = null;
 
     public string Write() => JsonConvert.SerializeObject(new Page
     {
@@ -40,6 +52,11 @@ public sealed class EventBook
         LastBountyEnd = LastBountyEnd,
         PlayerBeatenOn = PlayerBeatenOn,
         Leaving = Leaving,
+        Manhunts = Manhunts,
+        CaughtCaptains = CaughtCaptains,
+        Tips = Tips,
+        LastManhuntDay = LastManhuntDay,
+        LastOrderDay = LastOrderDay,
         Customers = Customers,
         Offers = Offers,
         Secrets = Secrets,
@@ -57,7 +74,9 @@ public sealed class EventBook
             Mark = page.Mark,
             Bounty = page.Bounty,
             LastBountyEnd = page.LastBountyEnd,
-            PlayerBeatenOn = page.PlayerBeatenOn
+            PlayerBeatenOn = page.PlayerBeatenOn,
+            LastManhuntDay = page.LastManhuntDay,
+            LastOrderDay = page.LastOrderDay
         };
         foreach (var customer in page.Customers)
         {
@@ -65,6 +84,9 @@ public sealed class EventBook
         }
 
         book.Leaving.AddRange(page.Leaving);
+        book.Manhunts.AddRange(page.Manhunts);
+        book.CaughtCaptains.AddRange(page.CaughtCaptains);
+        book.Tips.AddRange(page.Tips);
         book.Offers.AddRange(page.Offers);
         book.Secrets.AddRange(page.Secrets);
         book.Captives.AddRange(page.Captives);
@@ -96,6 +118,21 @@ public sealed class EventBook
 
         [JsonProperty("leaving")]
         public List<string> Leaving { get; set; } = new();
+
+        [JsonProperty("manhunts")]
+        public List<Manhunt> Manhunts { get; set; } = new();
+
+        [JsonProperty("caughtCaptains")]
+        public List<CaughtCaptain> CaughtCaptains { get; set; } = new();
+
+        [JsonProperty("tips")]
+        public List<Tip> Tips { get; set; } = new();
+
+        [JsonProperty("lastManhuntDay")]
+        public double? LastManhuntDay { get; set; }
+
+        [JsonProperty("lastOrderDay")]
+        public double? LastOrderDay { get; set; }
 
         [JsonProperty("customers")]
         public Dictionary<string, double> Customers { get; set; } = new();

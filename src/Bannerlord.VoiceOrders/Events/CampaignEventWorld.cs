@@ -48,7 +48,23 @@ internal sealed class CampaignEventWorld : IEventWorld
 
     public void Pay(string from, int amount) => GiveGoldAction.ApplyBetweenCharacters(Find(from), Hero.MainHero, amount);
 
-    public void TakeFromPlayer(string to, int amount) => GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, Find(to), amount);
+    public void TakeFromPlayer(string? to, int amount) => GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, to is null ? null : Find(to), amount);
+
+    public void Transfer(string from, string? to, int amount) => GiveGoldAction.ApplyBetweenCharacters(Find(from), to is null ? null : Find(to), amount);
+
+    public void ChangeRelationBetween(string person, string other, int amount)
+    {
+        if (Find(person) is { IsAlive: true } hero && Find(other) is { IsAlive: true } second)
+        {
+            ChangeRelationAction.ApplyRelationChangeBetweenHeroes(hero, second, amount, false);
+        }
+    }
+
+    public void Mention(string news)
+    {
+        InformationManager.DisplayMessage(new InformationMessage(news));
+        _record($"events: {news}");
+    }
 
     public void Remember(string person, string what)
     {

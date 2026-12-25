@@ -53,6 +53,7 @@ public static class LordBrief
             Line("Ты управляешь поселением", lord.GovernorOf),
             Line("Ты поддерживаешь клан", lord.SupporterOf),
             Line("Твоя забота сейчас", lord.Trouble),
+            lord.Knowledge.Count > 0 ? $"Ты знаешь:\n- {string.Join("\n- ", lord.Knowledge)}" : "",
             Line("Твой отряд", lord.Party),
             Line("Хозяин твоего каравана", lord.CaravanOwner),
             Line("Твой нрав", DescribePersonality(lord.Personality)),

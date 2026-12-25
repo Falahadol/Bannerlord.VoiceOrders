@@ -22,4 +22,8 @@ internal sealed class FakeLord : IConversationLord
     public LordMemory? OpenMemory() => null;
 
     public string? TakeOutcome() => null;
+
+    public void OnReplied(string reply)
+    {
+    }
 }

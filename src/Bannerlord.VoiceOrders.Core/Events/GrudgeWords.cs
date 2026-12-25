@@ -14,16 +14,20 @@ public static class GrudgeWords
 
     public static string RemindOfPlayer(IEnumerable<Grudge> grudges, bool isPlayerFemale) => Explain(grudges, isPlayerFemale, "твою", "тебя", "твой", "Собеседник");
 
-    public static string Accuse(IEnumerable<Grudge> grudges, bool isOffenderFemale, bool isHolderFemale)
+    public static string Accuse(IEnumerable<Grudge> grudges, bool isOffenderFemale, bool isHolderFemale) => Report(grudges, isOffenderFemale, isHolderFemale, "Ты");
+
+    public static string ReportOnPlayer(IEnumerable<Grudge> grudges, bool isPlayerFemale, bool isHolderFemale) => Report(grudges, isPlayerFemale, isHolderFemale, "Собеседник");
+
+    private static string Report(IEnumerable<Grudge> grudges, bool isOffenderFemale, bool isHolderFemale, string who)
     {
         var holder = isHolderFemale ? "её" : "его";
-        return Explain(grudges, isOffenderFemale, holder, holder, holder, "Ты");
+        return Explain(grudges, isOffenderFemale, holder, holder, holder, who);
     }
 
     private static string Explain(IEnumerable<Grudge> grudges, bool isOffenderFemale, string her, string whom, string his, string who)
     {
         var reasons = grudges.Select(grudge => Explain(grudge, isOffenderFemale, her, whom, his)).Distinct().Take(MaxReasons).ToList();
-        return $"{who} {string.Join(" и ", reasons)}.";
+        return reasons.Count > 0 ? $"{who} {string.Join(" и ", reasons)}." : "";
     }
 
     private static string Explain(Grudge grudge, bool isFemale, string her, string whom, string his) => (grudge.Cause, isFemale) switch

@@ -14,8 +14,6 @@ internal sealed class CaptainTalk
     public const string AudienceState = "vo_audience_answer";
     public const string FeudState = "vo_feud_answer";
 
-    private const int FriendlyEnough = 10;
-
     private readonly HuntCampaign _campaign;
     private readonly CampaignEventWorld _world;
     private bool _isSettled;
@@ -32,6 +30,10 @@ internal sealed class CaptainTalk
 
     private Bounty Bounty => Hunt.Bounty!;
 
+    private CaughtCaptains Captains => _campaign.Captains;
+
+    private CaughtCaptain Caught => FindCaught()!;
+
     private string Customer => _world.NameOf(Bounty.Customer);
 
     public void AddTo(EventLines lines)
@@ -47,6 +49,7 @@ internal sealed class CaptainTalk
     private void AddCaptain(EventLines lines)
     {
         lines.Greet("vo_captain_start", CaptainState, () => IsCaptainIn(BountyState.Chasing), GreetByCaptain);
+        lines.Say("vo_captain_who", CaptainState, CaptainState, "Кто тебя нанял?", null, () => "Имени не скажу. Мне платят и за молчание.");
         lines.Say("vo_captain_fight", CaptainState, EventLines.End, "Хочешь мою голову? Подойди и возьми.", null, () => "Ничего личного. К бою!");
         lines.Say("vo_captain_buy", CaptainState, EventLines.End, "Я заплачу больше. Ты меня не видел.", () => _world.PlayerGold >= Bounty.BuyOffPrice, () =>
         {
@@ -56,7 +59,7 @@ internal sealed class CaptainTalk
             return $"{price} динаров? За такие деньги я и дорогу сюда забуду.";
         });
         lines.Say("vo_captain_poor", CaptainState, CaptainState, "Я заплачу больше. Ты меня не видел.", () => _world.PlayerGold < Bounty.BuyOffPrice, () => $"Мне нужно {Bounty.BuyOffPrice}. Столько у тебя нет, я вижу.");
-        lines.SayAndMaybeEnd("vo_captain_persuade", CaptainState, "Тебе не сказали всей правды. Выслушай меня и уезжай.", () => Bounty.IsCaptainPersuadable, () => _isSettled, () =>
+        lines.SayAndMaybeEnd("vo_captain_persuade", CaptainState, "Тебе не сказали всей правды. Выслушай меня и уезжай.", () => Bounty.IsHunterPersuadable, () => _isSettled, () =>
         {
             _isSettled = Hunt.PersuadeCaptain();
             if (!_isSettled)
@@ -71,22 +74,37 @@ internal sealed class CaptainTalk
 
     private void AddBeaten(EventLines lines)
     {
-        lines.Greet("vo_beaten_start", BeatenState, () => IsCaptainIn(BountyState.CaptainBeaten), () => $"Твоя взяла. Мои люди разбежались, меч у тебя. Платил мне {Customer}. Что теперь?");
-        lines.Say("vo_beaten_dead", BeatenState, EventLines.End, "Скажи заказчику, что я в могиле.", null, () =>
+        lines.Greet("vo_beaten_start", BeatenState, () => FindCaught() is not null, () => Caught.IsBound ? "Опять ты. Верёвки жмут, а в остальном терпимо. Чего тебе?" : "Твоя взяла. Мои люди разбежались, меч у тебя. Что теперь?");
+        lines.Say("vo_beaten_who", BeatenState, BeatenState, "Кто тебя нанял?", null, () =>
         {
-            Hunt.AgreeOnDeath();
+            var captain = Caught;
+            Captains.NameCustomer(captain);
+            return captain.IsSentAfterPlayer
+                ? $"Теперь чего уж молчать. {_world.NameOf(captain.Customer)}. За тебя мне обещали {captain.Price}. {_campaign.AccusePlayer(captain.Customer)}"
+                : $"Теперь чего уж молчать. {_world.NameOf(captain.Customer)}. За пленника мне обещали {captain.Price}. Цель: {_world.NameOf(captain.Target)}.";
+        });
+        lines.Say("vo_beaten_take", BeatenState, EventLines.End, "Ты мой пленник. Поедешь со мной.", () => !Caught.IsBound, () =>
+        {
+            Captains.Bind(Caught);
+            return "Пленник так пленник. Хоть живой.";
+        });
+        lines.Say("vo_beaten_dead", BeatenState, EventLines.End, "Скажи заказчику, что я в могиле.", () => Captains.CanPretendDeath(Caught), () =>
+        {
+            Captains.PretendDeath(Caught);
             return "Дай плащ и кольцо. Чью голову отдать, я найду. Для него ты в земле.";
         });
-        lines.Say("vo_beaten_spare", BeatenState, EventLines.End, "Живи. Но больше мне не попадайся.", null, () =>
+        lines.Say("vo_beaten_spare", BeatenState, EventLines.End, "Ты свободен. Но больше мне не попадайся.", null, () =>
         {
-            Hunt.SpareCaptain();
-            return "Этого я не забуду. Пошлют других, я дам тебе знать.";
+            var isDebtor = Captains.CanPretendDeath(Caught);
+            Captains.Spare(Caught);
+            return isDebtor ? "Этого я не забуду. Пошлют других, я дам тебе знать." : "Этого я не забуду. Прощай.";
         });
         lines.Say("vo_beaten_kill", BeatenState, EventLines.End, "Ты больше ни за кем не поедешь. Прощайся с жизнью.", null, () =>
         {
-            Hunt.KillCaptain();
+            Captains.Kill(Caught);
             return "Значит, так. Бей быстро.";
         });
+        lines.Say("vo_beaten_stay", BeatenState, EventLines.End, "Пока сиди. Поговорим позже.", () => Caught.IsBound, () => "Куда я денусь.");
     }
 
     private void AddAudience(EventLines lines)
@@ -131,11 +149,7 @@ internal sealed class CaptainTalk
         lines.Say("vo_feud_later", FeudState, EventLines.MainState, "Мы ещё вернёмся к этому.", null, () => "Вернёмся, если доживёшь.");
     }
 
-    private string GreetByCaptain()
-    {
-        Hunt.LearnCustomer();
-        return $"Стой. Мне дают {Bounty.Price} динаров за твою голову. Платит {Customer}. {Accuse()} Ничего личного.";
-    }
+    private string GreetByCaptain() => $"Стой. За твою голову мне дают {Bounty.Price} динаров. Сам поедешь или понесём? Ничего личного.";
 
     private string AnswerRumour()
     {
@@ -151,7 +165,7 @@ internal sealed class CaptainTalk
             return $"Знаю. Это я. {Accuse()}";
         }
 
-        if (lord.GetRelationWithPlayer() < FriendlyEnough)
+        if (lord.GetRelationWithPlayer() < EventBriefs.FriendlyEnough)
         {
             var realm = LordFactsReader.TextOrNull(CampaignEventWorld.Find(Bounty.Customer)?.MapFaction?.Name) ?? "чужие края";
             return $"Имени не назову. Вспомни, кому ты насолил. Край подскажу: {realm}.";
@@ -161,6 +175,8 @@ internal sealed class CaptainTalk
         Hunt.LearnCustomer();
         return $"Знаю, и тебе скажу: {customer}. Только меня не называй.";
     }
+
+    private CaughtCaptain? FindCaught() => Partner is { } captain ? Captains.Find(captain.StringId) : null;
 
     private string Accuse() => _campaign.AccusePlayer(Bounty.Customer);
 

@@ -4,6 +4,6 @@ public enum BountyState
 {
     Quiet,
     Chasing,
-    CaptainBeaten,
+    LordChasing,
     PlayerCaptured
 }

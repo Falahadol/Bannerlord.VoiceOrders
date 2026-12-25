@@ -11,7 +11,15 @@ internal sealed class FakeHunters : IHunters
 
     public List<string> Killed { get; } = new();
 
+    public List<string> Bound { get; } = new();
+
     public bool IsPlayerReachable { get; set; } = true;
+
+    public bool IsPlayerFree { get; set; } = true;
+
+    public string? Rider { get; set; }
+
+    public List<string> Riding { get; } = new();
 
     public int PlayerCharm { get; set; }
 
@@ -31,5 +39,13 @@ internal sealed class FakeHunters : IHunters
 
     public void Dismiss(string captain) => Dismissed.Add(captain);
 
+    public void Bind(string captain) => Bound.Add(captain);
+
     public void Kill(string captain) => Killed.Add(captain);
+
+    public string? FindRider(string customer) => Rider;
+
+    public void Ride(string lord) => Riding.Add(lord);
+
+    public void StopRiding(string lord) => Riding.Remove(lord);
 }

@@ -1,13 +1,9 @@
 using System.Collections.Generic;
-using Bannerlord.VoiceOrders.Core.Dialogue;
 
 namespace Bannerlord.VoiceOrders.Core.Events;
 
 public static class ContractHints
 {
-    private const string Rumour = "vo_rumour_ask";
-    private const string Accusation = "vo_feud_start";
-
     private static readonly Dictionary<string, string> Hints = new()
     {
         ["vo_hunt_ask"] = "игрок ищет работу или предлагает помочь против твоего врага",
@@ -37,21 +33,46 @@ public static class ContractHints
         ["vo_captain_poor"] = "игрок предлагает тебе деньги, чтобы ты уехал, или спрашивает, сколько ты хочешь",
         ["vo_captain_persuade"] = "игрок убеждает тебя, что он прав, и уговаривает уехать без денег",
         ["vo_captain_fight"] = "игрок отказывается ехать и принимает бой",
+        ["vo_captain_who"] = "игрок спрашивает, кто тебя нанял, кто платит за его голову",
+        ["vo_beaten_who"] = "игрок спрашивает, кто тебя нанял, кто платил, кто заказчик",
+        ["vo_beaten_take"] = "игрок берёт тебя в плен, велит связать",
+        ["vo_beaten_stay"] = "игрок заканчивает разговор, ты остаёшься в плену",
+        ["vo_rider_who"] = "игрок спрашивает, кто платит за его голову",
+        ["vo_rider_fight"] = "игрок отказывается ехать и принимает бой",
+        ["vo_rider_pay"] = "игрок откупается от тебя деньгами",
+        ["vo_rider_poor"] = "игрок откупается от тебя деньгами",
+        ["vo_rider_shame"] = "игрок стыдит тебя, взывает к чести, уговаривает уехать",
+        ["vo_squad_who"] = "игрок спрашивает, кто вас нанял",
+        ["vo_squad_buy"] = "игрок даёт тебе деньги, чтобы ты бросил охоту или отдал пленника",
+        ["vo_squad_poor"] = "игрок даёт тебе деньги, чтобы ты бросил охоту или отдал пленника",
+        ["vo_squad_fight"] = "игрок нападает на вас или требует отпустить пленника даром",
+        ["vo_squad_leave"] = "игрок не вмешивается и уезжает",
+        ["vo_delivery_pay"] = "игрок платит и забирает пленника",
+        ["vo_delivery_wait"] = "у игрока нет денег, он просит подождать",
+        ["vo_delivery_free"] = "игрок велит отпустить пленника на волю",
+        ["vo_target_warn"] = "игрок предупреждает тебя: за тобой едут охотники",
+        ["vo_target_tip"] = "игрок знает, кто нанял за тобой охотников, и готов назвать имя",
+        ["vo_order_start"] = "игрок хочет нанять людей, чтобы поймать лорда, своего врага",
+        ["vo_order_nobody"] = "игрок передумал",
+        ["vo_order_take"] = "игрок согласен с ценой и платит половину",
+        ["vo_order_poor"] = "игрок согласен с ценой и платит половину",
+        ["vo_order_less"] = "игрок торгуется, просит дешевле",
+        ["vo_order_no"] = "игрок отказывается",
+        ["vo_order_news"] = "игрок спрашивает, как дела у нанятых им охотников",
+        ["vo_order_recall"] = "игрок отменяет охоту",
         ["vo_beaten_spare"] = "игрок отпускает тебя живым",
         ["vo_beaten_dead"] = "игрок просит сказать заказчику, что он мёртв",
         ["vo_beaten_kill"] = "игрок убивает тебя",
         ["vo_audience_pay"] = "игрок платит за обиду",
         ["vo_audience_sorry"] = "игрок просит прощения",
         ["vo_audience_endure"] = "игрок грубит, не платит и не извиняется",
-        [Rumour] = "игрок спрашивает, кто назначил за него награду, кто послал за ним охотников",
-        [Accusation] = "игрок обвиняет тебя: это ты его заказал, ты послал за ним охотников",
+        ["vo_rumour_ask"] = "игрок спрашивает, кто назначил за него награду, кто послал за ним охотников",
+        ["vo_feud_start"] = "игрок обвиняет тебя: это ты его заказал, ты послал за ним охотников",
         ["vo_feud_fight"] = "игрок нападает на тебя",
         ["vo_feud_pay"] = "игрок платит за обиду",
         ["vo_feud_sorry"] = "игрок просит прощения",
         ["vo_feud_later"] = "игрок откладывает разговор"
     };
-
-    public static bool IsAboutOwnBounty(TalkOption option) => option.Id is Rumour or Accusation;
 
     public static string? For(string option) => Hints.TryGetValue(option, out var hint) ? hint : null;
 }

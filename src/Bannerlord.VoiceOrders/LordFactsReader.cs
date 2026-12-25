@@ -46,6 +46,7 @@ internal static class LordFactsReader
             EnemyNearby = FindEnemyNearby(lord),
             News = ReadNewsOf(lord),
             Trouble = Events.HuntCampaign.Current?.DescribeTrouble(lord),
+            Knowledge = Events.HuntCampaign.Current?.DescribeKnowledge(lord) ?? Array.Empty<string>(),
             Player = ReadPlayer(lord.HasMet)
         };
     }

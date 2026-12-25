@@ -289,34 +289,6 @@ public sealed class LordConversationTests
         question.Phrase,
         TalkDecision.Parse("""{"toLord":false,"asks":"","action":0,"reply":"","mood":0}""", question.Actions));
 
-    [Theory]
-    [InlineData("Кто назначил за меня награду?")]
-    [InlineData("За мной охотятся, ты знаешь, кто их послал?")]
-    [InlineData("Кому нужна моя голова?")]
-    [InlineData("Кто за мной послал охотников?")]
-    [InlineData("Кто меня заказал?")]
-    public void Question_about_the_bounty_is_never_left_to_the_model(string phrase)
-    {
-        foreach (var id in new[] { "vo_rumour_ask", "vo_feud_start" })
-        {
-            var option = Option(id, "Кто-то платит.");
-            var menu = new FakeTalkMenu(Work, option);
-
-            _conversation.Say(phrase, menu, Facts, State);
-
-            menu.Chosen.Should().Equal(option);
-        }
-
-        _requests.Should().BeEmpty("the model would invent the customer");
-    }
-
-    [Theory]
-    [InlineData("Голова у меня болит")]
-    [InlineData("Есть у вас хорошие охотники?")]
-    [InlineData("Кто за тебя заплатит?")]
-    [InlineData("Ты охотишься в этих лесах?")]
-    public void Other_talk_is_not_about_the_bounty(string phrase) => TalkWords.AsksAboutOwnBounty(phrase).Should().BeFalse();
-
     private static TalkOption Option(string id, string text) => new(id, new AnswerOption(text, true, ""));
 
     private Task<Interpretation<TalkDecision>> Interpret(TalkQuestion question, CancellationToken cancellation)

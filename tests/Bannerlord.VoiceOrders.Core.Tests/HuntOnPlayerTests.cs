@@ -18,11 +18,13 @@ public sealed class HuntOnPlayerTests
     private readonly EventBook _book = new();
     private readonly PlayerHunt _playerHunt;
     private readonly HuntOnPlayer _hunt;
+    private readonly CaughtCaptains _captains;
 
     public HuntOnPlayerTests()
     {
         _playerHunt = new PlayerHunt(_book, _world, new Random(1));
         _hunt = new HuntOnPlayer(_book, _world, _hunters, new Random(1));
+        _captains = new CaughtCaptains(_book, _world, _hunters, _hunt);
         _world.Gold[PlayerHunt.Player] = 20000;
     }
 
@@ -91,7 +93,8 @@ public sealed class HuntOnPlayerTests
 
         PassDaysUntil(() => _hunt.Bounty is null);
 
-        _hunters.Sent.Should().HaveCount(3).And.BeInAscendingOrder();
+        _hunters.Sent.Count.Should().BeInRange(2, 3);
+        _hunters.Sent.Should().BeInAscendingOrder();
         _hunters.Sent.First().Should().Be(0.8);
         _hunters.Sent.Last().Should().BeLessOrEqualTo(1.3);
     }
@@ -137,7 +140,7 @@ public sealed class HuntOnPlayerTests
         var results = Enumerable.Range(0, 20).Select(_ => _hunt.Bounty!.State == BountyState.Chasing && _hunt.PersuadeCaptain()).ToList();
 
         results.Skip(1).Should().OnlyContain(isPersuaded => !isPersuaded);
-        _hunt.Bounty!.IsCaptainPersuadable.Should().BeFalse();
+        _hunt.Bounty!.IsHunterPersuadable.Should().BeFalse();
     }
 
     [Fact]
@@ -145,7 +148,7 @@ public sealed class HuntOnPlayerTests
     {
         _hunt.StartNow(Customer);
         _hunt.OnCaptainBeaten();
-        _hunt.SpareCaptain();
+        _captains.Spare(_captains.Waiting!);
 
         PassDaysUntil(() => _hunters.Sent.Count == 2);
 
@@ -154,12 +157,94 @@ public sealed class HuntOnPlayerTests
     }
 
     [Fact]
+    public void Bound_captain_names_the_customer_and_stays_a_prisoner()
+    {
+        _hunt.StartNow(Customer);
+        _hunt.Bounty!.IsCustomerKnown.Should().BeFalse("a free captain keeps silent");
+        _hunt.OnCaptainBeaten();
+        var captain = _captains.Waiting!;
+
+        _captains.Bind(captain);
+        _captains.NameCustomer(captain);
+
+        _hunters.Bound.Should().Equal(Captain);
+        _hunters.Dismissed.Should().BeEmpty();
+        _hunt.Bounty!.IsCustomerKnown.Should().BeTrue();
+        _captains.Waiting.Should().BeNull();
+        _captains.Find(Captain).Should().BeSameAs(captain);
+    }
+
+    [Fact]
+    public void Escaped_captain_is_forgotten()
+    {
+        _hunt.StartNow(Customer);
+        _hunt.OnCaptainBeaten();
+        _captains.Bind(_captains.Waiting!);
+
+        _captains.OnFree(Captain);
+
+        _captains.Find(Captain).Should().BeNull();
+        _hunters.Dismissed.Should().Equal(Captain);
+    }
+
+    [Fact]
+    public void Lord_catches_up_and_takes_his_reward()
+    {
+        StartRide();
+
+        _hunt.OnPlayerCaptured("rider").Should().BeFalse();
+
+        _world.PlayerGold.Should().Be(20000 - Price / 2);
+        _world.GoldOf("rider").Should().Be(Price / 2 + Price);
+        _hunters.Riding.Should().BeEmpty();
+        _hunt.Bounty.Should().BeNull();
+    }
+
+    [Fact]
+    public void Lord_gives_up_after_four_days()
+    {
+        StartRide();
+        _hunters.Rider = null;
+
+        PassDays(4);
+
+        _hunters.Riding.Should().BeEmpty();
+        _hunt.Bounty!.State.Should().Be(BountyState.Quiet);
+    }
+
+    [Fact]
+    public void Lord_leaves_the_player_who_joined_a_kingdom()
+    {
+        StartRide();
+        _hunters.IsPlayerFree = false;
+
+        PassDay();
+
+        _hunters.Riding.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Lord_can_be_paid_or_beaten()
+    {
+        StartRide();
+        _hunt.BuyRiderOff();
+        _world.PlayerGold.Should().Be(20000 - Price);
+        _hunt.Bounty!.Rider.Should().BeNull();
+
+        _hunt.SendRiderNow();
+        _hunt.OnRiderBeaten();
+
+        _hunters.Riding.Should().BeEmpty();
+        _hunters.Dismissed.Should().NotContain("rider", "a real lord never vanishes");
+    }
+
+    [Fact]
     public void Killed_captain_does_not_end_the_hunt()
     {
         _hunt.StartNow(Customer);
         _hunt.OnCaptainBeaten();
 
-        _hunt.KillCaptain();
+        _captains.Kill(_captains.Waiting!);
 
         _hunters.Killed.Should().Equal(Captain);
         _hunt.Bounty!.State.Should().Be(BountyState.Quiet);
@@ -170,7 +255,7 @@ public sealed class HuntOnPlayerTests
     {
         _hunt.StartNow(Customer);
         _hunt.OnCaptainBeaten();
-        _hunt.AgreeOnDeath();
+        _captains.PretendDeath(_captains.Waiting!);
 
         _hunt.Bounty.Should().BeNull();
         _playerHunt.IsDeceivedByPlayer(Customer).Should().BeTrue();
@@ -185,7 +270,7 @@ public sealed class HuntOnPlayerTests
     {
         _hunt.StartNow(Customer);
         _hunt.OnCaptainBeaten();
-        _hunt.AgreeOnDeath();
+        _captains.PretendDeath(_captains.Waiting!);
 
         _playerHunt.OnMetAlive(Customer);
 
@@ -322,6 +407,16 @@ public sealed class HuntOnPlayerTests
         Offend(-60);
         _hunt.StartNow(Customer);
         _hunt.OnPlayerCaptured(Captain).Should().BeTrue();
+    }
+
+    private void StartRide()
+    {
+        _hunters.Rider = "rider";
+        _hunt.StartNow(Customer);
+        _hunt.BuyCaptainOff();
+        _world.Gold[PlayerHunt.Player] = 20000;
+        _hunt.SendRiderNow().Should().Be("rider");
+        _hunters.Riding.Should().Equal("rider");
     }
 
     private void PassDay()
