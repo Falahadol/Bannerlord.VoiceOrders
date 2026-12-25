@@ -46,7 +46,7 @@ public sealed class PlanExecutor
 
         var friends = new FriendlyTroops(_field);
         _runs.AddRange(assignments
-            .Select(assignment => new GroupRun(_field, friends, _crews, _guns, plan, assignment.Group, pointedAt, pointedObject, assignment.Troops, IsHeadingOut, report, now)));
+            .Select(assignment => new GroupRun(new GroupOrder(_field, friends, _crews, plan, assignment.Group, assignment.Troops, report, now), _guns, pointedAt, pointedObject, IsHeadingOut)));
         Tick(now);
     }
 
