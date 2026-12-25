@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Dialogue;
-using Bannerlord.VoiceOrders.Core.Events;
 using Bannerlord.VoiceOrders.Core.Settings;
 using FluentAssertions;
 using Newtonsoft.Json;
@@ -151,8 +150,8 @@ public sealed class TalkDecisionTests
             .Where(example => example.StartsWith("«Хватит за мной ходить»")).Should().Equal("«Хватит за мной ходить» — 1");
 
     [Fact]
-    public void Every_answer_with_a_hint_has_examples() =>
-        ContractHints.OptionIds.Except(TalkExamples.OptionIds).Should().BeEmpty();
+    public void Every_known_answer_has_examples() =>
+        KnownOptions.All.Where(option => option.Value.Fitting.Count == 0).Select(option => option.Key).Should().BeEmpty();
 
     private static IEnumerable<string> FieldsOf(JToken shape) => ((JObject)shape["properties"]!).Properties().Select(property => property.Name);
 

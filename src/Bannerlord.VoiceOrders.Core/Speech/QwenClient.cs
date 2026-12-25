@@ -49,8 +49,16 @@ public sealed class QwenClient
         _endpoint = new Uri(serverUrl, "/v1/chat/completions");
     }
 
-    public static VoicePlan ReadPlan(string answer, string phrase, BattleReport? report) =>
-        SpokenTactics.Read(GateAssault.BreakInsteadOfGuarding(FlankAttack.LeadAroundTheEnemy(MistakenEnemy.ReplaceWithTheGate(InventedDetails.Remove(LostNumbers.Restore(VoicePlan.Parse(answer, phrase)), phrase), phrase, report)), phrase), phrase);
+    public static VoicePlan ReadPlan(string answer, string phrase, BattleReport? report)
+    {
+        var plan = VoicePlan.Parse(answer, phrase);
+        plan = LostNumbers.Restore(plan);
+        plan = InventedDetails.Remove(plan, phrase);
+        plan = MistakenEnemy.ReplaceWithTheGate(plan, phrase, report);
+        plan = FlankAttack.LeadAroundTheEnemy(plan);
+        plan = GateAssault.BreakInsteadOfGuarding(plan, phrase);
+        return SpokenTactics.Read(plan, phrase);
+    }
 
     public async Task<AnswerChoice> ChooseAsync(AnswerQuestion menu, string phrase, CancellationToken cancellation)
     {
