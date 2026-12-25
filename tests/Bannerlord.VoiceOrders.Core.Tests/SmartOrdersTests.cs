@@ -280,6 +280,8 @@ public sealed class SmartOrdersTests
     [InlineData("Лучники, встаньте за пехоту, отойдите, когда враг подойдёт на сорок метров.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"MoveTo","at":"Own Infantry","side":"Rear"},{"wait":{"EnemyWithin":40},"do":"FallBack"}]}]""", "Ranged: MoveTo (Own Infantry, Rear) > FallBack (when All enemy is within 40 m)")]
     [InlineData("Если на лучников нападут, конница, помогите им.", """[{"to":"","who":["Cavalry"],"do":[{"wait":{"Attacked":"Ranged"},"do":"Charge","at":"Enemy Ranged"}]}]""", "Cavalry: Charge (when Ranged is attacked)")]
     [InlineData("Прикройте лучников.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"Protect","at":"Own Ranged"}]}]""", "All: Protect (Own Ranged)")]
+    [InlineData("Пехота, стена счетов!", "[]", "Infantry: ArrangementCloseOrder")]
+    [InlineData("Копейщики, ощетиница.", "[]", "Infantry: ArrangementSchiltron")]
     [InlineData("Лучники, залп по моей команде.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"HoldFire"},{"wait":null,"do":"FireAtWill"}]}]""", "Ranged: HoldFire")]
     [InlineData("Лучники, отходите, пехота, держите врага, потом отходите за ними.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"FallBack"}]},{"to":"","who":["Infantry"],"do":[{"wait":null,"do":"StandYourGround"},{"wait":null,"do":"FallBack"}]}]""", "Ranged: FallBack; Infantry: StandYourGround > FallBack (when Ranged arrives)")]
     [InlineData("Конница, в клещи.", """[{"to":"","who":["Cavalry"],"do":[{"wait":null,"do":"Surround","at":"Enemy All"}]}]""", "Cavalry: Surround (Enemy All)")]

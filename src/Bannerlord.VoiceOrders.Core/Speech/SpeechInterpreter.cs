@@ -110,6 +110,7 @@ public sealed class SpeechInterpreter
 
     private async Task<Interpretation<VoicePlan>> PlanAsync(string phrase, string order, BattleReport? report, CancellationToken deadline, CancellationToken cancellation)
     {
+        order = MisheardOrders.Restore(order);
         if (SimpleOrders.NamesOnlyTroops(order))
         {
             return Interpretation<VoicePlan>.Unfinished(phrase, OrderBeginning.Hint);

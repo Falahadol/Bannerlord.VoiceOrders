@@ -57,7 +57,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
             }
 
             _interpreter = new SpeechInterpreter(
-                new WhisperClient(_http, settings.WhisperUrl),
+                new WhisperClient(_http, settings.WhisperUrl, GameLanguage.ReadCode),
                 new QwenClient(_http, settings.QwenUrl),
                 InterpretationTimeout);
             var talks = new TalkJournal(_journalFile.Write, () => DateTime.Now);

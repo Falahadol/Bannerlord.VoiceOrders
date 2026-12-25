@@ -12,9 +12,16 @@ public sealed class WhisperClient
 {
     private readonly HttpClient _http;
     private readonly Uri _endpoint;
+    private readonly Func<string?> _readLanguage;
 
     public WhisperClient(HttpClient http, Uri serverUrl)
+        : this(http, serverUrl, () => null)
     {
+    }
+
+    public WhisperClient(HttpClient http, Uri serverUrl, Func<string?> readLanguage)
+    {
+        _readLanguage = readLanguage;
         _http = http;
         _endpoint = new Uri(serverUrl, "/inference");
     }
@@ -30,6 +37,11 @@ public sealed class WhisperClient
             { new StringContent("0"), "temperature" },
             { new StringContent("0"), "temperature_inc" }
         };
+        if (_readLanguage() is { } language)
+        {
+            form.Add(new StringContent(language), "language");
+        }
+
         if (hint.Length > 0)
         {
             form.Add(new StringContent(hint), "prompt");
