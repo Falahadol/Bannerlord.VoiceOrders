@@ -140,6 +140,12 @@ public sealed class PlanStep
 
     internal void FallBackInstead() => Order = OrderKind.FallBack;
 
+    internal void TakeAimInstead(PlanTarget? target)
+    {
+        Order = OrderKind.TakeAim;
+        Target = target;
+    }
+
     internal void FireAtWillInstead()
     {
         Order = OrderKind.FireAtWill;

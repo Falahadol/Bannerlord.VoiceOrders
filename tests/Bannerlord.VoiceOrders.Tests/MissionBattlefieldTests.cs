@@ -53,7 +53,7 @@ public sealed class MissionBattlefieldTests
     [Fact]
     public void No_order_is_left_without_a_test() =>
         Orders.Select(row => (OrderKind)row[0]).Concat(MissionSiegeTests.Orders.Select(row => (OrderKind)row[0])).Should().BeEquivalentTo(
-            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Except([OrderKind.Circle, OrderKind.Protect, OrderKind.Surround]),
+            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Except([OrderKind.Circle, OrderKind.Protect, OrderKind.Surround, OrderKind.TakeAim, OrderKind.Volley, OrderKind.FireInVolleys]),
             "a new order has to be described in the table above or in the tests of the siege, unless it consists of the others");
 
     [Theory]
@@ -146,6 +146,17 @@ public sealed class MissionBattlefieldTests
 
         Received.Select(received => received.ToString()).Should().Equal("SetOrderWithPosition(Move)", "SetOrderWithPosition(LookAtDirection)");
         (Received[1].Points.Single() - _battle.Cavalry.OrderPosition).Normalized().Should().Be(new Vec2(1, 0));
+    }
+
+    [Fact]
+    public void Facing_set_by_another_mod_during_a_charge_is_not_the_wish_of_the_player()
+    {
+        _battle.Field.Issue(Troops(_battle.Cavalry), OrderKind.Charge);
+        _battle.Cavalry.With("FacingOrder", FacingOrder.FacingOrderLookAtDirection(new Vec2(0, -1)));
+
+        _battle.Field.FormUp(Troops(_battle.Cavalry), new FieldVector(0, 100), new FieldVector(1, 0), false);
+
+        Received.Last().ToString().Should().Be("SetOrder(LookAtEnemy)");
     }
 
     [Theory]

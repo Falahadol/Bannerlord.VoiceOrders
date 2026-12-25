@@ -386,6 +386,9 @@
                 "ArrangementScatter",
                 "FireAtWill",
                 "HoldFire",
+                "TakeAim",
+                "Volley",
+                "FireInVolleys",
                 "Mount",
                 "Dismount",
                 "LookAtEnemy",
@@ -441,6 +444,9 @@
                 "Charge",
                 "Advance",
                 "FireAtWill",
+                "TakeAim",
+                "Volley",
+                "FireInVolleys",
                 "Surround"
               ]
             },

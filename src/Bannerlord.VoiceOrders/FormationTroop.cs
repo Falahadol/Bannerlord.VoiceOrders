@@ -1,6 +1,7 @@
 using System;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Shooting;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 
@@ -12,7 +13,29 @@ internal sealed class FormationTroop : ITroop
     private const float NoticeableShareOfShooters = 0.1f;
     private const float NoticeableSpeed = 0.5f;
 
-    public FormationTroop(Formation formation) => Formation = formation;
+    private bool? _wasFacingFixedBeforeCharge;
+
+    public FormationTroop(Formation formation)
+    {
+        Formation = formation;
+        Fire = new TroopFire(new FormationShooters(formation));
+    }
+
+    public TroopFire Fire { get; }
+
+    public bool IsFacingFixed => _wasFacingFixedBeforeCharge ?? Formation.FacingOrder.OrderType == OrderType.LookAtDirection;
+
+    public void Obey(OrderType order)
+    {
+        if (order is OrderType.Charge or OrderType.ChargeWithTarget)
+        {
+            _wasFacingFixedBeforeCharge = IsFacingFixed;
+        }
+        else if (order is OrderType.LookAtDirection or OrderType.LookAtEnemy or OrderType.Move or OrderType.MoveToLineSegment or OrderType.MoveToLineSegmentWithHorizontalLayout)
+        {
+            _wasFacingFixedBeforeCharge = null;
+        }
+    }
 
     public Formation Formation { get; }
 
@@ -54,6 +77,10 @@ internal sealed class FormationTroop : ITroop
         Formation.GetReadonlyMovementOrderReference() is { OrderEnum: MovementOrder.MovementOrderEnum.Follow } order && order._targetAgent == Mission.Current.MainAgent;
 
     public bool IsMoving => Formation.CachedCurrentVelocity.Length >= NoticeableSpeed;
+
+    public bool IsAiming => Fire.IsAiming;
+
+    public bool IsShotPending => Fire.IsShotPending;
 
     private static FormationKind? ToKind(FormationClass formationClass) =>
         formationClass switch

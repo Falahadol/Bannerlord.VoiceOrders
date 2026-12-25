@@ -31,4 +31,8 @@ public interface ITroop
     bool IsFollowingPlayer { get; }
 
     bool IsMoving { get; }
+
+    bool IsAiming { get; }
+
+    bool IsShotPending { get; }
 }

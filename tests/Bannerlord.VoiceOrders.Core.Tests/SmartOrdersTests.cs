@@ -281,8 +281,12 @@ public sealed class SmartOrdersTests
     [InlineData("Если на лучников нападут, конница, помогите им.", """[{"to":"","who":["Cavalry"],"do":[{"wait":{"Attacked":"Ranged"},"do":"Charge","at":"Enemy Ranged"}]}]""", "Cavalry: Charge (when Ranged is attacked)")]
     [InlineData("Прикройте лучников.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"Protect","at":"Own Ranged"}]}]""", "All: Protect (Own Ranged)")]
     [InlineData("Пехота, стена счетов!", "[]", "Infantry: ArrangementCloseOrder")]
+    [InlineData("Лучники, зелься.", "[]", "Ranged: TakeAim")]
     [InlineData("Копейщики, ощетиница.", "[]", "Infantry: ArrangementSchiltron")]
-    [InlineData("Лучники, залп по моей команде.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"HoldFire"},{"wait":null,"do":"FireAtWill"}]}]""", "Ranged: HoldFire")]
+    [InlineData("Лучники, залп по моей команде.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"HoldFire"},{"wait":null,"do":"FireAtWill"}]}]""", "Ranged: TakeAim")]
+    [InlineData("Лучники, приготовьтесь дать залп по коннице.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"TakeAim"},{"wait":null,"do":"Volley","at":"Enemy Cavalry"}]}]""", "Ranged: TakeAim (Enemy Cavalry)")]
+    [InlineData("Лучники, натянуть луки, пли по моей команде.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"TakeAim"},{"wait":null,"do":"Volley"}]}]""", "Ranged: TakeAim")]
+    [InlineData("Лучники, дайте залп по моей команде, пехота, в атаку.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"HoldFire"},{"wait":null,"do":"Volley"}]},{"to":"","who":["Infantry"],"do":[{"wait":null,"do":"Charge"}]}]""", "Ranged: TakeAim; Infantry: Charge")]
     [InlineData("Лучники, отходите, пехота, держите врага, потом отходите за ними.", """[{"to":"","who":["Ranged"],"do":[{"wait":null,"do":"FallBack"}]},{"to":"","who":["Infantry"],"do":[{"wait":null,"do":"StandYourGround"},{"wait":null,"do":"FallBack"}]}]""", "Ranged: FallBack; Infantry: StandYourGround > FallBack (when Ranged arrives)")]
     [InlineData("Конница, в клещи.", """[{"to":"","who":["Cavalry"],"do":[{"wait":null,"do":"Surround","at":"Enemy All"}]}]""", "Cavalry: Surround (Enemy All)")]
     public async Task Words_of_the_trade_are_read_by_rules(string phrase, string answer, string plan)

@@ -9,6 +9,7 @@ internal static class SpokenTactics
 {
     private static readonly Regex Pincers = new(@"\bклещ|\b(?:с|со) (?:двух|обеих|обоих) (?:сторон|боков|флангов)", RegexOptions.CultureInvariant);
     private static readonly Regex OnCommand = new(@"\bпо мо(?:ей|ему) (?:команде|знаку|сигналу|приказу)", RegexOptions.CultureInvariant);
+    private static readonly Regex VolleyOnCommand = new(@"\b(?:залп\w*|пли),? по мо(?:ей|ему) (?:команде|знаку|сигналу|приказу)|\b(?:при)?готов\w* (?:дать |к )?залп", RegexOptions.CultureInvariant);
     private static readonly Regex FromTheRight = new("справа.*слева", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
     private static readonly Regex RetreatBehindOwnTroopOnApproach = new(@"\b(?:отойд|отход|отступ)\w* (?:за|к) \w+,? (?:если|когда|как только) .*(?:метр|шаг)\w*$", RegexOptions.CultureInvariant);
@@ -21,7 +22,14 @@ internal static class SpokenTactics
             plan = VoicePlan.Of(plan.Groups.Select(group => IsToldToProtectItself(group) ? GroupPlan.Of([FormationKind.All], group.Steps[0]) : group).ToList());
         }
 
-        if (OnCommand.IsMatch(said))
+        if (VolleyOnCommand.IsMatch(said))
+        {
+            foreach (var group in plan.Groups)
+            {
+                group.Follow(AimingInsteadOfFire(group.Steps));
+            }
+        }
+        else if (OnCommand.IsMatch(said))
         {
             foreach (var group in plan.Groups)
             {
@@ -100,6 +108,18 @@ internal static class SpokenTactics
                 retreat.WaitForArrivalOf(first.Formations[0]);
             }
         }
+    }
+
+    private static IReadOnlyList<PlanStep> AimingInsteadOfFire(IReadOnlyList<PlanStep> steps)
+    {
+        var fire = steps.Where(step => step is { WaitFor: null, Order: OrderKind.HoldFire or OrderKind.FireAtWill or OrderKind.TakeAim or OrderKind.Volley }).ToList();
+        if (fire.Count == 0)
+        {
+            return steps;
+        }
+
+        fire[0].TakeAimInstead(fire.Select(step => step.Target).LastOrDefault(target => target is not null));
+        return steps.Except(fire.Skip(1)).ToList();
     }
 
     private static IReadOnlyList<PlanStep> WithoutUnaskedFire(IReadOnlyList<PlanStep> steps) =>

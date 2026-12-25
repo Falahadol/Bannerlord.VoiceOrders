@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Shooting;
 using TaleWorlds.Engine;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
@@ -18,6 +19,7 @@ internal sealed class MissionBattlefield : IBattlefield
 
     private readonly Mission _mission;
     private readonly Dictionary<Formation, FormationTroop> _troops = new();
+    private readonly HashSet<FormationTroop> _holdingFireAfterVolley = new();
     private readonly MissionSiege _siege;
 
     public MissionBattlefield(Mission mission)
@@ -100,13 +102,14 @@ internal sealed class MissionBattlefield : IBattlefield
     public void Move(IReadOnlyList<ITroop> troops, GroundPoint destination)
     {
         var position = ToWorld(new GroundPoint(KeepInside(destination.Position), destination.Height));
+        Notice(troops, OrderType.MoveToLineSegment);
         Command(troops, true, orders => orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, position, position));
     }
 
     public void FormUp(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing, bool isCorrection)
     {
         var formations = troopsFromLeftToRight.Select(FormationOf).ToList();
-        var isFacingFixed = formations.Any(formation => formation.FacingOrder.OrderType == OrderType.LookAtDirection);
+        var isFacingFixed = troopsFromLeftToRight.Cast<FormationTroop>().Any(troop => troop.IsFacingFixed);
         var center = formations[0].CachedMedianPosition;
         center.SetVec2(frontCenter.ToGame());
 
@@ -126,6 +129,7 @@ internal sealed class MissionBattlefield : IBattlefield
             orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, left, right);
         });
 
+        Notice(troopsFromLeftToRight, OrderType.Move);
         if (isFacingFixed)
         {
             var facingPoint = center;
@@ -138,10 +142,60 @@ internal sealed class MissionBattlefield : IBattlefield
         }
     }
 
-    public void LookAt(IReadOnlyList<ITroop> troops, GroundPoint point) =>
+    public void LookAt(IReadOnlyList<ITroop> troops, GroundPoint point)
+    {
+        Notice(troops, OrderType.LookAtDirection);
         Command(troops, true, orders => orders.SetOrderWithPosition(OrderType.LookAtDirection, ToWorld(point)));
+    }
 
-    public void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target) =>
+    public void Tick(float now)
+    {
+        foreach (var troop in _troops.Values)
+        {
+            troop.Fire.Tick(now);
+        }
+
+        var finished = _holdingFireAfterVolley.Where(troop => !troop.Fire.IsUnderCommand).ToList();
+        if (finished.Count > 0)
+        {
+            Command(finished, false, orders => orders.SetOrder(OrderType.HoldFire));
+            _holdingFireAfterVolley.ExceptWith(finished);
+        }
+    }
+
+    public void Notice(IReadOnlyList<ITroop> troops, OrderType order)
+    {
+        foreach (var troop in troops.Cast<FormationTroop>())
+        {
+            troop.Obey(order);
+        }
+
+        if (order is not (OrderType.FireAtWill or OrderType.HoldFire or OrderType.Charge or OrderType.ChargeWithTarget or OrderType.Retreat or OrderType.AIControlOn))
+        {
+            return;
+        }
+
+        foreach (var troop in troops.Cast<FormationTroop>())
+        {
+            troop.Fire.Stop();
+            _holdingFireAfterVolley.Remove(troop);
+        }
+    }
+
+    public void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target)
+    {
+        if (order.IsAboutVolleys())
+        {
+            FireByCommand(troops, order);
+            foreach (var troop in troops)
+            {
+                FormationOf(troop).SetTargetFormation(FormationOf(target));
+            }
+
+            return;
+        }
+
+        Notice(troops, ToGame(order));
         Command(troops, true, orders =>
         {
             if (order != OrderKind.FireAtWill)
@@ -156,18 +210,60 @@ internal sealed class MissionBattlefield : IBattlefield
                 formation.SetTargetFormation(FormationOf(target));
             }
         });
+    }
 
-    public void Issue(IReadOnlyList<ITroop> troops, OrderKind order) =>
-        Command(troops, true, orders =>
+    public void Issue(IReadOnlyList<ITroop> troops, OrderKind order)
+    {
+        if (order.IsAboutVolleys())
         {
-            if (order == OrderKind.FollowMe)
+            FireByCommand(troops, order);
+            return;
+        }
+
+        if (order == OrderKind.FollowMe)
+        {
+            Command(troops, true, orders => orders.SetOrderWithAgent(OrderType.FollowMe, _mission.MainAgent));
+            return;
+        }
+
+        Notice(troops, ToGame(order));
+        Command(troops, true, orders => orders.SetOrder(ToGame(order)));
+    }
+
+    private void FireByCommand(IReadOnlyList<ITroop> troops, OrderKind order)
+    {
+        foreach (var troop in troops.Cast<FormationTroop>())
+        {
+            if (order != OrderKind.Volley)
             {
-                orders.SetOrderWithAgent(OrderType.FollowMe, _mission.MainAgent);
-                return;
+                _holdingFireAfterVolley.Remove(troop);
+            }
+            else if (!troop.Fire.IsUnderCommand && troop.Formation.FiringOrder.OrderType == OrderType.HoldFire)
+            {
+                _holdingFireAfterVolley.Add(troop);
             }
 
-            orders.SetOrder(ToGame(order));
-        });
+            Give(troop.Fire, order, _mission.CurrentTime);
+        }
+
+        Command(troops, order != OrderKind.TakeAim, orders => orders.SetOrder(OrderType.FireAtWill));
+    }
+
+    private static void Give(TroopFire fire, OrderKind order, float now)
+    {
+        switch (order)
+        {
+            case OrderKind.TakeAim:
+                fire.Aim();
+                break;
+            case OrderKind.Volley:
+                fire.Volley(now);
+                break;
+            default:
+                fire.FireInVolleys(now);
+                break;
+        }
+    }
 
     private static Formation FormationOf(ITroop troop) => ((FormationTroop)troop).Formation;
 
