@@ -17,9 +17,31 @@ public sealed class LordFacts
 
     public IReadOnlyList<string> Workshops { get; set; } = Array.Empty<string>();
 
+    public IReadOnlyList<string> Skills { get; set; } = Array.Empty<string>();
+
+    public IReadOnlyList<string> Alleys { get; set; } = Array.Empty<string>();
+
+    public string? GovernorOf { get; set; }
+
+    public string? SupporterOf { get; set; }
+
+    public string? Trouble { get; set; }
+
+    public string? Party { get; set; }
+
     public string? CaravanOwner { get; set; }
 
     public string? LocalRealm { get; set; }
+
+    public string? LocalLord { get; set; }
+
+    public IReadOnlyList<string> LocalNotables { get; set; } = Array.Empty<string>();
+
+    public string? VillageProduce { get; set; }
+
+    public bool IsVillageLooted { get; set; }
+
+    public bool IsHungerHere { get; set; }
 
     public IReadOnlyList<string> CheapGoods { get; set; } = Array.Empty<string>();
 

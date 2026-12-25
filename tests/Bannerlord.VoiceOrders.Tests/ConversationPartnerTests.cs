@@ -1,7 +1,7 @@
 using System;
+using System.Linq;
 using FluentAssertions;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Party;
 using Xunit;
 
 namespace Bannerlord.VoiceOrders.Tests;
@@ -13,30 +13,26 @@ public sealed class ConversationPartnerTests : IDisposable
     public void Dispose() => _conversation.Dispose();
 
     [Theory]
-    [InlineData(Occupation.Lord, true, true)]
-    [InlineData(Occupation.Merchant, true, true)]
-    [InlineData(Occupation.GoodsTrader, false, true)]
-    [InlineData(Occupation.Weaponsmith, false, true)]
-    [InlineData(Occupation.Armorer, false, true)]
-    [InlineData(Occupation.HorseTrader, false, true)]
-    [InlineData(Occupation.GangLeader, true, false)]
-    [InlineData(Occupation.Villager, false, false)]
-    [InlineData(Occupation.CaravanGuard, false, false)]
-    public void Lords_and_traders_can_talk_freely(Occupation occupation, bool isHero, bool canTalk)
+    [InlineData(Occupation.Lord, true)]
+    [InlineData(Occupation.GangLeader, true)]
+    [InlineData(Occupation.Villager, false)]
+    [InlineData(Occupation.Bandit, false)]
+    public void Everyone_is_told_apart_from_the_next_one(Occupation occupation, bool isHero)
     {
         _conversation.TalkTo(occupation, isHero);
+        var first = ConversationPartner.Current;
+        first.Should().NotBeNull();
 
-        ConversationPartner.CanTalkFreely.Should().Be(canTalk);
+        _conversation.TalkTo(occupation, isHero);
+
+        ConversationPartner.Current.Should().NotBeNull().And.NotBeSameAs(first);
     }
 
     [Fact]
-    public void Caravan_can_talk_freely()
+    public void Everyone_met_in_the_game_knows_their_trade()
     {
-        var caravan = Internals.CreateWithoutEngine<MobileParty>().With("IsCaravan", true);
+        var withoutTrade = new[] { Occupation.NotAssigned, Occupation.Lord, Occupation.BannerBearer, Occupation.Special, Occupation.NumberOfOccupations };
 
-        _conversation.TalkTo(Occupation.CaravanGuard, false, caravan);
-
-        ConversationPartner.CanTalkFreely.Should().BeTrue();
-        ConversationPartner.Current.Should().NotBeNull("the talk has to be told apart from the next one");
+        Enum.GetValues(typeof(Occupation)).Cast<Occupation>().Where(occupation => OccupationName.Of(occupation) is null).Should().BeEquivalentTo(withoutTrade);
     }
 }

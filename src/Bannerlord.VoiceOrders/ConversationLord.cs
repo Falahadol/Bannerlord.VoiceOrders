@@ -12,13 +12,13 @@ internal sealed class ConversationLord : IConversationLord
     public LordFacts ReadFacts() =>
         Hero.OneToOneConversationHero switch
         {
-            null => TraderFactsReader.Read(ConversationPartner.Trader!, ConversationPartner.Caravan),
-            { IsMerchant: true } merchant => TraderFactsReader.Read(merchant),
-            var lord => LordFactsReader.Read(lord)
+            null => CommonerFactsReader.Read(ConversationPartner.Agent!, ConversationPartner.Party),
+            { IsLord: true } lord => LordFactsReader.Read(lord),
+            var commoner => CommonerFactsReader.Read(commoner)
         };
 
     public LordState ReadState() =>
-        Hero.OneToOneConversationHero is { } hero ? LordFactsReader.ReadState(hero) : TraderFactsReader.ReadState(ConversationPartner.Caravan);
+        Hero.OneToOneConversationHero is { } hero ? LordFactsReader.ReadState(hero) : CommonerFactsReader.ReadState(ConversationPartner.Party);
 
     public LordMemory? OpenMemory() => Hero.OneToOneConversationHero is { } hero ? LordMeetings.Current?.OpenMemory(hero) : null;
 

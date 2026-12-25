@@ -57,6 +57,19 @@ public sealed class SpokenTalkTests : IDisposable
     }
 
     [Fact]
+    public async Task Named_answer_is_not_kept_in_memory()
+    {
+        var known = new KnownMeetings();
+        _lord.Memory = Open(known, 10);
+        var talk = Start(false);
+        Say(talk, "Есть работа?", 1);
+        (await Reach(talk, () => _lord.Menu.Chosen.Count > 0)).Should().BeTrue();
+        Part(talk);
+
+        known.Ids.Should().BeEmpty("a ready answer of the game is not a talk");
+    }
+
+    [Fact]
     public async Task Save_loaded_in_the_middle_of_an_answer_starts_from_a_clean_page()
     {
         var known = new KnownMeetings();

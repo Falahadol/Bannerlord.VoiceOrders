@@ -55,13 +55,15 @@ internal static class LordFactsReader
     public static LordState ReadState(Hero lord)
     {
         var state = ReadPlayerState(lord.MapFaction);
-        state.Troops = lord.IsPrisoner ? 0 : lord.PartyBelongedTo?.MemberRoster.TotalManCount ?? 0;
+        state.Troops = lord.IsPrisoner ? 0 : CountOwnTroops(lord.PartyBelongedTo);
         state.IsWounded = lord.IsWounded;
         state.IsPrisoner = lord.IsPrisoner;
         state.IsPrisonerOfPlayer = lord.IsPrisoner && lord.PartyBelongedToAsPrisoner == PartyBase.MainParty;
         state.Relation = (int)lord.GetRelationWithPlayer();
         return state;
     }
+
+    public static int CountOwnTroops(MobileParty? party) => party is null || party == MobileParty.MainParty ? 0 : party.MemberRoster.TotalManCount;
 
     public static LordState ReadPlayerState(IFaction? side)
     {

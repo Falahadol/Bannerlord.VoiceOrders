@@ -20,7 +20,29 @@ internal sealed class TalkMenu : ITalkMenu
         "player_wants_to_sponsor_call_to_war_list_kingdoms",
         "weaponsmith_talk_player",
         "caravan_talk",
-        "player_caravan_talk_start"
+        "player_caravan_talk_start",
+        "village_farmer_talk",
+        "bandit_attacker",
+        "bandit_defender",
+        "patrol_talk_start_1",
+        "disbanding_leaderless_party_start_response",
+        "tavernkeeper_talk",
+        "tavernmaid_talk",
+        "taverngamehost_talk",
+        "talk_bard_player",
+        "mercenary_tavern_talk",
+        "ransom_broker_talk",
+        "arena_master_talk",
+        "blacksmith_player",
+        "barber_question1",
+        "castle_guard_talk",
+        "prison_guard_talk",
+        "shopworker_npc_player",
+        "player_options",
+        "alley_talk_start",
+        "alley_player_owned_start",
+        "town_or_village_player",
+        "town_or_village_children_player_no_rhyme"
     };
 
     private readonly ConversationMenu _answers;
@@ -48,7 +70,7 @@ internal sealed class TalkMenu : ITalkMenu
 
     public static TalkMenu? Find(Func<MissionConversationVM?> findScreen)
     {
-        if (findScreen() is not { } screen || ConversationMenu.Find(findScreen) is not { } answers || !ConversationPartner.CanTalkFreely)
+        if (findScreen() is not { } screen || ConversationMenu.Find(findScreen) is not { } answers)
         {
             return null;
         }

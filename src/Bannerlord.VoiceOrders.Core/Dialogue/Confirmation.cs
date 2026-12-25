@@ -18,6 +18,10 @@ public static class Confirmation
         ["player_prisoner_talk_let_go"] = "Пленник сразу уйдёт.",
         ["talk_lord_defeat_to_lord_release"] = "Побеждённый сразу уйдёт.",
         ["talk_lord_defeat_to_lord_release_noncom"] = "Побеждённый сразу уйдёт.",
+        ["mercenary_recruit_accept"] = "Деньги спишутся сразу.",
+        ["mercenary_recruit_accept_some"] = "Деньги спишутся сразу.",
+        ["common_encounter_ultimatum"] = "Если они не сдадутся, начнётся бой.",
+        ["bandit_start_defender_3"] = "Вы сдаётесь на их милость.",
         ["player_want_to_fire_mercenary"] = "Договор с наёмниками закончится сразу.",
         ["player_wants_to_sponsor_call_to_war_proposals"] = "Деньги спишутся сразу, и начнётся война."
     };

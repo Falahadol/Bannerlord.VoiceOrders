@@ -61,7 +61,6 @@ public sealed class LordConversation
 
         if (named is not null)
         {
-            _history.AddPlayer(named.Answer.Text);
             record?.Invoke(phrase, Describe(named), null);
             _talk.ChooseNamed(named, menu);
             return;

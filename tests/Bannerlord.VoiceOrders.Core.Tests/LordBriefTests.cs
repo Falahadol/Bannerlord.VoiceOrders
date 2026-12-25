@@ -70,6 +70,41 @@ public sealed class LordBriefTests
     }
 
     [Fact]
+    public void Commoner_knows_the_neighbours_and_the_troubles()
+    {
+        var headman = new LordFacts
+        {
+            Name = "Олек",
+            Trade = "деревенский староста",
+            SupporterOf = "Вороны",
+            Trouble = "Деревне нужны орудия труда",
+            LocalLord = "Рагнвад",
+            LocalNotables = new[] { "Вульф (зажиточный землевладелец)" },
+            VillageProduce = "рыба",
+            IsVillageLooted = true,
+            IsHungerHere = true
+        };
+
+        LordBrief.Describe(headman).Should()
+            .Contain("занятие: деревенский староста.")
+            .And.Contain("Ты поддерживаешь клан: Вороны.")
+            .And.Contain("Твоя забота сейчас: Деревне нужны орудия труда.")
+            .And.Contain("Владелец поселения: Рагнвад.")
+            .And.Contain("Известные люди здесь: Вульф (зажиточный землевладелец).")
+            .And.Contain("Деревня производит: рыба.\nДеревню недавно разграбили.\nЗдесь голод: еды не хватает.");
+    }
+
+    [Fact]
+    public void Companion_and_bandit_know_who_they_are()
+    {
+        var companion = LordBrief.Describe(new LordFacts { Name = "Свана", Skills = new[] { "Медицина", "Стрельба" }, GovernorOf = "Саногра" });
+        companion.Should().Contain("Лучше всего умеешь: Медицина, Стрельба.").And.Contain("Ты управляешь поселением: Саногра.");
+
+        LordBrief.Describe(new LordFacts { Name = "Мародёр", Party = "Мародёры" }).Should().Contain("Твой отряд: Мародёры.");
+        LordBrief.Describe(new LordFacts { Name = "Главарь", Alleys = new[] { "Старый рынок" } }).Should().Contain("Твои кварталы: Старый рынок.");
+    }
+
+    [Fact]
     public void Nearest_danger_is_told()
     {
         var enemy = new EnemyTroop("Армия Дертерта", 640);
