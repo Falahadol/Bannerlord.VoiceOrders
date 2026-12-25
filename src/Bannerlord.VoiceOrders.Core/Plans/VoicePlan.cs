@@ -33,6 +33,8 @@ public sealed class VoicePlan
         Of(GroupPlan.Of(formations, PlanStep.Of(order, said)));
 
     internal static VoicePlan Of(GroupPlan group) => new() { Groups = [group] };
+
+    internal static VoicePlan Of(IReadOnlyList<GroupPlan> groups) => new() { Groups = groups };
 }
 
 public sealed class GroupPlan
@@ -91,6 +93,8 @@ public sealed class GroupPlan
         Except = excepted;
     }
 
+    internal void Follow(IReadOnlyList<PlanStep> steps) => Steps = steps;
+
     internal void NameNobody()
     {
         NamesNobody = true;
@@ -128,6 +132,13 @@ public sealed class PlanStep
     internal static PlanStep Of(OrderKind order, string said, PlanObject? siegeObject = null) => new() { Order = order, Said = said, Object = siegeObject };
 
     internal void FallBackInstead() => Order = OrderKind.FallBack;
+
+    internal void FireAtWillInstead()
+    {
+        Order = OrderKind.FireAtWill;
+        Target = null;
+        Object = null;
+    }
 
     internal void GuardInstead(PlanObject siegeObject)
     {

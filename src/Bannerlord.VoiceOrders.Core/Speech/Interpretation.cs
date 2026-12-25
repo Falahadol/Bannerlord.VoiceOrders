@@ -31,6 +31,10 @@ public sealed class Interpretation<T>
 
     public IReadOnlyList<Interpretation<IReadOnlyList<FormationKind>>> TroopChoices { get; private set; } = [];
 
+    public Interpretation<VoicePlan>? RestoredOrders { get; private set; }
+
+    public IReadOnlyList<string> Replacements { get; private set; } = [];
+
     public static Interpretation<T> Understood(string phrase, T meaning) => new(phrase, meaning, null);
 
     public static Interpretation<T> Failed(string phrase, string problem) => new(phrase, null, problem);
@@ -42,6 +46,10 @@ public sealed class Interpretation<T>
     internal Interpretation<T> WithWhisperTime(TimeSpan? time) => With(copy => copy.WhisperTime = time);
 
     internal Interpretation<T> WithQwenTime(TimeSpan? time) => With(copy => copy.QwenTime = time);
+
+    internal Interpretation<T> WithRestoredOrders(Interpretation<VoicePlan>? orders) => With(copy => copy.RestoredOrders = orders);
+
+    internal Interpretation<T> WithReplacements(IReadOnlyList<string> replacements) => With(copy => copy.Replacements = replacements);
 
     internal Interpretation<T> WithTroopChoices(IReadOnlyList<Interpretation<IReadOnlyList<FormationKind>>> choices) => With(copy => copy.TroopChoices = choices);
 

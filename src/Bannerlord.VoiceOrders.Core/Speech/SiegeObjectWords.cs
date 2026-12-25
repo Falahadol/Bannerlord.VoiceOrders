@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Bannerlord.VoiceOrders.Core.Plans;
 
 namespace Bannerlord.VoiceOrders.Core.Speech;
@@ -74,6 +76,12 @@ internal static class SiegeObjectWords
         new(SiegeObjectKind.SiegeEngine, SiegeNounForm.Neuter, false, "орудию", "орудия", "орудие", "орудием", "орудии"),
         new(SiegeObjectKind.SiegeEngine, SiegeNounForm.Plural, true, "орудиям", "орудий", "орудия", "орудиями", "орудиях")
     ];
+
+    private static readonly Regex AnyName = new(
+        $@"\b{OrderWords.AnyOf(from noun in Nouns from GrammaticalCase grammaticalCase in Enum.GetValues(typeof(GrammaticalCase)) select noun.In(grammaticalCase))}\b",
+        RegexOptions.CultureInvariant);
+
+    public static bool IsAnyNamed(string normalized) => AnyName.IsMatch(normalized);
 
     public static string In(GrammaticalCase grammaticalCase, params SiegeObjectKind[] kinds) =>
         OrderWords.AnyOf(

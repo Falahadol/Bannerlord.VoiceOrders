@@ -20,7 +20,7 @@ public sealed class SpeechInterpreter
     private const string Talk = "talk";
     private const string Speech = "speech";
 
-    private static readonly TimeSpan TroopChoiceTimeout = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan SecondQuestionTimeout = TimeSpan.FromSeconds(1.5);
     private static readonly Utterance Silence = new(new byte[SpeechFormat.BytesPerSecond]);
 
     private readonly WhisperClient _whisper;
@@ -115,18 +115,46 @@ public sealed class SpeechInterpreter
 
         string? answer = null;
         var interpretation = await AskQwenAsync(phrase, AskForPlanAsync, cancellation).ConfigureAwait(false);
-        if (interpretation.Meaning is { } understood)
+        if (interpretation.Meaning is not { } understood)
         {
-            interpretation = interpretation.WithTroopChoices(await ChooseTroopsAsync(understood, report, deadline, cancellation).ConfigureAwait(false));
+            return interpretation.WithModelAnswer(answer);
         }
 
-        return (interpretation.Meaning is { AwaitsOrder: true } ? Interpretation<VoicePlan>.Unfinished(phrase, OrderBeginning.Hint).WithQwenTime(interpretation.QwenTime) : interpretation).WithModelAnswer(answer);
+        var restored = await RestoreOrdersAsync().ConfigureAwait(false);
+        var replacements = InventedMachines.Remove(understood, order);
+        var choices = await ChooseTroopsAsync(understood, report, deadline, cancellation).ConfigureAwait(false);
+        return (understood.AwaitsOrder ? Interpretation<VoicePlan>.Unfinished(phrase, OrderBeginning.Hint) : Interpretation<VoicePlan>.Understood(phrase, understood))
+            .WithQwenTime(interpretation.QwenTime)
+            .WithModelAnswer(answer)
+            .WithRestoredOrders(restored)
+            .WithReplacements(replacements)
+            .WithTroopChoices(choices);
 
         async Task<VoicePlan> AskForPlanAsync()
         {
             answer = await UseQwen(Orders, () => _qwen.CompleteAsync(order, report, deadline)).ConfigureAwait(false);
             return QwenClient.ReadPlan(answer, order, report);
         }
+
+        async Task<Interpretation<VoicePlan>?> RestoreOrdersAsync()
+        {
+            if (LostOrders.In(answer!, order) is not { } lost)
+            {
+                return null;
+            }
+
+            using var repeatDeadline = StartDeadline(deadline, SecondQuestionTimeout);
+            var repeated = await AskQwenAsync(lost.To, () => RepeatAsync(lost, repeatDeadline.Token), cancellation, SecondQuestionTimeout).ConfigureAwait(false);
+            if (repeated.Meaning is { Groups.Count: > 0 } orders)
+            {
+                understood = lost.Merge(understood, orders);
+            }
+
+            return repeated;
+        }
+
+        async Task<VoicePlan> RepeatAsync(LostOrders lost, CancellationToken repeatDeadline) =>
+            lost.RestoredIn(QwenClient.ReadPlan(await UseQwen(Orders, () => _qwen.CompleteWithOrdersAsync(order, report, repeatDeadline)).ConfigureAwait(false), order, report));
     }
 
     private async Task<IReadOnlyList<Interpretation<IReadOnlyList<FormationKind>>>> ChooseTroopsAsync(VoicePlan plan, BattleReport? report, CancellationToken deadline, CancellationToken cancellation)
@@ -140,9 +168,9 @@ public sealed class SpeechInterpreter
                 continue;
             }
 
-            using var choiceDeadline = StartDeadline(deadline, TroopChoiceTimeout);
+            using var choiceDeadline = StartDeadline(deadline, SecondQuestionTimeout);
             var ask = () => UseQwen(Orders, () => _qwen.ChooseTroopAsync(question, choiceDeadline.Token));
-            var choice = await AskQwenAsync(question.To, ask, cancellation, TroopChoiceTimeout).ConfigureAwait(false);
+            var choice = await AskQwenAsync(question.To, ask, cancellation, SecondQuestionTimeout).ConfigureAwait(false);
             if (choice.Meaning is { } chosen)
             {
                 group.Name(chosen);

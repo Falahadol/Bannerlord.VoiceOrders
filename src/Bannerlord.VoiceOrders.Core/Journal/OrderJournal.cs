@@ -55,13 +55,21 @@ public sealed class OrderJournal
 
     private static string NotDone(Entry entry) => $"not done: {string.Join("; ", entry.Reasons.Distinct().DefaultIfEmpty("-"))}";
 
+    private static string[] Corrections(Entry entry) =>
+        [.. RestoredOrders(entry.Order.RestoredOrders), .. entry.Order.Replacements.Select(replacement => $"no machine named: {replacement}"), .. TroopChoices(entry)];
+
+    private static string[] RestoredOrders(Interpretation<VoicePlan>? restored) =>
+        restored is null
+            ? []
+            : [$"asked for the order: {restored.Phrase} -> {(restored.Meaning is { } plan ? plan.Groups.Count > 0 ? plan.Describe() : "none" : restored.Problem)}, {JournalLine.Seconds(restored.QwenTime)}"];
+
     private static string[] TroopChoices(Entry entry) =>
         entry.Order.TroopChoices
             .Select(choice => $"which troop: {choice.Phrase} -> {(choice.Meaning is { } chosen ? string.Join(", ", chosen) : choice.Problem)}, {JournalLine.Seconds(choice.QwenTime)}")
             .ToArray();
 
     private string DescribeNotDone(Entry entry) =>
-        JournalLine.Of(_now(), [Heard(entry), $"Qwen: {entry.Order.ModelAnswer ?? "-"}", .. TroopChoices(entry), Plan(entry), NotDone(entry)]);
+        JournalLine.Of(_now(), [Heard(entry), $"Qwen: {entry.Order.ModelAnswer ?? "-"}", .. Corrections(entry), Plan(entry), NotDone(entry)]);
 
     private string Describe(Entry entry, string durations) =>
         JournalLine.Of(
@@ -70,7 +78,7 @@ public sealed class OrderJournal
                 "order",
                 Heard(entry),
                 $"understood by: {Understood(entry.Order)}",
-                .. TroopChoices(entry),
+                .. Corrections(entry),
                 Plan(entry),
                 $"given to: {string.Join("; ", entry.Given.DefaultIfEmpty("-"))}",
                 NotDone(entry),

@@ -27,6 +27,7 @@ public sealed class QwenClient
 
     private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
     private static readonly string PlanSchema = ReadResource("plan-schema.json");
+    private static readonly string PlanSchemaWithOrders = DemandOrders(PlanSchema);
     private static readonly string AnswerPrompt = ReadResource("answer-prompt.txt");
 
     private static readonly Dictionary<MicrophoneMode, string> TalkPrompts = new()
@@ -70,6 +71,9 @@ public sealed class QwenClient
     public Task<string> CompleteAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
         AskAsync(SystemPrompt, BattleReportText.Before(phrase, report), "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
 
+    internal Task<string> CompleteWithOrdersAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
+        AskAsync(SystemPrompt, BattleReportText.Before(phrase, report), "plan", JObject.Parse(PlanSchemaWithOrders), MaxPlanTokens, cancellation);
+
     internal async Task<IReadOnlyList<FormationKind>> ChooseTroopAsync(TroopQuestion question, CancellationToken cancellation) =>
         question.Read(await AskAsync(SystemPrompt, question.Describe(), "plan", question.Schema(), MaxTroopTokens, cancellation).ConfigureAwait(false));
 
@@ -105,6 +109,17 @@ public sealed class QwenClient
 
         return JObject.Parse(body).SelectToken("choices[0].message.content")?.Value<string>()
             ?? throw new HttpRequestException($"Qwen returned no content: {body}");
+    }
+
+    private static string DemandOrders(string schema)
+    {
+        var strict = JObject.Parse(schema);
+        foreach (var orders in strict.SelectTokens("$..do").OfType<JObject>().Where(orders => orders["type"]?.ToString() == "array"))
+        {
+            orders["minItems"] = 1;
+        }
+
+        return strict.ToString(Formatting.None);
     }
 
     private static JObject ChoiceSchema(int answerCount) => new()

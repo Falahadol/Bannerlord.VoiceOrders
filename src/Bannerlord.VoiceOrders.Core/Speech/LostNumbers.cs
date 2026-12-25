@@ -7,6 +7,8 @@ namespace Bannerlord.VoiceOrders.Core.Speech;
 
 internal static class LostNumbers
 {
+    public const string Callings = "а|и|ну|эй|теперь|пусть|пускай|давай";
+
     private const string NumberAlone = "NumberAlone";
     private const string Everyone = "(?:все|всем)(?: группы| группам| отряды| отрядам)?";
 
@@ -62,7 +64,7 @@ internal static class LostNumbers
     public static bool IsNameAlone(string to) => Name.IsMatch(SpokenText.Normalize(to));
 
     private static Regex Address(string names) => new(
-        $"^(?:(?:а|и|ну|эй|теперь|пусть|пускай|давай),? )*(?:{names.Replace(" ", ",? ")})$",
+        $"^(?:(?:{Callings}),? )*(?:{names.Replace(" ", ",? ")})$",
         RegexOptions.CultureInvariant);
 
     private static void NameTheSameKind(GroupPlan group, Match numbers, FormationKind kind)
