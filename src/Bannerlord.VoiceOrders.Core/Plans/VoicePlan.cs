@@ -122,6 +122,15 @@ public sealed class PlanStep
     internal static PlanStep Of(OrderKind order, string said, PlanObject? siegeObject = null) => new() { Order = order, Said = said, Object = siegeObject };
 
     internal void FallBackInstead() => Order = OrderKind.FallBack;
+
+    internal void GuardInstead(PlanObject siegeObject)
+    {
+        Order = OrderKind.Guard;
+        Target = null;
+        Object = siegeObject;
+    }
+
+    internal void ForgetDistance() => Distance = null;
 }
 
 public sealed class PlanTarget
@@ -145,6 +154,8 @@ public sealed class PlanObject
     public bool Every { get; private set; }
 
     internal static PlanObject Of(SiegeObjectKind kind, Flank? side, bool every) => new() { Kind = kind, Side = side, Every = every };
+
+    internal void ForgetSide() => Side = null;
 }
 
 public sealed class WaitCondition

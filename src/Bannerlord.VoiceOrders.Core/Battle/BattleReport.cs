@@ -6,15 +6,18 @@ namespace Bannerlord.VoiceOrders.Core.Battle;
 
 public sealed class BattleReport
 {
-    private BattleReport(IReadOnlyList<TroopReport> troops, EnemyReport? enemy)
+    private BattleReport(IReadOnlyList<TroopReport> troops, EnemyReport? enemy, bool isAssault)
     {
         Troops = troops;
         Enemy = enemy;
+        IsAssault = isAssault;
     }
 
     public IReadOnlyList<TroopReport> Troops { get; }
 
     public EnemyReport? Enemy { get; }
+
+    public bool IsAssault { get; }
 
     public static BattleReport Of(IBattlefield field, Viewpoint player)
     {
@@ -24,7 +27,7 @@ public sealed class BattleReport
             .Select(troop => new TroopReport(troop, player))
             .ToList();
         var enemies = field.EnemyTroops.OfKind(FormationKind.All);
-        return new BattleReport(troops, enemies.Count > 0 ? new EnemyReport(enemies, player) : null);
+        return new BattleReport(troops, enemies.Count > 0 ? new EnemyReport(enemies, player) : null, field.Siege is { IsDefense: false });
     }
 }
 

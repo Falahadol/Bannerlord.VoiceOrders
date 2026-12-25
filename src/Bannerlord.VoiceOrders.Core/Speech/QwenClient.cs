@@ -43,7 +43,8 @@ public sealed class QwenClient
         _endpoint = new Uri(serverUrl, "/v1/chat/completions");
     }
 
-    public static VoicePlan ReadPlan(string answer) => LostNumbers.Restore(VoicePlan.Parse(answer));
+    public static VoicePlan ReadPlan(string answer, string phrase, BattleReport? report) =>
+        MistakenEnemy.ReplaceWithTheGate(InventedDetails.Remove(LostNumbers.Restore(VoicePlan.Parse(answer)), phrase), phrase, report);
 
     public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
     {

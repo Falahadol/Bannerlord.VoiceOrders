@@ -89,7 +89,7 @@ public sealed class SpeechInterpreter
         async Task<VoicePlan> AskForPlanAsync()
         {
             answer = await AskQwenAsync(Orders, () => _qwen.CompleteAsync(order, report, deadline)).ConfigureAwait(false);
-            return QwenClient.ReadPlan(answer);
+            return QwenClient.ReadPlan(answer, order, report);
         }
     }
 

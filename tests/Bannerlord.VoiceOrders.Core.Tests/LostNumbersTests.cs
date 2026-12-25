@@ -42,6 +42,12 @@ public sealed class LostNumbersTests
     [InlineData("первая и третья группы", "Group1", "Group1, Group3")]
     [InlineData("пехота и вторая группа", "Infantry", "Infantry, Group2")]
     [InlineData("вторая группа", "Group3", "Group2")]
+    [InlineData("Вторая группа", "Cavalry2", "Group2")]
+    [InlineData("третий отряд", "Ranged3", "Group3")]
+    [InlineData("отряд номер два", "Infantry2", "Group2")]
+    [InlineData("первая и вторая группы", "Ranged1, Ranged2", "Group1, Group2")]
+    [InlineData("вторые лучники и третья группа", "Ranged2, Ranged3", "Ranged2, Group3")]
+    [InlineData("второй отряд лучников", "Ranged2", "Ranged2")]
     public async Task Lost_number_is_taken_from_the_words_of_the_player(string to, string formations, string expected) =>
         (await Formations((to, formations))).Should().Equal(expected);
 
@@ -83,7 +89,6 @@ public sealed class LostNumbersTests
     [Theory]
     [InlineData("первые лучники", "вторые лучники")]
     [InlineData("первая группа", "вторая")]
-    [InlineData("первая группа", "вторая группа")]
     [InlineData("первые лучники", "вторая")]
     [InlineData("первая пехота", "вторые")]
     [InlineData("первые лучники и пехота", "вторая")]
@@ -102,6 +107,10 @@ public sealed class LostNumbersTests
     public async Task Kind_is_carried_through_several_numbers() =>
         (await Formations(("первые лучники", "Ranged1"), ("вторые", "Group2"), ("третьи", "Group3"), ("конница", "Cavalry"), ("вторая", "Group2")))
             .Should().Equal("Ranged1", "Ranged2", "Ranged3", "Cavalry", "Cavalry2");
+
+    [Fact]
+    public async Task Named_group_is_a_group_even_after_a_number_within_a_kind() =>
+        (await Formations(("первая группа лучников", "Ranged1"), ("вторая группа", "Ranged2"))).Should().Equal("Ranged1", "Group2");
 
     [Fact]
     public async Task Implied_kind_is_preferred_to_the_group_with_the_same_number()
@@ -206,7 +215,7 @@ public sealed class LostNumbersTests
     [InlineData("все отряды, кроме второй группы", "Group2")]
     public async Task Lost_exception_is_taken_from_the_words_of_the_player(string to, string expected)
     {
-        foreach (var (formations, except) in new[] { ("All", ""), ("", ""), ("All", "Group8"), ("Group6", ""), ("All", expected) })
+        foreach (var (formations, except) in new[] { ("All", ""), ("", ""), ("All", "Group8"), ("All", "HorseArcher4"), ("Group6", ""), ("All", expected) })
         {
             var group = (await Understand(AnswerExcept(to, formations, except))).Groups.Single();
 
@@ -222,7 +231,7 @@ public sealed class LostNumbersTests
         string.Join(", ", (await Understand(AnswerExcept(to, "All", ""))).Groups.Single().Except).Should().Be(expected);
 
     [Theory]
-    [InlineData("все, кроме второй группы", "Ranged2")]
+    [InlineData("все, кроме второй группы", "Group2")]
     [InlineData("все, кроме лучников", "")]
     [InlineData("все, кроме тех, что слева", "")]
     [InlineData("все, кроме второй", "Infantry2")]
@@ -277,7 +286,6 @@ public sealed class LostNumbersTests
     [InlineData("сначала лучники", "Ranged")]
     [InlineData("вторая группа и те, что слева", "")]
     [InlineData("вторая группа", "Group2")]
-    [InlineData("вторая группа", "Ranged2")]
     [InlineData("вторая группа и лучники", "Group2")]
     [InlineData("вторая", "Ranged")]
     [InlineData("их вторая группа", "Cavalry")]
