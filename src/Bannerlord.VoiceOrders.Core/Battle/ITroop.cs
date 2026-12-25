@@ -24,6 +24,8 @@ public interface ITroop
 
     bool IsInMelee { get; }
 
+    bool HasMissiles { get; }
+
     bool IsShooting { get; }
 
     bool IsFollowingPlayer { get; }

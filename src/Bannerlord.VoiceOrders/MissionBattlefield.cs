@@ -38,6 +38,8 @@ internal sealed class MissionBattlefield : IBattlefield
 
     public ISiege? Siege => FindSiege();
 
+    public FieldVector? PlayerPosition => _mission.MainAgent?.Position.AsVec2.ToField();
+
     private OrderController Orders => _mission.PlayerTeam.PlayerOrderController;
 
     public IReadOnlyList<ITroop> Troops(IEnumerable<Formation> formations) =>
@@ -140,7 +142,20 @@ internal sealed class MissionBattlefield : IBattlefield
         Command(troops, true, orders => orders.SetOrderWithPosition(OrderType.LookAtDirection, ToWorld(point)));
 
     public void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target) =>
-        Command(troops, true, orders => orders.SetOrderWithFormation(ToGame(order), FormationOf(target)));
+        Command(troops, true, orders =>
+        {
+            if (order != OrderKind.FireAtWill)
+            {
+                orders.SetOrderWithFormation(ToGame(order), FormationOf(target));
+                return;
+            }
+
+            orders.SetOrder(OrderType.FireAtWill);
+            foreach (var formation in orders.SelectedFormations)
+            {
+                formation.SetTargetFormation(FormationOf(target));
+            }
+        });
 
     public void Issue(IReadOnlyList<ITroop> troops, OrderKind order) =>
         Command(troops, true, orders =>

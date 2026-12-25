@@ -79,8 +79,8 @@ public sealed class EveryOrderTests
     [Fact]
     public void No_order_is_left_without_a_test() =>
         Orders.Select(row => (OrderKind)row[0]).Should().BeEquivalentTo(
-            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Where(order => order != OrderKind.ShootAt),
-            "a new order has to be described in the table above, and ShootAt names targets for the guns instead of moving a troop");
+            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Except([OrderKind.ShootAt, OrderKind.Circle, OrderKind.Protect, OrderKind.Surround]),
+            "a new order has to be described in the table above, ShootAt names targets for the guns, and the others go on for long and have tests of their own");
 
     [Theory]
     [MemberData(nameof(Orders))]

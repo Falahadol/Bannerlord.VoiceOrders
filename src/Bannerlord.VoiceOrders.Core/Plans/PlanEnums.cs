@@ -32,7 +32,10 @@ public enum OrderKind
     CloseGate,
     OpenGate,
     Guard,
-    ShootAt
+    ShootAt,
+    Circle,
+    Protect,
+    Surround
 }
 
 public enum FormationKind
@@ -107,5 +110,8 @@ public enum WaitEvent
     Arrived,
     EnemyWithin,
     Elapsed,
-    Engaged
+    Engaged,
+    Attacked,
+    NoArrows,
+    PlayerStopped
 }

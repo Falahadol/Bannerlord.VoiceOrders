@@ -26,17 +26,20 @@ public sealed class BattleReport
         var troops = field.CommandedTroops
             .Where(troop => troop.UnitCount > 0)
             .OrderBy(troop => troop.Number)
-            .Select(troop => new TroopReport(troop, player))
             .ToList();
         var enemies = field.EnemyTroops.OfKind(FormationKind.All);
-        return new BattleReport(troops, enemies.Count > 0 ? new EnemyReport(enemies, player) : null, field.Siege is { IsDefense: false });
+        var nearest = enemies.Count > 0 && troops.Count > 1 ? troops.OrderBy(DistanceToEnemy).First() : null;
+        return new BattleReport(troops.Select(troop => new TroopReport(troop, player, troop == nearest)).ToList(), enemies.Count > 0 ? new EnemyReport(enemies, player) : null, field.Siege is { IsDefense: false });
+
+        float DistanceToEnemy(ITroop troop) => enemies.Min(enemy => TroopArea.Of(enemy).DistanceTo(troop.Position));
     }
 }
 
 public sealed class TroopReport
 {
-    internal TroopReport(ITroop troop, Viewpoint player)
+    internal TroopReport(ITroop troop, Viewpoint player, bool isNearestToEnemy)
     {
+        IsNearestToEnemy = isNearestToEnemy;
         Number = troop.Number;
         Kind = troop.Kind;
         UnitCount = troop.UnitCount;
@@ -57,6 +60,8 @@ public sealed class TroopReport
     public float Distance { get; }
 
     public bool SurroundsPlayer { get; }
+
+    public bool IsNearestToEnemy { get; }
 
     public TroopActivity Activity { get; }
 

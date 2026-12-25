@@ -33,13 +33,15 @@ public sealed class ShortAnswerTests
     [InlineData("""{"wait":{"Elapsed":10},"do":"FollowMe"}""", "FollowMe (after 10 s)")]
     [InlineData("""{"do":"MoveTo","at":"Own Ranged1","side":"Left","m":"MissileRange"}""", "MoveTo (Own Ranged1, Left, MissileRange)")]
     [InlineData("""{"wait":null,"do":"Man","obj":"Catapult","side":"Left","every":true}""", "Man (every Left Catapult)")]
-    [InlineData("""{"wait":null,"do":"FallBack","m":3}""", "FallBack")]
+    [InlineData("""{"wait":null,"do":"FallBack","m":3}""", "FallBack (3 m)")]
+    [InlineData("""{"wait":{"Attacked":"Ranged","by":"Cavalry"},"do":"Protect","at":"Own Ranged","side":"Left","from":"Cavalry"}""", "Protect (Own Ranged, from Cavalry, Left, when Cavalry attacks Ranged)")]
+    [InlineData("""{"wait":{"PlayerStopped":true},"do":"Circle","at":"Enemy Infantry"}""", "Circle (Enemy Infantry, when the player stops)")]
+    [InlineData("""{"wait":{"NoArrows":"Ranged"},"do":"Surround","at":"Enemy All"}""", "Surround (Enemy All, when Ranged is out of arrows)")]
     public void Every_field_has_its_place(string step, string expected)
     {
         var plan = VoicePlan.Parse($$"""[{"to":"конница","who":["Cavalry"],"do":[{{step}}]}]""");
 
         plan.Describe().Should().Be($"Cavalry: {expected}");
-        plan.Groups.Single().Steps.Single().Distance?.NeedsMissiles.Should().BeTrue("steps to fall back are not a distance to a target");
     }
 
     [Fact]

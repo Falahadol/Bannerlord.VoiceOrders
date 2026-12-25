@@ -19,6 +19,8 @@ internal sealed class FakeBattlefield : IBattlefield
 
     public ISiege? Siege { get; set; }
 
+    public FieldVector? PlayerPosition { get; set; }
+
     public IReadOnlyList<ITroop> CommandedTroops => Own.Except(OutOfCommand).ToList();
 
     public IReadOnlyList<ITroop> FriendlyTroops => Own;

@@ -34,12 +34,13 @@ internal static class ShortAnswer
             ["order"] = order,
             ["waitFor"] = ExpandWait(step.OptionalField("wait")),
             ["target"] = ExpandTarget(step.OptionalField("at")),
-            ["object"] = ExpandObject(step)
+            ["against"] = step.OptionalField("from"),
+            ["object"] = ExpandObject(step),
+            ["distance"] = step.OptionalField("m")
         };
-        if (order.ToString() == nameof(OrderKind.MoveTo))
+        if (order.ToString() is nameof(OrderKind.MoveTo) or nameof(OrderKind.Protect))
         {
             expanded["approach"] = step.OptionalField("side");
-            expanded["distance"] = step.OptionalField("m");
         }
 
         return expanded;
@@ -80,9 +81,14 @@ internal static class ShortAnswer
             return new JObject { ["event"] = nameof(WaitEvent.EnemyWithin), ["meters"] = meters, ["formation"] = wait.OptionalField("of") };
         }
 
-        var awaited = new[] { nameof(WaitEvent.Arrived), nameof(WaitEvent.Engaged) }.FirstOrDefault(name => wait.OptionalField(name) is not null)
+        if (wait.OptionalField(nameof(WaitEvent.PlayerStopped)) is not null)
+        {
+            return new JObject { ["event"] = nameof(WaitEvent.PlayerStopped) };
+        }
+
+        var awaited = new[] { nameof(WaitEvent.Arrived), nameof(WaitEvent.Engaged), nameof(WaitEvent.Attacked), nameof(WaitEvent.NoArrows) }.FirstOrDefault(name => wait.OptionalField(name) is not null)
             ?? throw Unusable(wait, "is nothing to wait for");
-        return new JObject { ["event"] = awaited, ["formation"] = wait.Field(awaited) };
+        return new JObject { ["event"] = awaited, ["formation"] = wait.Field(awaited), ["by"] = wait.OptionalField("by") };
     }
 
     private static JToken Field(this JToken record, string name) => record.OptionalField(name) ?? throw Unusable(record, $"has no '{name}'");

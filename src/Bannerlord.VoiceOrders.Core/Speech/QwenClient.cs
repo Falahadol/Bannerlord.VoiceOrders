@@ -47,7 +47,7 @@ public sealed class QwenClient
     }
 
     public static VoicePlan ReadPlan(string answer, string phrase, BattleReport? report) =>
-        MistakenEnemy.ReplaceWithTheGate(InventedDetails.Remove(LostNumbers.Restore(VoicePlan.Parse(answer, phrase)), phrase), phrase, report);
+        SpokenTactics.Read(FlankAttack.LeadAroundTheEnemy(MistakenEnemy.ReplaceWithTheGate(InventedDetails.Remove(LostNumbers.Restore(VoicePlan.Parse(answer, phrase)), phrase), phrase, report)), phrase);
 
     public async Task<AnswerChoice> ChooseAsync(AnswerQuestion menu, string phrase, CancellationToken cancellation)
     {

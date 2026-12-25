@@ -38,6 +38,16 @@ internal sealed class FormationTroop : ITroop
 
     public bool IsInMelee => Formation.GetMovementTypeOfUnits() == Agent.MovementBehaviorType.Engaged;
 
+    public bool HasMissiles
+    {
+        get
+        {
+            var shooters = 0;
+            Formation.ApplyActionOnEachUnit(agent => shooters += agent.HasRangedWeapon(true) ? 1 : 0);
+            return shooters >= Math.Max(1, UnitCount * NoticeableShareOfShooters);
+        }
+    }
+
     public bool IsShooting => Formation.QuerySystem.MakingRangedAttackRatio >= NoticeableShareOfShooters;
 
     public bool IsFollowingPlayer =>

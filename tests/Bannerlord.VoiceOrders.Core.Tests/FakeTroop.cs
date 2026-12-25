@@ -36,6 +36,8 @@ internal sealed class FakeTroop : ITroop
 
     public bool IsInMelee { get; set; }
 
+    public bool HasMissiles { get; set; } = true;
+
     public bool IsShooting { get; set; }
 
     public bool IsFollowingPlayer { get; set; }

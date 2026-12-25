@@ -45,6 +45,11 @@ public static class PlanDescription
             yield return $"{target.Side} {target.Formation}";
         }
 
+        if (step.Against is { } against)
+        {
+            yield return $"from {against}";
+        }
+
         if (step.Object is { } siegeObject)
         {
             yield return Describe(siegeObject);
@@ -71,6 +76,10 @@ public static class PlanDescription
         {
             WaitEvent.EnemyWithin => $"when {wait.Formation ?? FormationKind.All} enemy is within {wait.Meters} m",
             WaitEvent.Engaged => $"when {wait.Formation} is in melee",
+            WaitEvent.Attacked when wait.By is { } attacker => $"when {attacker} attacks {wait.Formation}",
+            WaitEvent.Attacked => $"when {wait.Formation} is attacked",
+            WaitEvent.NoArrows => $"when {wait.Formation} is out of arrows",
+            WaitEvent.PlayerStopped => "when the player stops",
             WaitEvent.Elapsed => $"after {wait.Seconds} s",
             _ => wait.Formation is { } formation ? $"when {formation} arrives" : "on arrival"
         };

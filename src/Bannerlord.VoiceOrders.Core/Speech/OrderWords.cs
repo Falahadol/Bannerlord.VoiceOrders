@@ -44,7 +44,7 @@ internal static class OrderWords
             $"{LineUp} (?:по)?свободнее"),
         [OrderKind.ArrangementCircular] = AnyOf(
             Shape("круг", "в круг"), $"{LineUp} кругом", "круговая оборона", "(?:занять|займи|займите) круговую оборону"),
-        [OrderKind.ArrangementSchiltron] = Shape("каре", "в каре", "квадрат", "в квадрат", "квадратом"),
+        [OrderKind.ArrangementSchiltron] = AnyOf(Shape("каре", "в каре", "квадрат", "в квадрат", "квадратом", "еж", "ежом"), "ощетиниться", "ощетинься", "ощетиньтесь"),
         [OrderKind.ArrangementVee] = Shape("клин", "в клин", "клином"),
         [OrderKind.ArrangementColumn] = Shape("(?:походная )?колонна", "в (?:походную )?колонну", "(?:походной )?колонной"),
         [OrderKind.ArrangementScatter] = AnyOf(

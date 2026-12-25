@@ -124,8 +124,8 @@ public sealed class PlanExecutorTests
     }
 
     [Theory]
-    [InlineData("Left", -20.5f, 2)]
-    [InlineData("Right", 20.5f, 2)]
+    [InlineData("Left", -45.5f, 2)]
+    [InlineData("Right", 45.5f, 2)]
     [InlineData("Rear", 0, -7)]
     [InlineData("Front", 0, 11)]
     public void Sides_of_an_own_troop_follow_its_facing(string approach, float right, float forward)

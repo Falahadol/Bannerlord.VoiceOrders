@@ -14,6 +14,8 @@ internal static class FormationKindTraits
 
     public static IReadOnlyList<FormationKind> NumberedInKind { get; } = Every.Where(formation => formation.PlaceInKind() is not null).ToList();
 
+    public static bool IsMounted(this FormationKind kind) => kind is FormationKind.Cavalry or FormationKind.HorseArcher;
+
     public static int? GroupNumber(this FormationKind formation) =>
         formation is >= FormationKind.Group1 and <= FormationKind.Group8 ? formation - FormationKind.Group1 + 1 : null;
 
