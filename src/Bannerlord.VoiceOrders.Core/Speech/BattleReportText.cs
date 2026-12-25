@@ -23,7 +23,10 @@ internal static class BattleReportText
     }
 
     private static string Line(TroopReport troop) =>
-        $"{troop.Number} — {Name(troop.Kind)}, {troop.UnitCount} чел., {Name(troop.Bearing)} {Rounded(troop.Distance, MetersToTroops)} м, {Name(troop.Activity)}";
+        $"{troop.Number} — {Name(troop.Kind)}, {troop.UnitCount} чел., {Place(troop)}, {Name(troop.Activity)}";
+
+    private static string Place(TroopReport troop) =>
+        troop.SurroundsPlayer ? "рядом" : $"{Name(troop.Bearing)} {Rounded(troop.Distance, MetersToTroops)} м";
 
     private static string Line(EnemyReport enemy) =>
         $"Враг: {string.Join(", ", enemy.UnitCounts.Select(units => $"{Name(units.Kind)} {units.Count}"))}; {Name(enemy.Bearing)} {Rounded(enemy.Distance, MetersToEnemies)} м";

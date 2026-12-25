@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Bannerlord.VoiceOrders.Core.Dialogue;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.LogEntries;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.Localization;
+
+namespace Bannerlord.VoiceOrders;
+
+internal static class LordFactsReader
+{
+    private const float NewsLifetimeInDays = 7;
+
+    public static LordFacts Read(Hero lord)
+    {
+        var clan = lord.Clan;
+        var realm = clan?.Kingdom;
+        return new LordFacts
+        {
+            Name = Text(lord.Name),
+            IsFemale = lord.IsFemale,
+            Age = (int)lord.Age,
+            Culture = Text(lord.Culture?.Name),
+            Clan = TextOrNull(clan?.Name),
+            IsClanLeader = clan?.Leader == lord,
+            Realm = TextOrNull(realm?.Name),
+            RealmLeader = TextOrNull(realm?.Leader?.Name),
+            IsRealmLeader = realm is not null && realm.Leader == lord,
+            Personality = ReadPersonality(lord),
+            ClanLands = clan?.Fiefs.Select(fief => Text(fief.Name)).ToList() ?? new List<string>(),
+            Family = ReadFamily(lord).Select(relative => $"{relative.Kinship} {Text(relative.Hero.Name)}").ToList(),
+            Date = ReadDate(CampaignTime.Now),
+            InSettlement = TextOrNull(lord.CurrentSettlement?.Name),
+            NearSettlement = TextOrNull(lord.LastKnownClosestSettlement?.Name),
+            HeadingTo = lord.IsPrisoner ? null : TextOrNull(lord.PartyBelongedTo?.TargetSettlement?.Name),
+            BesiegedBy = TextOrNull(lord.CurrentSettlement?.SiegeEvent?.BesiegerCamp?.LeaderParty?.Name),
+            Besieging = TextOrNull(lord.PartyBelongedTo?.BesiegedSettlement?.Name),
+            EnemyNearby = FindEnemyNearby(lord),
+            News = ReadNews(lord),
+            Player = new PlayerFacts
+            {
+                Name = Text(Hero.MainHero.Name),
+                Clan = Text(Clan.PlayerClan.Name),
+                ClanTier = Clan.PlayerClan.Tier,
+                HasMetLord = lord.HasMet
+            }
+        };
+    }
+
+    public static LordState ReadState(Hero lord)
+    {
+        var player = Hero.MainHero;
+        var realm = player.Clan.Kingdom;
+        return new LordState
+        {
+            Troops = lord.IsPrisoner ? 0 : lord.PartyBelongedTo?.MemberRoster.TotalManCount ?? 0,
+            IsWounded = lord.IsWounded,
+            IsPrisoner = lord.IsPrisoner,
+            IsPrisonerOfPlayer = lord.IsPrisoner && lord.PartyBelongedToAsPrisoner == PartyBase.MainParty,
+            Enemies = ReadEnemies(lord.MapFaction),
+            PlayerRealm = TextOrNull(realm?.Name),
+            IsPlayerRealmLeader = realm is not null && realm.Leader == player,
+            IsPlayerMercenary = player.Clan.IsUnderMercenaryService,
+            PlayerTroops = MobileParty.MainParty?.MemberRoster.TotalManCount ?? 0,
+            Relation = (int)lord.GetRelationWithPlayer(),
+            IsAtWarWithPlayer = lord.MapFaction?.IsAtWarWith(player.MapFaction) ?? false
+        };
+    }
+
+    private static IReadOnlyDictionary<PersonalityTrait, int> ReadPersonality(Hero lord) => new Dictionary<PersonalityTrait, int>
+    {
+        [PersonalityTrait.Mercy] = lord.GetTraitLevel(DefaultTraits.Mercy),
+        [PersonalityTrait.Valor] = lord.GetTraitLevel(DefaultTraits.Valor),
+        [PersonalityTrait.Honor] = lord.GetTraitLevel(DefaultTraits.Honor),
+        [PersonalityTrait.Generosity] = lord.GetTraitLevel(DefaultTraits.Generosity),
+        [PersonalityTrait.Calculating] = lord.GetTraitLevel(DefaultTraits.Calculating)
+    };
+
+    private static List<(string Kinship, Hero Hero)> ReadFamily(Hero lord)
+    {
+        var family = new List<(string Kinship, Hero? Hero)> { (lord.IsFemale ? "муж" : "жена", lord.Spouse) };
+        family.AddRange(lord.Children.Select(child => (child.IsFemale ? "дочь" : "сын", (Hero?)child)));
+        family.Add(("отец", lord.Father));
+        family.Add(("мать", lord.Mother));
+        family.AddRange(lord.Siblings.Select(sibling => (sibling.IsFemale ? "сестра" : "брат", (Hero?)sibling)));
+        return family.Where(relative => relative.Hero is { IsAlive: true }).Select(relative => (relative.Kinship, relative.Hero!)).ToList();
+    }
+
+    private static IReadOnlyList<string> ReadEnemies(IFaction? side) =>
+        side?.FactionsAtWarWith
+            .Where(enemy => enemy.IsKingdomFaction || enemy == Hero.MainHero.MapFaction)
+            .Select(enemy => Text(enemy.Name))
+            .ToList()
+        ?? new List<string>();
+
+    private static EnemyTroop? FindEnemyNearby(Hero lord)
+    {
+        if (MobileParty.MainParty is not { } player || lord.MapFaction is not { } side)
+        {
+            return null;
+        }
+
+        var ownTroops = lord.PartyBelongedTo is { } own ? CountTroops(own) : 0;
+        var enemies = new List<MobileParty>();
+        var search = MobileParty.StartFindingLocatablesAroundPosition(player.GetPosition2D, player.SeeingRange);
+        while (MobileParty.FindNextLocatable(ref search) is { } party)
+        {
+            if (party != player && party.IsVisible && party.IsLordParty && party.AttachedTo is null && side.IsAtWarWith(party.MapFaction))
+            {
+                enemies.Add(party);
+            }
+        }
+
+        var strongest = enemies.OrderByDescending(CountTroops).FirstOrDefault();
+        return strongest is not null && CountTroops(strongest) >= ownTroops
+            ? new EnemyTroop(Text(strongest.Army?.Name ?? strongest.Name), CountTroops(strongest))
+            : null;
+    }
+
+    private static int CountTroops(MobileParty party) =>
+        party.Army is { } army && army.LeaderParty == party ? army.TotalManCount : party.MemberRoster.TotalManCount;
+
+    private static IReadOnlyList<NewsItem> ReadNews(Hero lord)
+    {
+        var family = ReadFamily(lord).Select(relative => relative.Hero).Append(lord).ToList();
+        var news = new List<NewsItem>();
+        var log = Campaign.Current.LogEntryHistory.GameActionLogs;
+        for (var index = log.Count - 1; index >= 0 && log[index].GameTime.ElapsedDaysUntilNow <= NewsLifetimeInDays; index--)
+        {
+            var entry = log[index];
+            if (entry is IEncyclopediaLog told && !IsHiddenByCaptivity(lord, entry.GameTime) && FindCircle(told, lord, family) is { } circle)
+            {
+                news.Add(new NewsItem(Text(told.GetEncyclopediaText()), (int)entry.GameTime.ElapsedDaysUntilNow, circle));
+            }
+        }
+
+        return news;
+    }
+
+    private static bool IsHiddenByCaptivity(Hero lord, CampaignTime time) => lord.IsPrisoner && time > lord.CaptivityStartTime;
+
+    private static NewsCircle? FindCircle(IEncyclopediaLog told, Hero lord, IEnumerable<Hero> family)
+    {
+        if (family.Any(told.IsVisibleInEncyclopediaPageOf))
+        {
+            return NewsCircle.Family;
+        }
+
+        if (lord.Clan is { } clan && told.IsVisibleInEncyclopediaPageOf(clan))
+        {
+            return NewsCircle.Clan;
+        }
+
+        return lord.Clan?.Kingdom is { } realm && told.IsVisibleInEncyclopediaPageOf(realm) ? NewsCircle.Realm : null;
+    }
+
+    private static string ReadDate(CampaignTime now)
+    {
+        var season = now.GetSeasonOfYear switch
+        {
+            CampaignTime.Seasons.Spring => "весна",
+            CampaignTime.Seasons.Summer => "лето",
+            CampaignTime.Seasons.Autumn => "осень",
+            CampaignTime.Seasons.Winter => "зима",
+            var unknown => throw new ArgumentOutOfRangeException(nameof(now), unknown, "unknown season")
+        };
+        return $"{season}, {now.GetDayOfSeason + 1}-й день, {now.GetYear} год, {(now.IsNightTime ? "ночь" : "день")}";
+    }
+
+    private static string Text(TextObject? text) => PlainText.From(text?.ToString() ?? "");
+
+    private static string? TextOrNull(TextObject? text) => text is null ? null : Text(text);
+}

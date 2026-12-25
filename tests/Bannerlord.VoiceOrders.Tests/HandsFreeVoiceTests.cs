@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
@@ -20,7 +22,11 @@ public sealed class HandsFreeVoiceTests : IDisposable
     private readonly GameBattle _battle = new();
     private readonly FakeModels _models = new() { QwenAnswer = Charge };
     private readonly List<string> _messages = new();
+    private readonly List<string> _journal = new();
+    private readonly List<string> _log = new();
     private readonly VoiceOrdersMissionBehavior _behavior;
+    private readonly FakeLord _lord = new();
+    private readonly MicrophoneSwitch _switch;
     private readonly HandsFreeVoice _voice;
     private volatile FakeMicrophone? _microphone;
 
@@ -28,10 +34,12 @@ public sealed class HandsFreeVoiceTests : IDisposable
     {
         InformationManager.DisplayMessageInternal += OnMessage;
         _battle.LetThePlayerCommand();
-        _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, null, _models.Interpreter).With("Mission", _battle.Mission);
+        _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, null, _models.Interpreter, new OrderJournal(_journal.Add, _log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))).With("Mission", _battle.Mission);
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { _behavior });
         var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show);
-        _voice = new HandsFreeVoice(listening, _models.Interpreter, new Keyword("приказ"));
+        _switch = new MicrophoneSwitch(listening);
+        var keyword = new Keyword("приказ");
+        _voice = new HandsFreeVoice(_switch, _models.Interpreter, keyword, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))));
     }
 
     public void Dispose()
@@ -51,6 +59,48 @@ public sealed class HandsFreeVoiceTests : IDisposable
 
         _battle.Orders.Received.Should().ContainSingle().Which.Type.Should().Be(OrderType.Charge);
         _messages.Should().Contain("Voice Orders: heard \"Приказ, конница, в атаку.\"");
+        Settle();
+        _journal.Should().BeEmpty("the whole order was obeyed");
+        _log.Should().ContainSingle().Which.Should().StartWith("2026-12-24 22:05:07\torder\theard: Приказ, конница, в атаку.\tunderstood by: dictionary\tplan: Cavalry: Charge\tgiven to: Cavalry -> 3\tnot done: -\tspeech 0.5");
+    }
+
+    [Theory]
+    [InlineData("Приказ, спойте песню.", """{"groups":[]}""", "plan: none\tnot done: this is not an order")]
+    [InlineData("Приказ, лекари, в бой.", """{"groups":[{"formations":["Group7"],"steps":[{"order":"Charge"}]}]}""", "plan: Group7: Charge\tnot done: Group7: no such troops under your command")]
+    [InlineData("Приказ, копайте ров.", "oops", null)]
+    public void Order_that_was_not_carried_out_is_written_down(string phrase, string answer, string? outcome)
+    {
+        _models.QwenAnswer = answer;
+        Say(phrase);
+
+        TickUntil(() => _journal.Count > 0);
+        Settle();
+
+        _journal.Should().ContainSingle().Which.Should().StartWith($"2026-12-24 22:05:07\theard: {phrase}\tQwen: {answer}\t{outcome ?? "plan: none\tnot done: Qwen gave an unreadable answer"}");
+    }
+
+    [Fact]
+    public void Keyword_alone_is_not_written_down()
+    {
+        Say("Приказ.");
+
+        TickUntil(() => _messages.Contains("Voice Orders: say the order"));
+        Settle();
+
+        _journal.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Order_already_given_is_obeyed_after_the_microphone_goes_off()
+    {
+        Say("Приказ, конница, в атаку.");
+        _voice.Tick();
+
+        _switch.Toggle();
+        TickUntil(() => _battle.Orders.Received.Count > 0);
+
+        _battle.Orders.Received.Should().ContainSingle().Which.Type.Should().Be(OrderType.Charge);
+        _microphone!.IsDisposed.Should().BeTrue();
     }
 
     [Fact]
@@ -86,6 +136,8 @@ public sealed class HandsFreeVoiceTests : IDisposable
         _battle.Orders.Received.Should().BeEmpty();
         _models.QwenRequests.Should().Be(0);
         _messages.Should().Equal("Voice Orders: listening to Headset");
+        _journal.Should().BeEmpty("strangers talk near this microphone");
+        _log.Should().BeEmpty("strangers talk near this microphone");
     }
 
     [Fact]
@@ -132,6 +184,73 @@ public sealed class HandsFreeVoiceTests : IDisposable
 
         conversation.Clicked.Should().BeEmpty();
         _battle.Orders.Received.Should().BeEmpty("a conversation is not a place for battle orders");
+        _journal.Should().BeEmpty("talk near a lord is not an order");
+    }
+
+    [Fact]
+    public void Lord_hears_nothing_while_the_key_keeps_the_microphone_off()
+    {
+        using var conversation = OfferAnswers();
+        _lord.Partner = "лорд";
+        _models.QwenAnswer = """{"toLord":true,"asks":"","action":0,"reply":"Терпимо.","mood":0}""";
+        _models.Hears("Как дела?");
+        var key = new FakeTalkKey();
+        var control = new MicrophoneControl(_switch, key, () => false, (IMicrophoneIcon)Stub.Of(typeof(IMicrophoneIcon), new() { ["Show"] = _ => null }));
+        var first = TurnOn();
+        first.Record(Sound.Vowel(0.5));
+        Tick();
+
+        key.Press();
+        control.Tick();
+        first.Record(Sound.Silence(1));
+        TickUntil(() => first.IsDisposed);
+        first.Record(Speech);
+        Settle();
+
+        _microphone.Should().BeSameAs(first, "a switched off microphone stays closed");
+        _models.UnusedTranscripts.Should().Be(1, "nothing said is even transcribed");
+        _lord.Menu.LordLine.Should().Be("Что вам угодно?");
+
+        control.Tick();
+        TickUntil(() => _microphone != first && _microphone!.IsStarted);
+        _microphone!.Record(Sound.Silence(0.02));
+        _microphone.Record(Speech);
+
+        TickUntil(() => _lord.Menu.LordLine == "Терпимо.");
+    }
+
+    [Theory]
+    [InlineData("Мам, я потом поем.")]
+    [InlineData("Приказ, конница, в атаку.")]
+    public void Talk_that_is_not_for_the_lord_leaves_no_trace(string talk)
+    {
+        using var conversation = OfferAnswers();
+        _lord.Partner = "лорд";
+        _models.QwenAnswer = """{"toLord":false,"asks":"","action":0,"reply":"","mood":0}""";
+        Say(talk);
+
+        TickUntil(() => _models.QwenRequests == 1);
+        Settle();
+
+        _lord.Menu.LordLine.Should().Be("Что вам угодно?");
+        _messages.Should().Equal("Voice Orders: listening to Headset");
+        _battle.Orders.Received.Should().BeEmpty();
+        _journal.Should().BeEmpty("strangers talk near this microphone");
+        _log.Should().BeEmpty("strangers talk near this microphone");
+    }
+
+    [Fact]
+    public void Talk_with_the_lord_is_not_written_down()
+    {
+        using var conversation = OfferAnswers();
+        _lord.Partner = "лорд";
+        _models.QwenAnswer = """{"toLord":true,"asks":"","action":0,"reply":"Терпимо.","mood":0}""";
+        Say("Как дела?");
+
+        TickUntil(() => _lord.Menu.LordLine == "Терпимо.");
+        Settle();
+
+        _journal.Should().BeEmpty();
     }
 
     [Fact]

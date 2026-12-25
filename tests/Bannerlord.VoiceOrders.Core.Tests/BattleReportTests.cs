@@ -93,6 +93,16 @@ public sealed class BattleReportTests
         Report().Enemy.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(9, "рядом")]
+    [InlineData(11, "справа 10 м")]
+    public async Task Troop_around_the_player_is_near(float right, string place)
+    {
+        _field.Own.Add(new FakeTroop(FormationKind.Infantry, right, 0) { Number = 1 });
+
+        (await Question()).Should().Contain($"1 — пехота, 50 чел., {place}, стоит");
+    }
+
     [Fact]
     public async Task Order_is_sent_alone_when_there_is_nobody_to_report_about() => (await Question()).Should().Be(Order);
 

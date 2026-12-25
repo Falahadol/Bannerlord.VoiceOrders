@@ -2,12 +2,19 @@ using System;
 using System.IO;
 using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
+using Bannerlord.VoiceOrders.Sieges;
 using Newtonsoft.Json;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.Core;
 using TaleWorlds.InputSystem;
+using TaleWorlds.Library;
 using TaleWorlds.ModuleManager;
 using TaleWorlds.MountAndBlade;
+using TaleWorlds.ScreenSystem;
 
 namespace Bannerlord.VoiceOrders;
 
@@ -15,13 +22,19 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
 {
     private const string ModuleId = "Bannerlord.VoiceOrders";
     private const string SettingsFileName = "settings.json";
+    private const string NotDoneFileName = "VoiceOrdersNotDone.txt";
+    private const string JournalFileName = "VoiceOrdersLog.txt";
+    private const long MaxJournalBytes = 1024 * 1024;
 
     private static readonly TimeSpan InterpretationTimeout = TimeSpan.FromSeconds(20);
 
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false });
+    private readonly JournalFile _notDoneFile = new(() => FindPath(NotDoneFileName), MaxJournalBytes, GameLog.Show);
+    private readonly JournalFile _journalFile = new(() => FindPath(JournalFileName), MaxJournalBytes, GameLog.Show);
     private ITalkKey? _talkKey;
     private SpeechInterpreter? _interpreter;
     private IVoice? _voice;
+    private MicrophoneControl? _microphoneControl;
     private ConversationWarmUp? _conversationWarmUp;
     private string? _startupProblem;
 
@@ -37,9 +50,21 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
                 new WhisperClient(_http, settings.WhisperUrl),
                 new QwenClient(_http, settings.QwenUrl),
                 InterpretationTimeout);
-            _voice = settings.MicrophoneMode == MicrophoneMode.Keyword
-                ? new HandsFreeVoice(new HandsFreeListening(OpenMicrophone, GameLog.Show), _interpreter, new Keyword(settings.Keyword))
-                : CreateConversationVoice(_interpreter, _talkKey = new KeyboardTalkKey(ReadTalkKey(settings)));
+            var talks = new TalkJournal(_journalFile.Write, () => DateTime.Now);
+            var key = new KeyboardTalkKey(ReadTalkKey(settings));
+            if (settings.MicrophoneMode == MicrophoneMode.Keyword)
+            {
+                var microphone = new MicrophoneSwitch(new HandsFreeListening(OpenMicrophone, GameLog.Show));
+                _microphoneControl = new MicrophoneControl(microphone, key, IsTyping, new MicrophoneIcon());
+                var keyword = new Keyword(settings.Keyword);
+                _voice = new HandsFreeVoice(microphone, _interpreter, keyword, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, GameLog.Show, talks));
+            }
+            else
+            {
+                _talkKey = key;
+                _voice = CreateConversationVoice(_interpreter, key, talks);
+            }
+
             _conversationWarmUp = new ConversationWarmUp(_interpreter.WarmUpForAnswersAsync);
         }
         catch (Exception exception) when (exception is IOException or JsonException or NotSupportedException or ArgumentException)
@@ -54,11 +79,23 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         GameLog.Show(_startupProblem is null ? "loaded" : $"disabled, {_startupProblem}");
     }
 
+    protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
+    {
+        base.OnGameStart(game, gameStarterObject);
+        if (gameStarterObject is CampaignGameStarter)
+        {
+            LordMeetings.FollowNewCampaign();
+        }
+    }
+
     protected override void OnApplicationTick(float dt)
     {
         base.OnApplicationTick(dt);
         _conversationWarmUp?.Tick();
+        _microphoneControl?.Tick();
         _voice?.Tick();
+        _notDoneFile.Tick();
+        _journalFile.Tick();
     }
 
     protected override void OnSubModuleUnloaded()
@@ -74,16 +111,29 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         if (_voice is not null && _interpreter is { } interpreter && !GameNetwork.IsMultiplayer)
         {
             var talk = _talkKey is null ? null : CreatePushToTalk(_talkKey);
-            mission.AddMissionBehavior(new VoiceOrdersMissionBehavior(mission, talk, interpreter));
+            mission.AddMissionBehavior(new VoiceOrdersMissionBehavior(mission, talk, interpreter, new OrderJournal(_notDoneFile.Write, _journalFile.Write, () => DateTime.Now)));
+        }
+
+        if (!GameNetwork.IsMultiplayer)
+        {
+            mission.AddMissionBehavior(new SiegeWatchBehavior(_ => false));
         }
     }
 
-    private static ConversationVoice CreateConversationVoice(SpeechInterpreter interpreter, ITalkKey key) =>
-        new(CreatePushToTalk(key), async (utterance, answers, cancellation) => await interpreter.InterpretAnswerAsync(utterance, answers, cancellation));
+    private static ConversationVoice CreateConversationVoice(SpeechInterpreter interpreter, ITalkKey key, TalkJournal talks) =>
+        new(
+            CreatePushToTalk(key),
+            async (utterance, answers, cancellation) => await interpreter.InterpretAnswerAsync(utterance, answers, cancellation),
+            SpokenTalk.WithTalkKey(new ConversationLord(), interpreter, GameLog.Show, talks));
 
     private static PushToTalk CreatePushToTalk(ITalkKey key) => new(key, OpenMicrophone, GameLog.Show);
 
     private static IMicrophone OpenMicrophone(IAudioSink sink) => new Microphone(sink);
+
+    private static string FindPath(string fileName) =>
+        new PlatformFilePath(new PlatformDirectoryPath(PlatformFileType.User, ""), fileName).FileFullPath;
+
+    private static bool IsTyping() => ScreenManager.FocusedLayer is { } layer && layer.IsFocusedOnInput();
 
     private static InputKey ReadTalkKey(VoiceOrdersSettings settings) =>
         Enum.TryParse<InputKey>(settings.PushToTalkKey, out var key) && Enum.IsDefined(typeof(InputKey), key)

@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Bannerlord.VoiceOrders.Core.Audio;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
 using TaleWorlds.MountAndBlade;
@@ -20,7 +21,7 @@ public sealed class PressedOrderInBattleTests : IDisposable
     {
         _battle.LetThePlayerCommand();
         var talk = new PushToTalk(_key, recorder => _microphone = new FakeMicrophone(recorder), _ => { });
-        _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, talk, _models.Interpreter).With("Mission", _battle.Mission);
+        _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, talk, _models.Interpreter, new OrderJournal(_ => { }, _ => { }, () => DateTime.Now)).With("Mission", _battle.Mission);
         _behavior.OnMissionTick(0);
     }
 

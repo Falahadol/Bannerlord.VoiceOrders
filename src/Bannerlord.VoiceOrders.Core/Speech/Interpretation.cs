@@ -1,3 +1,5 @@
+using System;
+
 namespace Bannerlord.VoiceOrders.Core.Speech;
 
 public sealed class Interpretation<T>
@@ -19,9 +21,28 @@ public sealed class Interpretation<T>
 
     public bool IsUnfinished { get; }
 
+    public string? ModelAnswer { get; private set; }
+
+    public TimeSpan? WhisperTime { get; private set; }
+
+    public TimeSpan? QwenTime { get; private set; }
+
     public static Interpretation<T> Understood(string phrase, T meaning) => new(phrase, meaning, null);
 
     public static Interpretation<T> Failed(string phrase, string problem) => new(phrase, null, problem);
 
     public static Interpretation<T> Unfinished(string phrase, string hint) => new(phrase, null, hint, true);
+
+    internal Interpretation<T> WithModelAnswer(string? answer) => With(copy => copy.ModelAnswer = answer);
+
+    internal Interpretation<T> WithWhisperTime(TimeSpan? time) => With(copy => copy.WhisperTime = time);
+
+    internal Interpretation<T> WithQwenTime(TimeSpan? time) => With(copy => copy.QwenTime = time);
+
+    private Interpretation<T> With(Action<Interpretation<T>> change)
+    {
+        var copy = (Interpretation<T>)MemberwiseClone();
+        change(copy);
+        return copy;
+    }
 }

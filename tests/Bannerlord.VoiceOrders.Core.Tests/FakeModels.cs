@@ -19,7 +19,7 @@ internal sealed class FakeModels
     private readonly ConcurrentQueue<Task<string>> _qwenAnswers = new();
     private int _qwenRequests;
 
-    public FakeModels()
+    public FakeModels(Func<TimeSpan>? now = null)
     {
         _server.Answer(WhisperPath, async _ => Json(new JObject { ["text"] = await NextTranscript() }));
         _server.Answer(QwenPath, async _ =>
@@ -31,7 +31,7 @@ internal sealed class FakeModels
         });
         var http = new HttpClient(_server);
         var url = new Uri("http://models.test/");
-        Interpreter = new SpeechInterpreter(new WhisperClient(http, url), new QwenClient(http, url), TimeSpan.FromSeconds(30));
+        Interpreter = new SpeechInterpreter(new WhisperClient(http, url), new QwenClient(http, url), TimeSpan.FromSeconds(30), now ?? (() => TimeSpan.Zero));
     }
 
     public SpeechInterpreter Interpreter { get; }

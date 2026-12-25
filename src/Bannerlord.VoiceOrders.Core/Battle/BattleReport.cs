@@ -37,6 +37,7 @@ public sealed class TroopReport
         UnitCount = troop.UnitCount;
         Bearing = player.BearingOf(troop.Position);
         Distance = player.Position.DistanceTo(troop.Position);
+        SurroundsPlayer = TroopArea.Of(troop).DistanceTo(player.Position) == 0;
         Activity = ActivityOf(troop);
     }
 
@@ -49,6 +50,8 @@ public sealed class TroopReport
     public Bearing Bearing { get; }
 
     public float Distance { get; }
+
+    public bool SurroundsPlayer { get; }
 
     public TroopActivity Activity { get; }
 

@@ -42,13 +42,16 @@ public sealed class CalledOrders
             return Nothing;
         }
 
-        return transcript.Meaning switch
+        return TranscribedIn(transcript.WhisperTime, transcript.Meaning switch
         {
             null => Answer(Interpretation<VoicePlan>.Failed(transcript.Phrase, transcript.Problem!)),
             "" => Nothing,
             var text => FindOrder(text, phrase, report, cancellation)
-        };
+        });
     }
+
+    private static async Task<Interpretation<VoicePlan>?> TranscribedIn(TimeSpan? whisperTime, Task<Interpretation<VoicePlan>?> interpretation) =>
+        (await interpretation.ConfigureAwait(false))?.WithWhisperTime(whisperTime);
 
     private static bool IsFragment(string text, SpokenPhrase phrase) =>
         phrase.VoiceDuration <= LongestFragmentVoice && SimpleOrders.Find(text) is null;

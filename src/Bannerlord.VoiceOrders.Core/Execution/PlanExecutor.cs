@@ -22,19 +22,31 @@ public sealed class PlanExecutor
         _report = report;
     }
 
-    public void Start(VoicePlan plan, GroundPoint? pointedAt, float now, ISiegeObject? pointedObject = null)
+    public void Start(VoicePlan plan, GroundPoint? pointedAt, float now, ISiegeObject? pointedObject = null, Action<string>? onNotDone = null, Action<string>? onGiven = null)
     {
+        var report = _report + onNotDone;
         if (_field.CommandedTroops.OfKind(FormationKind.All).Count == 0)
         {
-            _report("there are no troops under your command");
+            report("there are no troops under your command");
             return;
         }
 
-        var assignments = Assign(plan).Where(assignment => assignment.Troops.Count > 0 && CanStart(assignment.Group, assignment.Troops, pointedObject)).ToList();
+        var assigned = Assign(plan, report);
+        foreach (var (group, _) in assigned.Where(assignment => assignment.Group.IsForEveryone && assignment.Troops.Count == 0))
+        {
+            onNotDone?.Invoke($"{group.Addressee()}: nobody is left for this order");
+        }
+
+        var assignments = assigned.Where(assignment => assignment.Troops.Count > 0 && CanStart(assignment.Group, assignment.Troops, pointedObject, report)).ToList();
         Cancel(assignments.Where(assignment => !IsOnlyAboutTargets(assignment.Group)).SelectMany(assignment => assignment.Troops).Distinct().ToList());
+        foreach (var (group, troops) in assignments)
+        {
+            onGiven?.Invoke($"{group.Addressee()} -> {string.Join(", ", troops.Select(troop => troop.Number).OrderBy(number => number))}");
+        }
+
         var friends = new FriendlyTroops(_field);
         _runs.AddRange(assignments
-            .Select(assignment => new GroupRun(_field, friends, _crews, _guns, plan, assignment.Group, pointedAt, pointedObject, assignment.Troops, IsHeadingOut, _report, now)));
+            .Select(assignment => new GroupRun(_field, friends, _crews, _guns, plan, assignment.Group, pointedAt, pointedObject, assignment.Troops, IsHeadingOut, report, now)));
         Tick(now);
     }
 
@@ -69,12 +81,12 @@ public sealed class PlanExecutor
 
     private static bool IsOnlyAboutTargets(GroupPlan group) => group.Steps.All(step => step.Order == OrderKind.ShootAt);
 
-    private bool CanStart(GroupPlan group, IReadOnlyList<ITroop> troops, ISiegeObject? pointedObject)
+    private bool CanStart(GroupPlan group, IReadOnlyList<ITroop> troops, ISiegeObject? pointedObject, Action<string> report)
     {
         var targets = group.Steps.TakeWhile(step => step is { Order: OrderKind.ShootAt, WaitFor: null }).ToList();
         if (targets.Count > 0)
         {
-            return CanAim(group, targets, troops, pointedObject);
+            return CanAim(group, targets, troops, pointedObject, report);
         }
 
         if (group.Steps.FirstOrDefault() is not { WaitFor: null } first
@@ -85,11 +97,11 @@ public sealed class PlanExecutor
             return true;
         }
 
-        _report($"{group.Addressee()}: {refusal}");
+        report($"{group.Addressee()}: {refusal}");
         return false;
     }
 
-    private bool CanAim(GroupPlan group, IReadOnlyList<PlanStep> targets, IReadOnlyList<ITroop> troops, ISiegeObject? pointedObject)
+    private bool CanAim(GroupPlan group, IReadOnlyList<PlanStep> targets, IReadOnlyList<ITroop> troops, ISiegeObject? pointedObject, Action<string> report)
     {
         var refusals = targets.Select(step => SiegeOrder.ForGuns(_field.Siege, step, group, troops, pointedObject).Refusal).ToList();
         if (refusals.Contains(null))
@@ -99,21 +111,21 @@ public sealed class PlanExecutor
 
         foreach (var refusal in refusals.Distinct())
         {
-            _report($"{group.Addressee()}: {refusal}");
+            report($"{group.Addressee()}: {refusal}");
         }
 
         return false;
     }
 
-    private List<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> Assign(VoicePlan plan)
+    private List<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> Assign(VoicePlan plan, Action<string> report)
     {
         foreach (var group in plan.Groups.Where(group => group.NamesNobody))
         {
-            _report($"{group.Addressee()}: there is no such troop");
+            report($"{group.Addressee()}: there is no such troop");
         }
 
         var groups = plan.Groups.Where(group => !group.NamesNobody).ToList();
-        var named = FindNamed(groups.Where(group => !group.IsForEveryone).ToList());
+        var named = FindNamed(groups.Where(group => !group.IsForEveryone).ToList(), report);
         var movedSeparately = named
             .Where(assignment => assignment.Group.Steps.Any(step => step.Order.ChangesPosition()))
             .SelectMany(assignment => assignment.Troops)
@@ -125,10 +137,10 @@ public sealed class PlanExecutor
     private IReadOnlyList<ITroop> WithoutExcepted(GroupPlan group, IReadOnlyList<ITroop> troops) =>
         troops.Except(group.Except.SelectMany(_field.CommandedTroops.Called)).ToList();
 
-    private List<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> FindNamed(IReadOnlyList<GroupPlan> groups)
+    private List<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> FindNamed(IReadOnlyList<GroupPlan> groups, Action<string> report)
     {
         var occupied = groups.SelectMany(group => WithoutExcepted(group, group.Formations.SelectMany(kind => FindExactly(group, kind)).ToList())).ToList();
-        return groups.Select(group => (group, Named(group, occupied))).ToList();
+        return groups.Select(group => (group, Named(group, occupied, report))).ToList();
     }
 
     private IReadOnlyList<ITroop> FindExactly(GroupPlan group, FormationKind kind) =>
@@ -141,23 +153,23 @@ public sealed class PlanExecutor
         return found;
     }
 
-    private IReadOnlyList<ITroop> CrewOf(GroupPlan group, PlanObject siegeObject)
+    private IReadOnlyList<ITroop> CrewOf(GroupPlan group, PlanObject siegeObject, Action<string> report)
     {
         var named = group.Formations.Contains(FormationKind.All) ? _field.CommandedTroops.OfKind(FormationKind.All) : group.Formations.SelectMany(_field.CommandedTroops.Called).Distinct().ToList();
         var crew = WithoutExcepted(group, SiegeOrder.CrewOf(_field.Siege, siegeObject, named));
         if (crew.Count == 0)
         {
-            _report($"{group.Addressee()}: there is no such troop");
+            report($"{group.Addressee()}: there is no such troop");
         }
 
         return crew;
     }
 
-    private IReadOnlyList<ITroop> Named(GroupPlan group, List<ITroop> occupied)
+    private IReadOnlyList<ITroop> Named(GroupPlan group, List<ITroop> occupied, Action<string> report)
     {
         if (group.CrewOf is { } siegeObject)
         {
-            return CrewOf(group, siegeObject);
+            return CrewOf(group, siegeObject, report);
         }
 
         var troops = new List<ITroop>();
@@ -171,7 +183,7 @@ public sealed class PlanExecutor
 
             if (found.Count == 0)
             {
-                _report($"{kind}: no such troops under your command");
+                report($"{kind}: no such troops under your command");
             }
 
             troops.AddRange(found.Except(troops));

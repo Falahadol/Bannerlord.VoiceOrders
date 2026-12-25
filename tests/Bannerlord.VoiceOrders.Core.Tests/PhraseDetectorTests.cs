@@ -95,6 +95,28 @@ public sealed class PhraseDetectorTests
         phrases.Should().OnlyContain(phrase => phrase.EndedAt - phrase.StartedAt <= PhraseDetector.LongestPhrase);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(19.5)]
+    public void Quiet_music_does_not_hold_an_order_back(double saidAt)
+    {
+        var speech = Sound.Join(Sound.Silence(saidAt), Sound.Vowel(1.5), Sound.Silence(1.5));
+
+        var order = Detect(Sound.Mix(speech, Sound.Music(speech.Length / (double)SpeechFormat.BytesPerSecond, 0.01))).Should().ContainSingle("the order ends though the music goes on").Subject;
+
+        order.StartedAt.Should().BeCloseTo(TimeSpan.FromSeconds(10 + saidAt), Precision, "the music before the order is not a part of it");
+        order.EndedAt.Should().BeCloseTo(TimeSpan.FromSeconds(11.5 + saidAt), Precision);
+        order.VoiceDuration.Should().BeCloseTo(TimeSpan.FromSeconds(1.5), Precision);
+    }
+
+    [Fact]
+    public void Quieter_end_of_an_order_is_kept()
+    {
+        var phrase = Detect(Sound.Join(Sound.Silence(1), Sound.Vowel(1), Sound.Vowel(1, 0.02), Sound.Silence(1))).Should().ContainSingle().Subject;
+
+        (phrase.EndedAt - phrase.StartedAt).Should().BeCloseTo(TimeSpan.FromSeconds(2), Precision);
+    }
+
     private static List<SpokenPhrase> Detect(byte[] pcm, int bufferSamples = 800)
     {
         var phrases = new List<SpokenPhrase>();

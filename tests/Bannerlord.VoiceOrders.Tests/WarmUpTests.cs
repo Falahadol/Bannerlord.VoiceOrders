@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Speech;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
@@ -63,7 +64,7 @@ public sealed class WarmUpTests
         var battle = new GameBattle();
         battle.Mission.With("MissionTeamAIType", kind);
 
-        new VoiceOrdersMissionBehavior(battle.Mission, null, interpreter).With("Mission", battle.Mission).AfterStart();
+        new VoiceOrdersMissionBehavior(battle.Mission, null, interpreter, new OrderJournal(_ => { }, _ => { }, () => default)).With("Mission", battle.Mission).AfterStart();
 
         await (isBattle ? Eventually.IsTrue(() => isAsked) : Task.Delay(TimeSpan.FromMilliseconds(300)));
         InformationManager.DisplayMessageInternal -= OnMessage;
