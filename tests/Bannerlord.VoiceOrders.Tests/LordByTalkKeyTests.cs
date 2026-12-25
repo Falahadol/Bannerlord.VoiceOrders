@@ -28,7 +28,8 @@ public sealed class LordByTalkKeyTests
                 isAnswerAsked = true;
                 throw new InvalidOperationException("The lord should hear this.");
             },
-            SpokenTalk.WithTalkKey(lord, models.Interpreter, _ => { }, new TalkJournal(_ => { }, () => default)));
+            SpokenTalk.WithTalkKey(lord, models.Interpreter, _ => { }, new TalkJournal(_ => { }, () => default)),
+            new SpokenPages(models.Interpreter, null, new TalkJournal(_ => { }, () => default)));
 
         voice.Tick();
         key.Press();

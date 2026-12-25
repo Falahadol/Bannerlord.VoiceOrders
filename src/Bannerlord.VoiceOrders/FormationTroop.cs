@@ -1,6 +1,7 @@
 using System;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Shooting;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 
@@ -12,9 +13,65 @@ internal sealed class FormationTroop : ITroop
     private const float NoticeableShareOfShooters = 0.1f;
     private const float NoticeableSpeed = 0.5f;
 
-    public FormationTroop(Formation formation) => Formation = formation;
+    private bool? _wasFacingFixedBeforeCharge;
+    private FormOrder? _widthBeforeArc;
+
+    public FormationTroop(Formation formation)
+    {
+        Formation = formation;
+        Fire = new TroopFire(new FormationShooters(formation));
+    }
+
+    public TroopFire Fire { get; }
+
+    public bool IsFacingFixed => _wasFacingFixedBeforeCharge ?? Formation.FacingOrder.OrderType == OrderType.LookAtDirection;
+
+    public void Obey(OrderType order)
+    {
+        if (order is OrderType.Charge or OrderType.ChargeWithTarget)
+        {
+            _wasFacingFixedBeforeCharge = IsFacingFixed;
+        }
+        else if (order is OrderType.LookAtDirection or OrderType.LookAtEnemy or OrderType.Move or OrderType.MoveToLineSegment or OrderType.MoveToLineSegmentWithHorizontalLayout)
+        {
+            _wasFacingFixedBeforeCharge = null;
+        }
+    }
 
     public Formation Formation { get; }
+
+    public void Bend(Arc arc)
+    {
+        _widthBeforeArc ??= Formation.FormOrder;
+        Formation.Rearrange(new ArcFormation(Formation, arc));
+        Formation.SetFormOrder(FormOrder.FormOrderCustom(Arc.FrontOf(Formation.CountOfUnitsWithoutDetachedOnes, Formation.UnitDiameter + Formation.Interval)));
+    }
+
+    public void Straighten()
+    {
+        if (Formation.Arrangement is ArcFormation)
+        {
+            Formation.Rearrange(new LineFormation(Formation));
+            Formation.SetFormOrder(_widthBeforeArc ?? FormOrder.FormOrderWide);
+        }
+
+        _widthBeforeArc = null;
+    }
+
+    public void TakeAfter(FormationTroop troop)
+    {
+        if (troop.Formation.Arrangement is ArcFormation { Arc: var arc })
+        {
+            _widthBeforeArc = troop._widthBeforeArc;
+            Bend(arc);
+            troop.Bend(arc);
+        }
+
+        if (troop.IsAiming)
+        {
+            Fire.Aim();
+        }
+    }
 
     public FormationKind Kind => ToKind(Formation.LogicalClass) ?? ToKind(Formation.PhysicalClass) ?? throw new InvalidOperationException($"Unknown class of formation {Formation.Index}.");
 
@@ -38,12 +95,26 @@ internal sealed class FormationTroop : ITroop
 
     public bool IsInMelee => Formation.GetMovementTypeOfUnits() == Agent.MovementBehaviorType.Engaged;
 
+    public bool HasMissiles
+    {
+        get
+        {
+            var shooters = 0;
+            Formation.ApplyActionOnEachUnit(agent => shooters += agent.HasRangedWeapon(true) ? 1 : 0);
+            return shooters >= Math.Max(1, UnitCount * NoticeableShareOfShooters);
+        }
+    }
+
     public bool IsShooting => Formation.QuerySystem.MakingRangedAttackRatio >= NoticeableShareOfShooters;
 
     public bool IsFollowingPlayer =>
         Formation.GetReadonlyMovementOrderReference() is { OrderEnum: MovementOrder.MovementOrderEnum.Follow } order && order._targetAgent == Mission.Current.MainAgent;
 
     public bool IsMoving => Formation.CachedCurrentVelocity.Length >= NoticeableSpeed;
+
+    public bool IsAiming => Fire.IsAiming;
+
+    public bool IsShotPending => Fire.IsShotPending;
 
     private static FormationKind? ToKind(FormationClass formationClass) =>
         formationClass switch

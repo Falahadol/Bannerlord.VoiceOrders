@@ -39,6 +39,16 @@ internal sealed class March
         return new March(field, troops, null, now);
     }
 
+    public static March ByDistance(IBattlefield field, List<ITroop> troops, FieldVector way, FieldVector facing, float now, bool isCorrection = false)
+    {
+        foreach (var troop in troops)
+        {
+            field.FormUp(new[] { troop }, field.KeepInside(troop.Position + way), facing, isCorrection || troop != troops[0]);
+        }
+
+        return new March(field, troops, null, now);
+    }
+
     public static March Along(IBattlefield field, List<ITroop> troops, IRoute route, float now)
     {
         var march = new March(field, troops, route, now);

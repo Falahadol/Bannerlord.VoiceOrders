@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using FluentAssertions;
 using Xunit;
@@ -15,9 +16,9 @@ public sealed class CalledOrdersTests
     private const string NoOrder = """{"isOrder":false,"groups":[]}""";
 
     private readonly FakeModels _models = new() { QwenAnswer = """{"groups":[{"formations":["Cavalry"],"steps":[{"order":"Charge"}]}]}""" };
-    private readonly CalledOrders _orders;
+    private CalledOrders _orders;
 
-    public CalledOrdersTests() => _orders = new CalledOrders(_models.Interpreter, new Keyword("Приказ"));
+    public CalledOrdersTests() => _orders = new CalledOrders(_models.Interpreter, new Keyword("Приказ"), MicrophoneMode.Keyword);
 
     [Fact]
     public async Task Order_after_the_keyword_is_understood()
@@ -50,6 +51,61 @@ public sealed class CalledOrdersTests
         (await Hear(phrase, 0)).Should().BeNull();
 
         _models.QwenRequests.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("Конница, атакуйте врага.", "Cavalry: Charge", 1)]
+    [InlineData("Приказ, конница, атакуйте врага.", "Cavalry: Charge", 1)]
+    [InlineData("Пехота, стоять.", "Infantry: StandYourGround", 0)]
+    public async Task Always_on_microphone_needs_no_keyword(string phrase, string plan, int questions)
+    {
+        KeepMicrophoneOn();
+
+        var order = await Hear(phrase, 0);
+
+        order!.Meaning!.Describe().Should().Be(plan);
+        order.IsTalk.Should().BeFalse();
+        _models.QwenRequests.Should().Be(questions);
+    }
+
+    [Fact]
+    public async Task Talk_near_the_always_on_microphone_is_told_from_a_called_mistake()
+    {
+        KeepMicrophoneOn();
+        _models.QwenAnswer = NoOrder;
+
+        (await Hear("Чайник вскипел.", 0))!.IsTalk.Should().BeTrue();
+        (await Hear("Приказ, чайник вскипел.", 5))!.IsTalk.Should().BeFalse("the player asked for an order and waits for an answer");
+    }
+
+    [Fact]
+    public async Task Troop_named_without_the_keyword_waits_for_its_order()
+    {
+        KeepMicrophoneOn();
+
+        (await Hear("Первые лучники…", 0))!.Problem.Should().Be("say the order");
+
+        (await Hear("Огонь!", 3))!.Meaning!.Describe().Should().Be("Ranged1: FireAtWill");
+    }
+
+    [Fact]
+    public async Task Fragment_without_the_keyword_is_ignored()
+    {
+        KeepMicrophoneOn();
+
+        (await Hear("Фех.", 0, CalledOrders.LongestFragmentVoice)).Should().BeNull();
+
+        _models.QwenRequests.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Silent_model_is_reported_once_to_the_always_on_microphone()
+    {
+        KeepMicrophoneOn();
+        _models.QwenAnswer = null;
+
+        (await Hear("Конница, атакуйте врага.", 0))!.Problem.Should().NotBeNull();
+        (await Hear("Чайник вскипел.", 6)).Should().BeNull();
     }
 
     [Theory]
@@ -368,6 +424,8 @@ public sealed class CalledOrdersTests
 
         (await HearFailure(6)).Should().NotBeNull("it worked in between");
     }
+
+    private void KeepMicrophoneOn() => _orders = new CalledOrders(_models.Interpreter, new Keyword("Приказ"), MicrophoneMode.AlwaysOn);
 
     private Task<Interpretation<VoicePlan>?> Hear(string transcript, double startsAt, TimeSpan? voice = null)
     {

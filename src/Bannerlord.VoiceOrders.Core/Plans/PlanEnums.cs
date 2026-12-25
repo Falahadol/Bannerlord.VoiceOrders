@@ -32,7 +32,19 @@ public enum OrderKind
     CloseGate,
     OpenGate,
     Guard,
-    ShootAt
+    ShootAt,
+    Circle,
+    Protect,
+    Surround,
+    TakeAim,
+    Volley,
+    FireInVolleys,
+    ArrangementArc,
+    ArrangementWideArc,
+    ArrangementConvexArc,
+    Split,
+    Unite,
+    Skirmish
 }
 
 public enum FormationKind
@@ -79,7 +91,14 @@ public enum Approach
     Front,
     Left,
     Right,
-    Rear
+    Rear,
+    Through
+}
+
+public enum Half
+{
+    Left,
+    Right
 }
 
 public enum SiegeObjectKind
@@ -107,5 +126,8 @@ public enum WaitEvent
     Arrived,
     EnemyWithin,
     Elapsed,
-    Engaged
+    Engaged,
+    Attacked,
+    NoArrows,
+    PlayerStopped
 }

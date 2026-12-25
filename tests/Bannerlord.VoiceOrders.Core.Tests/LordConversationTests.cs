@@ -35,7 +35,7 @@ public sealed class LordConversationTests
     public void Lord_thinks_and_then_replies()
     {
         Say("Как дела?");
-        _menu.LordLine.Should().Be($"{FirstLine}\n…обдумывает ваши слова");
+        _menu.LordLine.Should().Be("Обдумывает ваши слова…");
 
         Answer(0, "Терпимо.");
 
@@ -95,7 +95,7 @@ public sealed class LordConversationTests
     {
         Say("Как дела?");
         var second = Say("Что нового?");
-        _menu.LordLine.Should().Be($"{FirstLine}\n…обдумывает ваши слова", "the note must not pile up");
+        _menu.LordLine.Should().Be("Обдумывает ваши слова…", "the lord is still thinking");
 
         _requests.TryDequeue(out _);
         Answer(0, "Ничего.");
@@ -205,7 +205,60 @@ public sealed class LordConversationTests
         _conversation.Say("Да.", _menu, Facts, State);
 
         _menu.Chosen.Should().BeEmpty();
-        _menu.LordLine.Should().StartWith("Плен.");
+        _menu.LordLine.Should().Be("Обдумывает ваши слова…", "the question is no longer asked");
+    }
+
+    [Fact]
+    public void Same_request_said_again_is_an_agreement()
+    {
+        KeepMicrophoneOn();
+        Say("Ладно, твоя взяла.");
+        Answer(2, "");
+        _menu.Chosen.Should().BeEmpty();
+
+        Say("Твоя взяла, говорю.");
+        Answer(2, "");
+
+        _menu.Chosen.Should().Equal(Surrender);
+    }
+
+    [Theory]
+    [InlineData("Спасибо.")]
+    [InlineData("Ага, понял вас.")]
+    public void Thanks_need_no_reply(string thanks)
+    {
+        KeepMicrophoneOn();
+
+        _conversation.Say(thanks, _menu, Facts, State);
+
+        _conversation.IsThinking.Should().BeFalse();
+        _menu.LordLine.Should().Be(FirstLine);
+        _menu.Chosen.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Спасибо.")]
+    [InlineData("Назад.")]
+    public void Thanks_leave_the_inner_menu(string phrase)
+    {
+        var back = Option("hero_special_request", "А знаете, неважно.");
+        var room = new FakeTalkMenu(Option("hero_barter", "У меня есть предложение."), back);
+
+        _conversation.Say(phrase, room, Facts, State);
+
+        room.Chosen.Should().Equal(back);
+    }
+
+    [Fact]
+    public void Voice_of_the_character_is_not_taken_for_the_player()
+    {
+        KeepMicrophoneOn();
+
+        _conversation.Say("Это ещё одно.", _menu, Facts, State, null, true);
+        _conversation.IsThinking.Should().BeFalse();
+
+        _conversation.Say("Второе.", _menu, Facts, State, null, true);
+        _menu.Chosen.Should().Equal(new[] { Surrender }, "the player may name an answer without waiting for the end of the line");
     }
 
     [Theory]
@@ -227,9 +280,9 @@ public sealed class LordConversationTests
 
         result.Meaning!.Action.Should().Be(Work);
         var request = JObject.Parse(server.LastRequestTo(path));
-        request.SelectToken("messages[0].content")!.Value<string>().Should().Contain("asks, action, reply, mood").And.Contain(expectedRule).And.NotContain(otherRule);
+        request.SelectToken("messages[0].content")!.Value<string>().Should().Contain("kind, asks, action, reply, mood").And.Contain(expectedRule).And.NotContain(otherRule);
         request.SelectToken("messages[1].content")!.Value<string>().Should().Be(question.Describe());
-        request.SelectTokens("response_format.json_schema.schema.anyOf[*].properties.action.enum").SelectMany(numbers => numbers.Values<int>()).Should().Equal(0, 1, 2);
+        request.SelectTokens("response_format.json_schema.schema.anyOf[*].properties.action.enum").SelectMany(numbers => numbers.Values<int>()).Should().Equal(0, 0, 1, 2);
     }
 
     private static Interpretation<TalkDecision> NotToLord(TalkQuestion question) => Interpretation<TalkDecision>.Understood(

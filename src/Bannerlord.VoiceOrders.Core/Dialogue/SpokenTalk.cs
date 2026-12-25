@@ -55,6 +55,7 @@ public sealed class SpokenTalk
             if (partner is not null)
             {
                 _conversation.Meet(_lord.OpenMemory());
+                _interpreter.Names = new KnownNames(_lord.ReadNames());
             }
         }
 
@@ -88,7 +89,7 @@ public sealed class SpokenTalk
         TellTheLord();
     }
 
-    public void Hear(Utterance speech, SpeechTiming timing)
+    public void Hear(Utterance speech, SpeechTiming timing, bool mayBeEcho = false)
     {
         if (!CanTalk || timing.StartedAt < _turnStartedAt)
         {
@@ -97,13 +98,14 @@ public sealed class SpokenTalk
         }
 
         var cancellation = new CancellationTokenSource();
-        _transcriptions.Enqueue(new Transcription(Task.Run(() => _interpreter.TranscribeAsync(speech, cancellation.Token), cancellation.Token), cancellation, timing));
+        _transcriptions.Enqueue(new Transcription(Task.Run(() => _interpreter.TranscribeAsync(speech, cancellation.Token), cancellation.Token), cancellation, timing, mayBeEcho));
     }
 
     public void Forget()
     {
         DropTranscriptions();
         _conversation.Forget();
+        _interpreter.Names = KnownNames.None;
         _partner = null;
         _facts = null;
         _menu = null;
@@ -141,7 +143,8 @@ public sealed class SpokenTalk
                     menu,
                     _facts ??= _lord.ReadFacts(),
                     _lord.ReadState(),
-                    (heard, outcome, qwenTime) => _journal.Write(heard, outcome, transcription.Timing, whisperTime, qwenTime));
+                    (heard, outcome, qwenTime) => _journal.Write(heard, outcome, transcription.Timing, whisperTime, qwenTime),
+                    transcription.MayBeEcho);
             }
         }
     }
@@ -184,11 +187,12 @@ public sealed class SpokenTalk
 
     private sealed class Transcription
     {
-        public Transcription(Task<Interpretation<string>> result, CancellationTokenSource cancellation, SpeechTiming timing)
+        public Transcription(Task<Interpretation<string>> result, CancellationTokenSource cancellation, SpeechTiming timing, bool mayBeEcho)
         {
             Result = result;
             Cancellation = cancellation;
             Timing = timing;
+            MayBeEcho = mayBeEcho;
         }
 
         public Task<Interpretation<string>> Result { get; }
@@ -196,5 +200,7 @@ public sealed class SpokenTalk
         public CancellationTokenSource Cancellation { get; }
 
         public SpeechTiming Timing { get; }
+
+        public bool MayBeEcho { get; }
     }
 }

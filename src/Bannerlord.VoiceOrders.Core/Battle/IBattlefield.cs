@@ -13,6 +13,8 @@ public interface IBattlefield
 
     ISiege? Siege { get; }
 
+    FieldVector? PlayerPosition { get; }
+
     FieldVector KeepInside(FieldVector position);
 
     void Move(IReadOnlyList<ITroop> troops, GroundPoint destination);
@@ -24,4 +26,8 @@ public interface IBattlefield
     void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target);
 
     void Issue(IReadOnlyList<ITroop> troops, OrderKind order);
+
+    ITroop? SeparateRightHalf(ITroop troop);
+
+    void Unite(ITroop troop, IReadOnlyList<ITroop> others);
 }

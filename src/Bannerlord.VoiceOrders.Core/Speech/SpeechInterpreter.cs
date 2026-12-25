@@ -30,6 +30,7 @@ public sealed class SpeechInterpreter
     private readonly ModelWarmth _whisperWarmth;
     private readonly ModelWarmth _qwenWarmth;
     private readonly ConditionalWeakTable<Utterance, Task<Interpretation<string>>> _startedEarly = new();
+    private volatile KnownNames _names = KnownNames.None;
 
     public SpeechInterpreter(WhisperClient whisper, QwenClient qwen, TimeSpan timeout)
         : this(whisper, qwen, timeout, StartClock())
@@ -44,6 +45,12 @@ public sealed class SpeechInterpreter
         _now = now;
         _whisperWarmth = new ModelWarmth(now, timeout);
         _qwenWarmth = new ModelWarmth(now, timeout);
+    }
+
+    public KnownNames Names
+    {
+        get => _names;
+        set => _names = value;
     }
 
     public Task WarmUpForOrdersAsync() => Task.WhenAll(WarmUpWhisperAsync(), _qwenWarmth.WarmUpAsync(Orders, _qwen.WarmUpForPlansAsync));
@@ -103,6 +110,7 @@ public sealed class SpeechInterpreter
 
     private async Task<Interpretation<VoicePlan>> PlanAsync(string phrase, string order, BattleReport? report, CancellationToken deadline, CancellationToken cancellation)
     {
+        order = MisheardOrders.Restore(order);
         if (SimpleOrders.NamesOnlyTroops(order))
         {
             return Interpretation<VoicePlan>.Unfinished(phrase, OrderBeginning.Hint);
@@ -216,9 +224,12 @@ public sealed class SpeechInterpreter
     {
         _whisperWarmth.Use(Speech);
         var startedAt = _now();
-        var transcript = await AskAsync("Whisper", "", _whisper.TranscribeAsync(utterance, deadline), cancellation).ConfigureAwait(false);
+        var transcript = await AskAsync("Whisper", "", TranscribeWithNamesAsync(utterance, Names, deadline), cancellation).ConfigureAwait(false);
         return transcript.WithWhisperTime(_now() - startedAt);
     }
+
+    private async Task<string> TranscribeWithNamesAsync(Utterance utterance, KnownNames names, CancellationToken deadline) =>
+        names.Restore(await _whisper.TranscribeAsync(utterance, deadline, names.Hint).ConfigureAwait(false));
 
     private async Task<Interpretation<T>> AskQwenAsync<T>(string phrase, Func<Task<T>> ask, CancellationToken cancellation, TimeSpan? timeout = null)
         where T : class

@@ -1,9 +1,10 @@
-using TaleWorlds.Library;
+using System;
 
 namespace Bannerlord.VoiceOrders;
 
 internal static class GameLog
 {
-    public static void Show(string message) =>
-        InformationManager.DisplayMessage(new InformationMessage($"Voice Orders: {message}"));
+    public static event Action<string>? Shown;
+
+    public static void Show(string message) => Shown?.Invoke(message);
 }

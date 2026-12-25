@@ -17,7 +17,7 @@
   {
     "phrase": "Рыцари, на четыре шага назад.",
     "short": [{"to":"рыцари","who":["Cavalry"],"do":[{"wait":null,"do":"FallBack","m":4}]}],
-    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"order":"FallBack"}]}]}
+    "long": {"groups":[{"to":"рыцари","formations":["Cavalry"],"steps":[{"order":"FallBack","distance":4}]}]}
   },
   {
     "phrase": "С коней долой!",

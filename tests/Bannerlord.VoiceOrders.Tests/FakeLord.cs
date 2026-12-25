@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Tests;
 
@@ -12,6 +14,8 @@ internal sealed class FakeLord : IConversationLord
     public ITalkMenu FindMenu() => Menu;
 
     public LordFacts ReadFacts() => new() { Name = "Дертерт" };
+
+    public IReadOnlyList<string> ReadNames() => Array.Empty<string>();
 
     public LordState ReadState() => new();
 

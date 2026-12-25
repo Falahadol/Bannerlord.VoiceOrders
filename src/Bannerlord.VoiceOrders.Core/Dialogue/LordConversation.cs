@@ -10,7 +10,7 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public sealed class LordConversation
 {
-    private const string Thinking = "…обдумывает ваши слова";
+    private const string Thinking = "Обдумывает ваши слова…";
 
     private readonly TalkInterpreter _interpret;
     private readonly Action<string> _report;
@@ -39,11 +39,23 @@ public sealed class LordConversation
 
     public void AddOutcome(string outcome) => _history.AddOutcome(outcome);
 
-    public void Say(string phrase, ITalkMenu menu, LordFacts facts, LordState state, TalkRecord? record = null)
+    public void Say(string phrase, ITalkMenu menu, LordFacts facts, LordState state, TalkRecord? record = null, bool mayBeEcho = false)
     {
-        var unanswered = StopThinking();
+        if (menu.IsOpen && !_talk.IsWaitingForAgreement && TalkWords.IsThanks(phrase) && TalkExits.FindWayBack(menu.Visible) is null)
+        {
+            record?.Invoke(phrase, "nothing to answer", null);
+            return;
+        }
+
         var named = FindNamed(menu.Visible, phrase);
         var isAgreement = _talk.IsWaitingForAgreement && (Confirmation.IsYes(phrase) || Confirmation.IsNo(phrase));
+        if (mayBeEcho && named is null && !isAgreement)
+        {
+            record?.Invoke("", "ignored, the character was speaking", null);
+            return;
+        }
+
+        var unanswered = StopThinking();
         if (!HearsOthers || named is not null || isAgreement)
         {
             ReportHeard(phrase);
@@ -110,7 +122,10 @@ public sealed class LordConversation
         }
 
         var words = SpokenText.Normalize(phrase);
-        return visible.FirstOrDefault(option => words.Length > 0 && SpokenText.Normalize(option.Answer.Text) == words);
+        return visible.FirstOrDefault(option => words.Length > 0 && SpokenText.Normalize(option.Answer.Text) == words)
+            ?? ReadAloud.Find(visible, phrase)
+            ?? (TalkWords.AsksForDiscussion(phrase) ? visible.FirstOrDefault(option => option.Id == DiscussionDoor.PeacefulDoor && option.Answer.IsAvailable) : null)
+            ?? (TalkWords.IsThanks(phrase) || TalkWords.IsReturn(phrase) ? TalkExits.FindWayBack(visible) : null);
     }
 
     private static string Describe(TalkOption option) => option.Answer.IsAvailable ? $"chose \"{option.Answer.Text}\"" : $"\"{option.Answer.Text}\" is unavailable";
@@ -135,7 +150,8 @@ public sealed class LordConversation
             LordBrief.Describe(state),
             new TalkActions(menu.Options),
             phrase,
-            _microphone);
+            _microphone,
+            _history.LordLines);
         if (!HearsOthers)
         {
             _history.AddPlayer(phrase);
@@ -143,9 +159,8 @@ public sealed class LordConversation
 
         var cancellation = new CancellationTokenSource();
         var decision = Task.Run(() => _interpret(question, cancellation.Token), cancellation.Token);
-        var lineWhileThinking = $"{lineBefore}\n{Thinking}";
-        _request = new Request(menu, lineBefore, lineWhileThinking, decision, cancellation, unanswered, () => Ask(phrase, unanswered, menu, facts, state, record), record);
-        menu.LordLine = lineWhileThinking;
+        _request = new Request(menu, lineBefore, decision, cancellation, unanswered, () => Ask(phrase, unanswered, menu, facts, state, record), record);
+        menu.LordLine = Thinking;
     }
 
     private void Finish(Request request)
@@ -193,7 +208,7 @@ public sealed class LordConversation
         if (request is not null)
         {
             request.Cancellation.Cancel();
-            if (request.Menu.LordLine == request.LineWhileThinking)
+            if (request.Menu.LordLine == Thinking)
             {
                 request.Menu.LordLine = request.LineBefore;
             }
@@ -209,7 +224,6 @@ public sealed class LordConversation
         public Request(
             ITalkMenu menu,
             string lineBefore,
-            string lineWhileThinking,
             Task<Interpretation<TalkDecision>> decision,
             CancellationTokenSource cancellation,
             Request? unanswered,
@@ -218,7 +232,6 @@ public sealed class LordConversation
         {
             Menu = menu;
             LineBefore = lineBefore;
-            LineWhileThinking = lineWhileThinking;
             Decision = decision;
             Cancellation = cancellation;
             Unanswered = unanswered;
@@ -229,8 +242,6 @@ public sealed class LordConversation
         public ITalkMenu Menu { get; }
 
         public string LineBefore { get; }
-
-        public string LineWhileThinking { get; }
 
         public Task<Interpretation<TalkDecision>> Decision { get; }
 

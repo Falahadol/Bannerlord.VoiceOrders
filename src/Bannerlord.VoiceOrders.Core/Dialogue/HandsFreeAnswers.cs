@@ -16,6 +16,7 @@ public sealed class HandsFreeAnswers
     private readonly ProblemReports _problems = new();
     private IAnswerMenu? _menu;
     private TimeSpan _shownAt;
+    private volatile bool _mayBeEcho;
 
     public HandsFreeAnswers(SpeechInterpreter interpreter, Keyword keyword, Action<string> report)
     {
@@ -44,7 +45,9 @@ public sealed class HandsFreeAnswers
         _answer.Tick();
         if (!_answer.IsWaiting && _phrases.Count > 0 && _menu is { IsOpen: true } open)
         {
-            _answer.Hear(_phrases.Dequeue().Speech, open);
+            var phrase = _phrases.Dequeue();
+            _mayBeEcho = phrase.MayBeEcho;
+            _answer.Hear(phrase.Speech, open);
         }
     }
 
@@ -61,6 +64,7 @@ public sealed class HandsFreeAnswers
         {
             null => Interpretation<AnswerChoice>.Failed(transcript.Phrase, transcript.Problem!),
             "" => null,
+            var text when _mayBeEcho && NumberedAnswers.Find(question.Answers, _keyword.FindOrder(text) ?? text) is null => null,
             var text => await ChooseAsync(text, question, cancellation).ConfigureAwait(false)
         };
         return _problems.IsRepeated(interpretation?.Problem) ? null : interpretation;

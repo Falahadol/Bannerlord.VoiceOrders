@@ -59,9 +59,15 @@ public sealed class LordFacts
 
     public IReadOnlyDictionary<PersonalityTrait, int> Personality { get; set; } = new Dictionary<PersonalityTrait, int>();
 
+    public SpeechManner? Manner { get; set; }
+
+    public PoliticalView? View { get; set; }
+
+    public string? Story { get; set; }
+
     public IReadOnlyList<string> ClanLands { get; set; } = Array.Empty<string>();
 
-    public IReadOnlyList<string> Family { get; set; } = Array.Empty<string>();
+    public IReadOnlyList<Relative>? Family { get; set; }
 
     public string Date { get; set; } = "";
 

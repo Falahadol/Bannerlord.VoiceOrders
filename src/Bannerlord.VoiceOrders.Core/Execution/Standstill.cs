@@ -16,6 +16,12 @@ internal sealed class Standstill
         _since = now;
     }
 
+    public void Restart(FieldVector place, float now)
+    {
+        _place = place;
+        _since = now;
+    }
+
     public bool IsLong(FieldVector here, float now)
     {
         if (here.DistanceTo(_place) >= NoticeableMove)

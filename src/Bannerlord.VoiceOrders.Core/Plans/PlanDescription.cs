@@ -7,8 +7,11 @@ public static class PlanDescription
 {
     public static string Describe(this VoicePlan plan) => string.Join("; ", plan.Groups.Select(Describe));
 
-    public static string Addressee(this GroupPlan group) =>
-        group.Except.Count == 0 ? Named(group) : $"{Named(group)} except {string.Join(", ", group.Except)}";
+    public static string Addressee(this GroupPlan group)
+    {
+        var named = group.Part is { } part ? $"{part} half of {Named(group)}" : Named(group);
+        return group.Except.Count == 0 ? named : $"{named} except {string.Join(", ", group.Except)}";
+    }
 
     private static string Named(GroupPlan group) =>
         group switch
@@ -45,6 +48,11 @@ public static class PlanDescription
             yield return $"{target.Side} {target.Formation}";
         }
 
+        if (step.Against is { } against)
+        {
+            yield return $"from {against}";
+        }
+
         if (step.Object is { } siegeObject)
         {
             yield return Describe(siegeObject);
@@ -71,6 +79,10 @@ public static class PlanDescription
         {
             WaitEvent.EnemyWithin => $"when {wait.Formation ?? FormationKind.All} enemy is within {wait.Meters} m",
             WaitEvent.Engaged => $"when {wait.Formation} is in melee",
+            WaitEvent.Attacked when wait.By is { } attacker => $"when {attacker} attacks {wait.Formation}",
+            WaitEvent.Attacked => $"when {wait.Formation} is attacked",
+            WaitEvent.NoArrows => $"when {wait.Formation} is out of arrows",
+            WaitEvent.PlayerStopped => "when the player stops",
             WaitEvent.Elapsed => $"after {wait.Seconds} s",
             _ => wait.Formation is { } formation ? $"when {formation} arrives" : "on arrival"
         };

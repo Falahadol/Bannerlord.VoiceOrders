@@ -10,6 +10,8 @@ internal sealed class RouteToEnemy : IRoute
 {
     public const float ShareOfMissileRange = 0.9f;
     private const float DefaultGap = 40;
+    private const float DefaultRunBeyond = 100;
+    private const float NoReturnDistance = 40;
 
     private readonly IBattlefield _field;
     private readonly IReadOnlyList<ITroop> _troops;
@@ -18,21 +20,28 @@ internal sealed class RouteToEnemy : IRoute
     private readonly StepDistance? _distance;
     private readonly FieldVector _initialAxis;
     private bool? _isClosingIn;
+    private ITroop? _pierced;
+    private Destination? _beyond;
 
-    public RouteToEnemy(IBattlefield field, IReadOnlyList<ITroop> troops, PlanStep step, IReadOnlyList<ITroop> enemies)
+    public RouteToEnemy(IBattlefield field, IReadOnlyList<ITroop> troops, FormationKind enemy, Approach? approach, StepDistance? distance)
     {
         _field = field;
         _troops = troops;
-        _enemy = step.Target!.Formation;
-        _approach = step.Approach ?? Approach.Front;
-        _distance = step.Distance;
-        _initialAxis = (enemies.Center() - troops.Center()).DirectionOr(troops.Facing());
+        _enemy = enemy;
+        _approach = approach ?? Approach.Front;
+        _distance = distance;
+        _initialAxis = (field.EnemyTroops.OfKind(enemy).Center() - troops.Center()).DirectionOr(troops.Facing());
     }
 
     public bool IsTargetSettled => true;
 
     public Destination? Next()
     {
+        if (_beyond is not null)
+        {
+            return _beyond;
+        }
+
         var enemies = _field.EnemyTroops.OfKind(_enemy);
         if (enemies.Count == 0)
         {
@@ -44,6 +53,7 @@ internal sealed class RouteToEnemy : IRoute
             Approach.Left => Flank(enemies, _initialAxis.Left),
             Approach.Right => Flank(enemies, _initialAxis.Right),
             Approach.Rear => Rear(enemies),
+            Approach.Through => Through(enemies),
             _ => Front(enemies)
         };
     }
@@ -87,6 +97,26 @@ internal sealed class RouteToEnemy : IRoute
         var area = TroopArea.Around(enemies, facing);
         var gap = Gap(_troops.MissileRange());
         return GoAround(area, area.Center - facing * (area.HalfDepth + gap), facing, gap);
+    }
+
+    private Destination Through(IReadOnlyList<ITroop> enemies)
+    {
+        var here = _troops.Center();
+        if (_pierced is not { UnitCount: > 0 })
+        {
+            _pierced = enemies.NearestTo(here);
+        }
+
+        var axis = (_pierced.Position - here).DirectionOr(_initialAxis);
+        var area = TroopArea.Around([_pierced], axis);
+        var run = _distance is { Meters: { } meters } ? meters : DefaultRunBeyond;
+        var goal = Destination.Final(_field.KeepInside(area.Center + axis * (area.HalfDepth + run)), axis);
+        if (area.DistanceTo(here) <= NoReturnDistance)
+        {
+            _beyond = goal;
+        }
+
+        return goal;
     }
 
     private Destination GoAround(TroopArea target, FieldVector end, FieldVector facing, float gap)

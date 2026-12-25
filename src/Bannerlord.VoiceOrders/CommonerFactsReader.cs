@@ -13,14 +13,12 @@ namespace Bannerlord.VoiceOrders;
 internal static class CommonerFactsReader
 {
     private const int GoodsListed = 3;
-    private const int SkillsListed = 3;
     private const float UsualPrice = 1;
 
     public static LordFacts Read(Hero commoner)
     {
         var facts = LordFactsReader.Read(commoner);
         facts.Trade = commoner.IsPlayerCompanion ? "спутник собеседника, служишь в его клане" : OccupationName.Of(commoner.Occupation);
-        facts.Skills = commoner.IsWanderer ? ReadBestSkills(commoner) : new List<string>();
         facts.Workshops = commoner.OwnedWorkshops.Select(workshop => LordFactsReader.Text(workshop.Name)).ToList();
         facts.Alleys = commoner.OwnedAlleys.Select(alley => LordFactsReader.Text(alley.Name)).ToList();
         facts.GovernorOf = LordFactsReader.TextOrNull(commoner.GovernorOf?.Name);
@@ -59,14 +57,6 @@ internal static class CommonerFactsReader
         state.Troops = LordFactsReader.CountOwnTroops(party);
         return state;
     }
-
-    private static List<string> ReadBestSkills(Hero hero) =>
-        Skills.All
-            .Where(skill => hero.GetSkillValue(skill) > 0)
-            .OrderByDescending(hero.GetSkillValue)
-            .Take(SkillsListed)
-            .Select(skill => LordFactsReader.Text(skill.Name))
-            .ToList();
 
     private static void AddSurroundings(LordFacts facts, Settlement? settlement, IFaction? side)
     {

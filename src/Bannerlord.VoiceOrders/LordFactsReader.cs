@@ -13,6 +13,7 @@ namespace Bannerlord.VoiceOrders;
 internal static class LordFactsReader
 {
     private const float NewsLifetimeInDays = 7;
+    private const int SkillsListed = 3;
 
     public static LordFacts Read(Hero lord)
     {
@@ -31,7 +32,11 @@ internal static class LordFactsReader
             IsRealmLeader = realm is not null && realm.Leader == lord,
             Personality = ReadPersonality(lord),
             ClanLands = clan?.Fiefs.Select(fief => Text(fief.Name)).ToList() ?? new List<string>(),
-            Family = ReadFamily(lord).Select(relative => $"{relative.Kinship} {Text(relative.Hero.Name)}").ToList(),
+            Manner = ReadManner(lord),
+            View = ReadView(lord),
+            Story = TextOrNull(lord.EncyclopediaText),
+            Skills = ReadBestSkills(lord),
+            Family = FamilyTree.Of(lord).Select(relative => ReadRelative(lord, relative.Kinship, relative.Hero)).ToList(),
             Date = ReadDate(CampaignTime.Now),
             InSettlement = TextOrNull(lord.CurrentSettlement?.Name),
             NearSettlement = TextOrNull(lord.LastKnownClosestSettlement?.Name),
@@ -89,15 +94,49 @@ internal static class LordFactsReader
         [PersonalityTrait.Calculating] = lord.GetTraitLevel(DefaultTraits.Calculating)
     };
 
-    private static List<(string Kinship, Hero Hero)> ReadFamily(Hero lord)
+    private static SpeechManner? ReadManner(Hero lord)
     {
-        var family = new List<(string Kinship, Hero? Hero)> { (lord.IsFemale ? "муж" : "жена", lord.Spouse) };
-        family.AddRange(lord.Children.Select(child => (child.IsFemale ? "дочь" : "сын", (Hero?)child)));
-        family.Add(("отец", lord.Father));
-        family.Add(("мать", lord.Mother));
-        family.AddRange(lord.Siblings.Select(sibling => (sibling.IsFemale ? "сестра" : "брат", (Hero?)sibling)));
-        return family.Where(relative => relative.Hero is { IsAlive: true }).Select(relative => (relative.Kinship, relative.Hero!)).ToList();
+        var persona = lord.CharacterObject.GetPersona();
+        return persona == DefaultTraits.PersonaCurt ? SpeechManner.Curt
+            : persona == DefaultTraits.PersonaIronic ? SpeechManner.Ironic
+            : persona == DefaultTraits.PersonaEarnest ? SpeechManner.Earnest
+            : persona == DefaultTraits.PersonaSoftspoken ? SpeechManner.Softspoken
+            : null;
     }
+
+    private static PoliticalView? ReadView(Hero lord)
+    {
+        var views = new[]
+        {
+            (View: PoliticalView.Egalitarian, Level: lord.GetTraitLevel(DefaultTraits.Egalitarian)),
+            (View: PoliticalView.Oligarchic, Level: lord.GetTraitLevel(DefaultTraits.Oligarchic)),
+            (View: PoliticalView.Authoritarian, Level: lord.GetTraitLevel(DefaultTraits.Authoritarian))
+        };
+        var strongest = views.OrderByDescending(view => view.Level).First();
+        return strongest.Level > 0 ? strongest.View : null;
+    }
+
+    private static List<string> ReadBestSkills(Hero hero) =>
+        TaleWorlds.CampaignSystem.Extensions.Skills.All
+            .Where(skill => hero.GetSkillValue(skill) > 0)
+            .OrderByDescending(hero.GetSkillValue)
+            .Take(SkillsListed)
+            .Select(skill => Text(skill.Name))
+            .ToList();
+
+    private static Relative ReadRelative(Hero lord, string kinship, Hero relative) => new()
+    {
+        Kinship = kinship,
+        Name = Text(relative.Name),
+        Age = (int)relative.Age,
+        IsFemale = relative.IsFemale,
+        IsDead = relative.IsDead,
+        IsPrisoner = relative.IsPrisoner,
+        IsPlayer = relative == Hero.MainHero,
+        Spouse = relative.Spouse == lord ? null : TextOrNull(relative.Spouse?.Name),
+        Clan = relative.Clan == lord.Clan ? null : TextOrNull(relative.Clan?.Name),
+        Place = TextOrNull(relative.CurrentSettlement?.Name)
+    };
 
     private static IReadOnlyList<string> ReadEnemies(IFaction? side) =>
         side?.FactionsAtWarWith
@@ -135,7 +174,7 @@ internal static class LordFactsReader
 
     private static IReadOnlyList<NewsItem> ReadNewsOf(Hero lord)
     {
-        var family = ReadFamily(lord).Select(relative => relative.Hero).Append(lord).ToList();
+        var family = FamilyTree.CloseOf(lord).Where(relative => relative.Hero.IsAlive).Select(relative => relative.Hero).Append(lord).ToList();
         return ReadNews((told, time) => IsHiddenByCaptivity(lord, time) ? null : FindCircle(told, lord, family));
     }
 

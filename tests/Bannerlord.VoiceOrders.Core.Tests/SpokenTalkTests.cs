@@ -77,7 +77,7 @@ public sealed class SpokenTalkTests : IDisposable
         _lord.Memory = Open(known, 10);
         var talk = Start(false);
         Say(talk, "Дай мне коня.", 1);
-        (await Reach(talk, () => _lord.Menu.LordLine.EndsWith("обдумывает ваши слова"))).Should().BeTrue();
+        (await Reach(talk, () => _lord.Menu.LordLine == "Обдумывает ваши слова…")).Should().BeTrue();
 
         var loaded = new KnownMeetings(savedBefore);
         _lord.Meet(Open(loaded, 9));
@@ -277,6 +277,8 @@ public sealed class SpokenTalkTests : IDisposable
         public string? TakeOutcome() => Outcomes.Count > 0 ? Outcomes.Dequeue() : null;
 
         public ITalkMenu? FindMenu() => Menu.IsOpen ? Menu : null;
+
+        public IReadOnlyList<string> ReadNames() => new[] { "Дертерт", "Раганвад" };
 
         public LordFacts ReadFacts()
         {

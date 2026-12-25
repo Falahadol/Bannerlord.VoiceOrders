@@ -57,6 +57,9 @@ public sealed class GroupPlan
     [JsonProperty("except", NullValueHandling = NullValueHandling.Ignore)]
     public IReadOnlyList<FormationKind> Except { get; private set; } = [];
 
+    [JsonProperty("part")]
+    public Half? Part { get; private set; }
+
     [JsonProperty("crewOf")]
     public PlanObject? CrewOf { get; private set; }
 
@@ -64,6 +67,13 @@ public sealed class GroupPlan
     public IReadOnlyList<PlanStep> Steps { get; private set; } = [];
 
     internal static GroupPlan Of(IReadOnlyList<FormationKind> formations, params PlanStep[] steps) => new() { Formations = formations, Steps = steps };
+
+    internal static GroupPlan OfHalf(IReadOnlyList<FormationKind> formations, Half part, params PlanStep[] steps)
+    {
+        var plan = Of(formations, steps);
+        plan.Part = part;
+        return plan;
+    }
 
     internal static GroupPlan OfCrew(PlanObject siegeObject, PlanStep step)
     {
@@ -95,6 +105,8 @@ public sealed class GroupPlan
 
     internal void Follow(IReadOnlyList<PlanStep> steps) => Steps = steps;
 
+    internal void NameHalf(Half part) => Part = part;
+
     internal void NameNobody()
     {
         NamesNobody = true;
@@ -113,6 +125,9 @@ public sealed class PlanStep
     [JsonProperty("target")]
     public PlanTarget? Target { get; private set; }
 
+    [JsonProperty("against")]
+    public FormationKind? Against { get; private set; }
+
     [JsonProperty("object")]
     public PlanObject? Object { get; private set; }
 
@@ -127,11 +142,37 @@ public sealed class PlanStep
     public WaitCondition? WaitFor { get; private set; }
 
     [JsonIgnore]
-    public bool IsMovement => Order is OrderKind.Move or OrderKind.MoveTo;
+    public bool IsMovement => Order is OrderKind.Move or OrderKind.MoveTo || (Order is OrderKind.Advance or OrderKind.FallBack && Distance is { NeedsMissiles: false });
 
     internal static PlanStep Of(OrderKind order, string said, PlanObject? siegeObject = null) => new() { Order = order, Said = said, Object = siegeObject };
 
+    internal static PlanStep Around(FormationKind enemy, Approach side) => new() { Order = OrderKind.MoveTo, Target = PlanTarget.OfEnemy(enemy), Approach = side };
+
+    internal static PlanStep ChargeAt(FormationKind enemy) => new() { Order = OrderKind.Charge, Target = enemy == FormationKind.All ? null : PlanTarget.OfEnemy(enemy) };
+
     internal void FallBackInstead() => Order = OrderKind.FallBack;
+
+    internal void ShootInstead(OrderKind manner) => Order = manner;
+
+    internal void FollowMeInstead()
+    {
+        Order = OrderKind.FollowMe;
+        Target = null;
+        Approach = null;
+        Distance = null;
+    }
+
+    internal void StandInstead()
+    {
+        Order = OrderKind.StandYourGround;
+        Target = null;
+    }
+
+    internal void TakeAimInstead(PlanTarget? target)
+    {
+        Order = OrderKind.TakeAim;
+        Target = target;
+    }
 
     internal void FireAtWillInstead()
     {
@@ -147,6 +188,16 @@ public sealed class PlanStep
         Object = siegeObject;
     }
 
+    internal void GoAgainst(FormationKind enemy) => Target = PlanTarget.OfEnemy(enemy);
+
+    internal void WaitForArrivalOf(FormationKind formation) => WaitFor = WaitCondition.ArrivalOf(formation);
+
+    internal void WaitForThe(WaitCondition condition) => WaitFor = condition;
+
+    internal void WaitForPlayerToStop() => WaitFor = WaitCondition.PlayerStop;
+
+    internal void ForgetTarget() => Target = null;
+
     internal void ForgetDistance() => Distance = null;
 }
 
@@ -157,6 +208,8 @@ public sealed class PlanTarget
 
     [JsonProperty("formation", Required = Required.Always)]
     public FormationKind Formation { get; private set; }
+
+    internal static PlanTarget OfEnemy(FormationKind formation) => new() { Side = TargetSide.Enemy, Formation = formation };
 }
 
 public sealed class PlanObject
@@ -183,9 +236,16 @@ public sealed class WaitCondition
     [JsonProperty("formation")]
     public FormationKind? Formation { get; private set; }
 
+    [JsonProperty("by")]
+    public FormationKind? By { get; private set; }
+
     [JsonProperty("meters")]
     public float? Meters { get; private set; }
 
     [JsonProperty("seconds")]
     public float? Seconds { get; private set; }
+
+    internal static WaitCondition PlayerStop => new() { Event = WaitEvent.PlayerStopped };
+
+    internal static WaitCondition ArrivalOf(FormationKind formation) => new() { Event = WaitEvent.Arrived, Formation = formation };
 }

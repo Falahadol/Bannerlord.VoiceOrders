@@ -23,6 +23,8 @@ internal static class Internals
         return owner;
     }
 
+    public static T Read<T>(object owner, string member) => (T)FindField(owner.GetType(), member).GetValue(owner);
+
     public static void SetStatic(Type owner, string member, object? value) => FindField(owner, member).SetValue(null, value);
 
     public static Type TypeOfField(Type owner, string member) => FindField(owner, member).FieldType;

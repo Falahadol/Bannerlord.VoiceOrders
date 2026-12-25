@@ -125,13 +125,24 @@ public sealed class PlanExecutor
         }
 
         var groups = plan.Groups.Where(group => !group.NamesNobody).ToList();
-        var named = FindNamed(groups.Where(group => !group.IsForEveryone).ToList(), report);
+        var named = InHalves(FindNamed(groups.Where(group => !group.IsForEveryone).ToList(), report), report);
         var movedSeparately = named
             .Where(assignment => assignment.Group.Steps.Any(step => step.Order.ChangesPosition()))
             .SelectMany(assignment => assignment.Troops)
             .ToList();
         var others = _field.CommandedTroops.OfKind(FormationKind.All).Except(movedSeparately).ToList();
-        return groups.Where(group => group.IsForEveryone).Select(group => (group, WithoutExcepted(group, others))).Concat(named).ToList();
+        return groups.Where(group => group.IsForEveryone).Select(group => (group, Shooting(group, WithoutExcepted(group, others)))).Concat(named).ToList();
+    }
+
+    private static IReadOnlyList<ITroop> Shooting(GroupPlan group, IReadOnlyList<ITroop> troops)
+    {
+        if (!group.Steps.All(step => step.Order.IsAboutVolleys()))
+        {
+            return troops;
+        }
+
+        var aiming = troops.Where(troop => troop.IsAiming).ToList();
+        return aiming.Count > 0 && group.Steps[0].Order == OrderKind.Volley ? aiming : troops.Where(troop => troop.IsShooter()).ToList();
     }
 
     private IReadOnlyList<ITroop> WithoutExcepted(GroupPlan group, IReadOnlyList<ITroop> troops) =>
@@ -141,6 +152,12 @@ public sealed class PlanExecutor
     {
         var occupied = groups.SelectMany(group => WithoutExcepted(group, group.Formations.SelectMany(kind => FindExactly(group, kind)).ToList())).ToList();
         return groups.Select(group => (group, Named(group, occupied, report))).ToList();
+    }
+
+    private List<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> InHalves(IReadOnlyList<(GroupPlan Group, IReadOnlyList<ITroop> Troops)> assignments, Action<string> report)
+    {
+        var halves = new Halves(_field, report);
+        return assignments.Select(assignment => assignment.Group.Part is { } half ? (assignment.Group, halves.Of(assignment.Troops, half)) : assignment).ToList();
     }
 
     private IReadOnlyList<ITroop> FindExactly(GroupPlan group, FormationKind kind) =>

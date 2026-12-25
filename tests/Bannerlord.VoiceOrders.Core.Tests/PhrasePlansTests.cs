@@ -42,7 +42,7 @@ public sealed class PhrasePlansTests
         _executor = new PlanExecutor(_field, _messages.Add);
     }
 
-    public static IEnumerable<object[]> Texts => Phrases.Select(phrase => new object[] { phrase.Value<string>("text")! });
+    public static IEnumerable<object[]> Texts => Phrases.Where(HasAnEnd).Select(phrase => new object[] { phrase.Value<string>("text")! });
 
     [Theory]
     [MemberData(nameof(Texts))]
@@ -78,6 +78,9 @@ public sealed class PhrasePlansTests
 
         _issues.Should().HaveCount(countAtTheEnd, "a finished plan does not react to its targets any more");
     }
+
+    private static bool HasAnEnd(JToken phrase) =>
+        phrase["expected"]!.SelectMany(group => group["steps"]!).All(step => step.Value<string>("order") != nameof(OrderKind.Protect));
 
     private void VerifySequence(GroupPlan group)
     {

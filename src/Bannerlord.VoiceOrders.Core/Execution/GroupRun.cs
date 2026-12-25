@@ -8,6 +8,9 @@ namespace Bannerlord.VoiceOrders.Core.Execution;
 
 internal sealed class GroupRun
 {
+    private const float AttackDistance = 100;
+    private const float UsualRetreat = 40;
+
     private readonly IBattlefield _field;
     private readonly FriendlyTroops _friends;
     private readonly Crews _crews;
@@ -22,8 +25,11 @@ internal sealed class GroupRun
     private readonly List<SiegeWork> _works = new();
     private readonly List<ISiegeObject> _restToDestroy = new();
     private readonly Dictionary<ITroop, Standstill> _standstills = new();
+    private readonly List<(IDuty Duty, List<ITroop> Troops)> _duties = new();
     private List<ITroop> _marchingTroops = new();
     private March? _march;
+    private Strike? _strike;
+    private PlayerHalt? _playerHalt;
     private int _nextStep;
     private float _previousStepAt;
     private bool _hasReachedAPlace;
@@ -50,7 +56,7 @@ internal sealed class GroupRun
     public bool IsFinished =>
         _isAbandoned
         || _troops.Count == 0
-        || (_nextStep == _plan.Steps.Count && _restToDestroy.Count == 0 && !_works.Any(work => work.EndsWithCharge || work.IsBreakingTheGate) && _march is null or { IsComplete: true });
+        || (_nextStep == _plan.Steps.Count && _restToDestroy.Count == 0 && _duties.Count == 0 && !_works.Any(work => work.EndsWithCharge || work.IsBreakingTheGate) && _march is null or { IsComplete: true });
 
     public bool IsHeadingOut(ITroop troop) =>
         !IsFinished
@@ -62,13 +68,16 @@ internal sealed class GroupRun
     {
         _troops.RemoveAll(troops.Contains);
         _marchingTroops.RemoveAll(troops.Contains);
+        ReleaseFromDuties(troops.Contains);
     }
 
     public void Tick(float now)
     {
         _troops.RemoveAll(IsEmpty);
         _marchingTroops.RemoveAll(IsEmpty);
+        ReleaseFromDuties(IsEmpty);
         KeepMarching(now);
+        ContinueDuties(now);
         ContinueWorks(now);
 
         while (!IsFinished && _nextStep < _plan.Steps.Count && IsReady(_plan.Steps[_nextStep], now))
@@ -81,7 +90,42 @@ internal sealed class GroupRun
 
     private static bool IsEmpty(ITroop troop) => troop.UnitCount == 0;
 
-    private bool IsMovement(PlanStep step) => step.IsMovement || SiegeOrder.IsGuard(_field.Siege, step);
+    private void ReleaseFromDuties(Predicate<ITroop> isReleased)
+    {
+        foreach (var (_, troops) in _duties)
+        {
+            troops.RemoveAll(isReleased);
+        }
+
+        _duties.RemoveAll(duty => duty.Troops.Count == 0);
+    }
+
+    private void ContinueDuties(float now)
+    {
+        foreach (var (duty, _) in _duties)
+        {
+            duty.Tick(now);
+        }
+
+        if (_duties.Count > 0 && _duties.All(duty => duty.Duty.HasLostTarget))
+        {
+            _duties.Clear();
+            Abandon("the target is gone");
+        }
+    }
+
+    private bool IsMovement(PlanStep step) => step.IsMovement || WalkOf(step) is not null || SiegeOrder.IsGuard(_field.Siege, step);
+
+    private bool IsAwaitedByOthers => _wholePlan.Groups.Any(group => group != _plan && group.Steps.Any(step => step.WaitFor is { Event: WaitEvent.Arrived }));
+
+    private float? WalkOf(PlanStep step) =>
+        step switch
+        {
+            { Order: OrderKind.Advance or OrderKind.FallBack, Distance.Meters: { } meters } => meters,
+            { Order: OrderKind.FallBack } when IsAwaitedByOthers => UsualRetreat,
+            { Order: OrderKind.FallBack } when _plan.Steps.SkipWhile(other => other != step).Skip(1).FirstOrDefault() is { WaitFor: null } next && next.Order.ChangesPosition() && !next.IsMovement => UsualRetreat,
+            _ => null
+        };
 
     private void KeepMarching(float now)
     {
@@ -109,7 +153,25 @@ internal sealed class GroupRun
         _isAttackingTheGateNext
         || (step.WaitFor is { } wait
             ? IsMet(wait, now)
-            : _works.Count == 0 && (_nextStep == 0 || !IsMovement(_plan.Steps[_nextStep - 1]) || _march is null or { IsComplete: true }));
+            : _works.Count == 0 && !IsWaitingForTheVolley && !IsStillShootingAtThePreviousTarget(step) && (!step.Order.ChangesPosition() || IsPreviousTaskDone(step, now)) && (_nextStep == 0 || !IsMovement(_plan.Steps[_nextStep - 1]) || _march is null or { IsComplete: true }));
+
+    private bool IsWaitingForTheVolley => _nextStep > 0 && _plan.Steps[_nextStep - 1].Order == OrderKind.Volley && _troops.Any(troop => troop.IsShotPending);
+
+    private bool IsPreviousTaskDone(PlanStep next, float now) =>
+        _duties.All(duty => duty.Duty.IsBegun)
+        && (_strike is null || (IsAtOneKind(next) ? _strike.IsAtAnyone || _strike.HasNobodyToStrike : _strike.IsOver(now)));
+
+    private bool IsStillShootingAtThePreviousTarget(PlanStep next) =>
+        _nextStep > 0
+        && ShootingTarget(next) is not null
+        && ShootingTarget(_plan.Steps[_nextStep - 1]) is { } previous
+        && _field.EnemyTroops.OfKind(previous).Count > 0;
+
+    private static FormationKind? ShootingTarget(PlanStep step) =>
+        step is { Order: OrderKind.FireAtWill, Target: { Side: TargetSide.Enemy, Formation: not FormationKind.All and var kind } } ? kind : null;
+
+    private static bool IsAtOneKind(PlanStep step) =>
+        step is { Order: OrderKind.Charge, Target: { Side: TargetSide.Enemy, Formation: not FormationKind.All } };
 
     private bool IsMet(WaitCondition wait, float now)
     {
@@ -123,10 +185,30 @@ internal sealed class GroupRun
                 return HasArrived(wait.Formation, now);
             case WaitEvent.Engaged when wait.Formation is { } formation:
                 return FindAwaited(formation).Any(troop => troop.IsInMelee);
+            case WaitEvent.Attacked when wait.Formation is { } formation:
+                return IsAttacked(FindAwaited(formation), wait.By ?? FormationKind.All);
+            case WaitEvent.NoArrows when wait.Formation is { } formation:
+                return FindAwaited(formation) is { Count: > 0 } archers && archers.All(troop => !troop.HasMissiles);
+            case WaitEvent.PlayerStopped:
+                return HasPlayerStopped(now);
             default:
                 Abandon($"{wait.Event} has no value to wait for");
                 return false;
         }
+    }
+
+    private bool IsAttacked(IReadOnlyList<ITroop> troops, FormationKind kind) =>
+        _field.EnemyTroops.OfKind(kind).Any(enemy => troops.Any(troop => TroopArea.Of(troop).DistanceTo(enemy.Position) <= AttackDistance && (enemy.IsAttacking(troop) || (enemy.IsInMelee && troop.IsInMelee))));
+
+    private bool HasPlayerStopped(float now)
+    {
+        if (_field.PlayerPosition is not { } here)
+        {
+            return false;
+        }
+
+        _playerHalt ??= new PlayerHalt(here, now);
+        return _playerHalt.HasHappened(here, now);
     }
 
     private bool IsEnemyWithin(FormationKind kind, float meters)
@@ -194,7 +276,11 @@ internal sealed class GroupRun
             _works.Clear();
             _restToDestroy.Clear();
             _isAnyWorkDone = false;
+            _duties.Clear();
+            _strike = null;
         }
+
+        _playerHalt = null;
 
         switch (step.Order)
         {
@@ -209,6 +295,30 @@ internal sealed class GroupRun
                 break;
             case OrderKind.MoveTo:
                 StartMarchToTarget(step, now);
+                break;
+            case OrderKind.Circle:
+                Circle(step, now);
+                break;
+            case OrderKind.Surround:
+                Surround(step, now);
+                break;
+            case OrderKind.Skirmish:
+                Skirmish(step, now);
+                break;
+            case OrderKind.Split:
+                Split();
+                break;
+            case OrderKind.Unite:
+                Unite();
+                break;
+            case OrderKind.Protect:
+                Protect(step, now);
+                break;
+            case OrderKind.Advance or OrderKind.FallBack when WalkOf(step) is { } meters:
+                Walk(step.Order == OrderKind.Advance ? meters : -meters, now);
+                break;
+            case OrderKind.FireAtWill or OrderKind.TakeAim or OrderKind.Volley or OrderKind.FireInVolleys when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
+                ShootAt(step.Order, target.Formation);
                 break;
             case OrderKind.Charge or OrderKind.Advance when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
                 Engage(step.Order, target.Formation);
@@ -319,6 +429,7 @@ internal sealed class GroupRun
     private void ChargeThroughTheGates()
     {
         _march = null;
+        _strike = new Strike(_field, _troops, FormationKind.All);
         var stopped = _troops.Where(IsStoppedByTheInnerGate).ToList();
         var free = _troops.Except(stopped).ToList();
         if (stopped.Count > 0)
@@ -531,7 +642,159 @@ internal sealed class GroupRun
         }
 
         _march = null;
+        _strike = order == OrderKind.Charge ? new Strike(_field, _troops, kind) : null;
         _field.Engage(_troops, order, enemies.NearestTo(_troops.Center()));
+    }
+
+    private void ShootAt(OrderKind order, FormationKind kind)
+    {
+        var enemies = _field.EnemyTroops.OfKind(kind);
+        if (enemies.Count == 0)
+        {
+            Report(NoEnemy(kind));
+            _field.Issue(_troops, order);
+            return;
+        }
+
+        _field.Engage(_troops, order, enemies.NearestTo(_troops.Center()));
+    }
+
+    private void Walk(float meters, float now)
+    {
+        var enemies = _field.EnemyTroops.OfKind(FormationKind.All);
+        var facing = enemies.Count > 0 ? (enemies.NearestTo(_troops.Center()).Position - _troops.Center()).DirectionOr(_troops.Facing()) : _troops.Facing();
+        _marchingTroops = _troops.ToList();
+        _march = March.ByDistance(_field, _marchingTroops, facing * meters, facing, now);
+    }
+
+    private void Circle(PlanStep step, float now)
+    {
+        var target = step.Target ?? PlanTarget.OfEnemy(FormationKind.All);
+        if (FindTargets(target).Count == 0)
+        {
+            Abandon(target.Side == TargetSide.Enemy ? NoEnemy(target.Formation) : NoOwnTroop(target.Formation));
+            return;
+        }
+
+        _march = null;
+        if (target.Side == TargetSide.Enemy && _troops.MissileRange() > 0 && _plan.Steps.All(other => other.Order != OrderKind.HoldFire))
+        {
+            _field.Issue(_troops, OrderKind.FireAtWill);
+        }
+
+        foreach (var troop in _troops)
+        {
+            var circling = new List<ITroop> { troop };
+            _duties.Add((new Circling(_field, circling, () => FindTargets(target), step.Distance, now), circling));
+        }
+
+        ContinueDuties(now);
+    }
+
+    private void Surround(PlanStep step, float now)
+    {
+        var enemy = step.Target is { Side: TargetSide.Enemy } target ? target.Formation : FormationKind.All;
+        if (_field.EnemyTroops.OfKind(enemy).Count == 0)
+        {
+            Abandon(NoEnemy(enemy));
+            return;
+        }
+
+        _march = null;
+        _duties.AddRange(Surrounding.Of(_field, _troops, enemy, step.Distance, now));
+    }
+
+    private void Skirmish(PlanStep step, float now)
+    {
+        var enemy = step.Target is { Side: TargetSide.Enemy } target ? target.Formation : FormationKind.All;
+        if (_field.EnemyTroops.OfKind(enemy).Count == 0)
+        {
+            Abandon(NoEnemy(enemy));
+            return;
+        }
+
+        if (_troops.MissileRange() <= 0)
+        {
+            Abandon("nothing to shoot with");
+            return;
+        }
+
+        _march = null;
+        if (_plan.Steps.All(other => !other.Order.IsAboutVolleys()))
+        {
+            _field.Issue(_troops, OrderKind.FireAtWill);
+        }
+
+        _duties.AddRange(_troops.Select(troop => ((IDuty)new Skirmishing(_field, troop, enemy, step.Distance), new List<ITroop> { troop })));
+        ContinueDuties(now);
+    }
+
+    private void Split()
+    {
+        _march = null;
+        foreach (var troop in _troops.ToList())
+        {
+            var frontCenter = troop.Position + troop.Facing * (troop.Depth / 2);
+            var facing = troop.Facing;
+            if (_field.SeparateRightHalf(troop) is not { } separated)
+            {
+                Report($"group {troop.Number} cannot be divided");
+                continue;
+            }
+
+            _troops.Add(separated);
+            _field.FormUp([troop, separated], frontCenter, facing, false);
+        }
+    }
+
+    private void Unite()
+    {
+        var kinds = _troops.OrderBy(troop => troop.Number).GroupBy(troop => troop.Kind).Select(kind => kind.ToList()).Where(kind => kind.Count > 1).ToList();
+        if (kinds.Count == 0)
+        {
+            Report("there is nobody to unite with");
+            return;
+        }
+
+        foreach (var troops in kinds)
+        {
+            var others = troops.Skip(1).ToList();
+            _field.Unite(troops[0], others);
+            Release(others);
+        }
+    }
+
+    private IReadOnlyList<ITroop> FindTargets(PlanTarget target) =>
+        target.Side == TargetSide.Enemy ? _field.EnemyTroops.OfKind(target.Formation) : _friends.Called(target.Formation).Except(_troops).ToList();
+
+    private void Protect(PlanStep step, float now)
+    {
+        if (step.Target is not { Side: TargetSide.Own } target)
+        {
+            Abandon("it is not clear whom to protect");
+            return;
+        }
+
+        var wards = FindTargets(target);
+        if (target.Formation != FormationKind.All)
+        {
+            wards = _friends.Called(target.Formation);
+        }
+
+        var guards = _troops.Except(wards).ToList();
+        if (wards.Count == 0 || guards.Count == 0)
+        {
+            Abandon(wards.Count == 0 ? NoOwnTroop(target.Formation) : "a troop cannot protect itself");
+            return;
+        }
+
+        _march = null;
+        foreach (var troops in guards.GroupBy(troop => troop.Kind).Select(kind => kind.ToList()))
+        {
+            _duties.Add((new Protection(_field, troops, step, wards), troops));
+        }
+
+        ContinueDuties(now);
     }
 
     private void StartMarchToTarget(PlanStep step, float now)
@@ -568,7 +831,7 @@ internal sealed class GroupRun
         _march = March.Along(
             _field,
             _marchingTroops,
-            isEnemy ? new RouteToEnemy(_field, _marchingTroops, step, targets) : new RouteToOwnTroop(_field, _marchingTroops, step, targets),
+            isEnemy ? new RouteToEnemy(_field, _marchingTroops, target.Formation, step.Approach, step.Distance) : new RouteToOwnTroop(_field, _marchingTroops, step, targets),
             now);
     }
 

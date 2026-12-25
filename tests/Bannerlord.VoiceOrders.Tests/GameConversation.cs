@@ -18,9 +18,12 @@ namespace Bannerlord.VoiceOrders.Tests;
 
 internal sealed class GameConversation : IDisposable
 {
+    private const string WaitsForClick = "_isProcessingOption";
+
     private readonly ConversationManager _manager = Internals.CreateWithoutEngine<ConversationManager>()
         .With("IsConversationInProgress", true)
-        .With("_conversationAgents", new List<IAgent>());
+        .With("_conversationAgents", new List<IAgent>())
+        .With("CurOptions", new List<ConversationSentenceOption> { default, default });
     private readonly MissionConversationVM _screen = Internals.CreateWithoutEngine<MissionConversationVM>();
     private readonly MapConversationVM _map = Internals.CreateWithoutEngine<MapConversationVM>();
 
@@ -28,6 +31,7 @@ internal sealed class GameConversation : IDisposable
     {
         Internals.SetStatic(typeof(Campaign), "Current", Internals.CreateWithoutEngine<Campaign>().With("ConversationManager", _manager));
         _map.With("_dialogController", _screen);
+        _screen.With("_conversationManager", _manager).With(WaitsForClick, true);
         Offer();
         ShowInMission();
     }
@@ -35,6 +39,8 @@ internal sealed class GameConversation : IDisposable
     public MissionConversationVM Screen => _screen;
 
     public List<string> Clicked { get; } = new();
+
+    public int PagesTurned => Internals.Read<bool>(_screen, WaitsForClick) ? 0 : 1;
 
     public void Offer(params ConversationItemVM[] items)
     {
@@ -71,6 +77,8 @@ internal sealed class GameConversation : IDisposable
     public void ShowOnMap(bool isBarterActive = false) => Focus(("MapConversation", _map.With("_isBarterActive", isBarterActive)));
 
     public void CoverWithAnotherLayer() => Focus(("EscapeMenu", Internals.CreateWithoutEngine<MissionConversationVM>()));
+
+    public void ChooseWithoutMissionTick() => _screen.With("<SelectedAnOptionOrLinkThisFrame>k__BackingField", true);
 
     public void End() => _manager.With("IsConversationInProgress", false);
 

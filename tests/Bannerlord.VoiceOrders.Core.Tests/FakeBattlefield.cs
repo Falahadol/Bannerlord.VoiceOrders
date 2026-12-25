@@ -19,6 +19,8 @@ internal sealed class FakeBattlefield : IBattlefield
 
     public ISiege? Siege { get; set; }
 
+    public FieldVector? PlayerPosition { get; set; }
+
     public IReadOnlyList<ITroop> CommandedTroops => Own.Except(OutOfCommand).ToList();
 
     public IReadOnlyList<ITroop> FriendlyTroops => Own;
@@ -47,6 +49,42 @@ internal sealed class FakeBattlefield : IBattlefield
         Record(new IssuedOrder(order, troops) { Call = nameof(Engage), Target = target });
 
     public void Issue(IReadOnlyList<ITroop> troops, OrderKind order) => Record(new IssuedOrder(order, troops) { Call = nameof(Issue) });
+
+    public bool HasFreeGroups { get; set; } = true;
+
+    public ITroop? SeparateRightHalf(ITroop troop)
+    {
+        var whole = (FakeTroop)troop;
+        if (!HasFreeGroups || whole.UnitCount < 2)
+        {
+            return null;
+        }
+
+        var half = new FakeTroop(whole.Kind, whole.Position.X, whole.Position.Y)
+        {
+            Number = Own.Max(other => other.Number) + 1,
+            UnitCount = whole.UnitCount / 2,
+            Width = whole.Width / 2,
+            Facing = whole.Facing,
+            MissileRange = whole.MissileRange
+        };
+        var toTheRight = whole.Facing.Right * (whole.Width / 4);
+        half.Position += toTheRight;
+        whole.Position -= toTheRight;
+        whole.UnitCount -= half.UnitCount;
+        whole.Width /= 2;
+        Own.Add(half);
+        return half;
+    }
+
+    public void Unite(ITroop troop, IReadOnlyList<ITroop> others)
+    {
+        foreach (var other in others.Cast<FakeTroop>())
+        {
+            ((FakeTroop)troop).UnitCount += other.UnitCount;
+            other.UnitCount = 0;
+        }
+    }
 
     private static void SetOut(IEnumerable<ITroop> troops, FieldVector goal)
     {

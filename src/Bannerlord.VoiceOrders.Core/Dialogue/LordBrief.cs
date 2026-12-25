@@ -10,14 +10,31 @@ public static class LordBrief
     private const int MaxNewsLength = 200;
     private const int MaxListed = 6;
     private const int StrongTrait = 2;
+    private const int MaxRelatives = 16;
+    private const int MaxStoryLength = 500;
 
-    private static readonly Dictionary<PersonalityTrait, (string Positive, string Negative)> TraitNames = new()
+    private static readonly Dictionary<PersonalityTrait, (string VeryPositive, string Positive, string Negative, string VeryNegative)> TraitNames = new()
     {
-        [PersonalityTrait.Mercy] = ("милосердие", "жестокость"),
-        [PersonalityTrait.Valor] = ("храбрость", "осторожность"),
-        [PersonalityTrait.Honor] = ("честность", "бесчестность"),
-        [PersonalityTrait.Generosity] = ("щедрость", "скупость"),
-        [PersonalityTrait.Calculating] = ("расчётливость", "порывистость")
+        [PersonalityTrait.Mercy] = ("жалеешь всех, даже врагов", "жалеешь людей", "людей не жалеешь, шутишь зло", "чужая беда тебя не трогает, над слабыми смеёшься"),
+        [PersonalityTrait.Valor] = ("не робеешь ни перед кем, любишь риск", "не робеешь", "осторожничаешь", "боишься за свою шкуру, от опасных дел отговариваешься"),
+        [PersonalityTrait.Honor] = ("слово держишь всегда, лжи не терпишь", "говоришь прямо", "хитришь и недоговариваешь", "врёшь легко, никому не веришь"),
+        [PersonalityTrait.Generosity] = ("щедр, последним поделишься", "не жадничаешь", "жалеешь каждую монету", "жаден, во всём ищешь выгоду себе"),
+        [PersonalityTrait.Calculating] = ("думаешь на много ходов вперёд, лишнего не скажешь", "всё взвешиваешь", "вспыльчив и нетерпелив", "горяч, злишься с полуслова, говоришь не подумав")
+    };
+
+    private static readonly Dictionary<SpeechManner, string> MannerNames = new()
+    {
+        [SpeechManner.Curt] = "коротко и сухо, без любезностей",
+        [SpeechManner.Ironic] = "с насмешкой, любишь поддеть собеседника",
+        [SpeechManner.Earnest] = "открыто и от души, без насмешек",
+        [SpeechManner.Softspoken] = "негромко и вежливо, голоса не повышаешь"
+    };
+
+    private static readonly Dictionary<PoliticalView, string> ViewNames = new()
+    {
+        [PoliticalView.Egalitarian] = "простых людей тоже надо слушать, знать слишком много о себе думает",
+        [PoliticalView.Oligarchic] = "страной должны управлять старые знатные кланы, а не один правитель",
+        [PoliticalView.Authoritarian] = "правитель должен быть сильным, а кланы — слушаться"
     };
 
     private static readonly (int Least, string Name)[] Relations =
@@ -38,10 +55,12 @@ public static class LordBrief
             Line("Твоя забота сейчас", lord.Trouble),
             Line("Твой отряд", lord.Party),
             Line("Хозяин твоего каравана", lord.CaravanOwner),
-            Line("Характер", DescribePersonality(lord.Personality)),
+            Line("Твой нрав", DescribePersonality(lord.Personality)),
+            Line("Ты говоришь", lord.Manner is { } manner ? MannerNames[manner] : null),
+            Line("Ты считаешь", lord.View is { } view ? ViewNames[view] : null),
+            lord.Story is { Length: > 0 } story ? $"Что о тебе рассказывают: {PlainText.Shorten(story, MaxStoryLength)}" : "",
             lord.IsRealmLeader ? "" : Line("Твой правитель", lord.RealmLeader),
             Line("Земли твоего клана", List(lord.ClanLands)),
-            Line("Твоя семья", List(lord.Family)),
             $"Сейчас: {lord.Date}.",
             $"Ты {DescribePlace(lord)}.",
             Line("Эти земли под властью", lord.LocalRealm),
@@ -56,6 +75,11 @@ public static class LordBrief
             $"Собеседник: {lord.Player.Name}, клан: {lord.Player.Clan}, ранг {lord.Player.ClanTier}.",
             DescribeAcquaintance(lord.Player)
         };
+        if (lord.Family is { } family)
+        {
+            lines.AddRange(DescribeFamily(family, lord.IsFemale));
+        }
+
         lines.AddRange(DescribeNews(lord.News));
         return JoinLines(lines);
     }
@@ -89,7 +113,63 @@ public static class LordBrief
         ", ",
         personality
             .Where(trait => trait.Value != 0)
-            .Select(trait => (trait.Value > 0 ? TraitNames[trait.Key].Positive : TraitNames[trait.Key].Negative) + (Math.Abs(trait.Value) >= StrongTrait ? " (сильно)" : "")));
+            .Select(trait => NameTrait(TraitNames[trait.Key], trait.Value)));
+
+    private static string NameTrait((string VeryPositive, string Positive, string Negative, string VeryNegative) names, int level) => level switch
+    {
+        >= StrongTrait => names.VeryPositive,
+        > 0 => names.Positive,
+        > -StrongTrait => names.Negative,
+        _ => names.VeryNegative
+    };
+
+    private static IEnumerable<string> DescribeFamily(IReadOnlyList<Relative> family, bool isFemale)
+    {
+        if (family.Count > 0)
+        {
+            yield return "Твоя родня:";
+        }
+
+        foreach (var relative in family.Take(MaxRelatives))
+        {
+            yield return $"- {DescribeRelative(relative)}";
+        }
+
+        if (family.Count > MaxRelatives)
+        {
+            yield return "- есть и другая родня, подальше";
+        }
+
+        var absent = CloseKin(isFemale).Where(kin => family.All(relative => relative.Kinship != kin.Kinship)).Select(kin => kin.Absent).ToList();
+        if (absent.Count > 0)
+        {
+            yield return $"У тебя нет: {string.Join(", ", absent)}.";
+        }
+
+        foreach (var (kinship, about) in new[] { ("отец", "О своём отце"), ("мать", "О своей матери") })
+        {
+            if (family.All(relative => relative.Kinship != kinship))
+            {
+                yield return $"{about} ты говорить не любишь: не называй имени и не объясняй.";
+            }
+        }
+    }
+
+    private static IEnumerable<(string Kinship, string Absent)> CloseKin(bool isFemale) => new[]
+    {
+        isFemale ? ("муж", "мужа") : ("жена", "жены"),
+        ("сын", "сыновей"), ("дочь", "дочерей"), ("брат", "братьев"), ("сестра", "сестёр")
+    };
+
+    private static string DescribeRelative(Relative relative) => Join(
+        $"{relative.Kinship} {relative.Name}",
+        relative.IsPlayer ? "это твой собеседник" : null,
+        relative.IsDead ? relative.IsFemale ? "умерла" : "умер" : null,
+        relative.Age is { } age && !relative.IsDead ? $"возраст {SpelledNumber.Of(age)}" : null,
+        relative.Spouse is null ? null : $"{(relative.IsFemale ? "муж" : "жена")}: {relative.Spouse}",
+        relative.Clan is null ? null : $"клан: {relative.Clan}",
+        relative.IsPrisoner ? "сейчас в плену" : null,
+        relative.Place is null || relative.IsPrisoner ? null : $"сейчас здесь: {relative.Place}");
 
     private static string DescribePlace(LordFacts lord) => Join(
         lord.InSettlement is null ? "в поле" : $"в поселении {lord.InSettlement}",
