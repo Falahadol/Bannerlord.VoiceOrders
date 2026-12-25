@@ -91,15 +91,8 @@ internal static class LostNumbers
     {
         var said = TroopNames.FoundIn(match);
         var isClear = !match.Groups[NumberAlone].Success || (isNumberAloneClear && understood.Count == 0);
-        return isClear && said.Any(formation => IsNumbered(formation) && Understood(formation, understood) is null)
-            ? said.Select(formation => Understood(formation, understood) ?? formation).ToList()
-            : null;
+        return isClear && said.Any(formation => IsNumbered(formation) && !understood.Contains(formation)) ? said : null;
     }
 
     private static bool IsNumbered(FormationKind formation) => formation.GroupNumber() is not null || formation.PlaceInKind() is not null;
-
-    private static FormationKind? Understood(FormationKind said, IReadOnlyList<FormationKind> understood) =>
-        understood.Where(formation => formation == said || (said.GroupNumber() is { } number && formation.PlaceInKind()?.Number == number))
-            .Select(formation => (FormationKind?)formation)
-            .FirstOrDefault();
 }

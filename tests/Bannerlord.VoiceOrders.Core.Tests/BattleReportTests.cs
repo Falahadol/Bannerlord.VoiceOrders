@@ -103,6 +103,18 @@ public sealed class BattleReportTests
         (await Question()).Should().Contain($"1 — пехота, 50 чел., {place}, стоит");
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Assault_is_a_siege_in_which_we_do_not_defend(bool isDefense, bool isAssault)
+    {
+        Report().IsAssault.Should().BeFalse("a field battle has no gates to storm");
+
+        _field.Siege = new FakeSiege(_field) { IsDefense = isDefense };
+
+        Report().IsAssault.Should().Be(isAssault);
+    }
+
     [Fact]
     public async Task Order_is_sent_alone_when_there_is_nobody_to_report_about() => (await Question()).Should().Be(Order);
 
