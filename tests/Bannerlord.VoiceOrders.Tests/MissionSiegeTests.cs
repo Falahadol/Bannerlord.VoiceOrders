@@ -325,7 +325,8 @@ public sealed class MissionSiegeTests
         var siege = _siege.Battle.Field.Siege!;
         var before = Infantry.AttackEntityOrderSecondaryDetachment;
 
-        siege.Destroy(_siege.Battle.Field.CommandedTroops.Where(troop => troop.Number == 1).ToList(), Objects.Single());
+        _siege.Battle.SelectSilently(Infantry);
+        _siege.Battle.Orders.SetOrderWithOrderableObject(((SiegeMachine)Objects.Single()).Machine);
         Infantry.AttackEntityOrderSecondaryDetachment.Should().BeSameAs(before, "the game ignores the same order");
 
         siege.DestroyAnew(_siege.Battle.Field.CommandedTroops.Where(troop => troop.Number == 1).ToList(), Objects.Single());
@@ -333,7 +334,25 @@ public sealed class MissionSiegeTests
         _siege.Received.Skip(2).Select(order => order.ToString()).Should().Equal("SetOrder(StandYourGround)", "SetOrderWithOrderableObject(AttackEntity)");
         _siege.Received.Skip(2).Should().OnlyContain(order => !order.IsVoiced, "the player has not given the order again");
         Movement(Infantry).OrderEnum.Should().Be(MovementOrder.MovementOrderEnum.AttackEntity);
-        _siege.Received.Should().OnlyContain(order => order.IsIssuing, "own orders must not cancel the plan");
+        _siege.Received.Skip(2).Should().OnlyContain(order => order.IsIssuing, "own orders must not cancel the plan");
+    }
+
+    [Fact]
+    public void Repeated_order_to_break_the_gate_really_begins_the_attack_anew()
+    {
+        var gate = _siege.Add<CastleGate>().With("State", CastleGate.GateState.Closed);
+        Start("Infantry", OrderKind.Destroy, SiegeObjectKind.Gate);
+
+        Start("Infantry\",\"Ranged", OrderKind.Destroy, SiegeObjectKind.Gate);
+
+        _siege.Received.Skip(1).Select(order => order.ToString())
+            .Should().Equal(["SetOrder(StandYourGround)", "SetOrderWithOrderableObject(AttackEntity)"], "the player repeats the order because the men stand idle, and the game ignores the same order");
+        (Movement(Infantry).TargetEntity == gate.GameEntity).Should().BeTrue();
+        var stop = _siege.Received[1];
+        stop.Formations.Should().Equal(Infantry);
+        stop.IsVoiced.Should().BeFalse("nobody has told the troop to stop");
+        _siege.Received.Last().Formations.Should().Equal(Infantry, _siege.Battle.Archers);
+        _siege.Received.Last().IsVoiced.Should().BeTrue();
     }
 
     [Fact]

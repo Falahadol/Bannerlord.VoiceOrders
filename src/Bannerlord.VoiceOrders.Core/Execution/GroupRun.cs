@@ -21,6 +21,7 @@ internal sealed class GroupRun
     private readonly Action<string> _report;
     private readonly List<SiegeWork> _works = new();
     private readonly List<ISiegeObject> _restToDestroy = new();
+    private readonly Dictionary<ITroop, Standstill> _standstills = new();
     private List<ITroop> _marchingTroops = new();
     private March? _march;
     private int _nextStep;
@@ -119,7 +120,7 @@ internal sealed class GroupRun
             case WaitEvent.EnemyWithin when wait.Meters is { } meters:
                 return IsEnemyWithin(wait.Formation ?? FormationKind.All, meters);
             case WaitEvent.Arrived:
-                return HasArrived(wait.Formation);
+                return HasArrived(wait.Formation, now);
             case WaitEvent.Engaged when wait.Formation is { } formation:
                 return FindAwaited(formation).Any(troop => troop.IsInMelee);
             default:
@@ -140,15 +141,36 @@ internal sealed class GroupRun
         return enemies.Select(TroopArea.Of).Any(enemy => _troops.Any(troop => enemy.DistanceTo(troop.Position) <= meters));
     }
 
-    private bool HasArrived(FormationKind? kind)
+    private bool HasArrived(FormationKind? kind, float now)
     {
         if (kind is null)
         {
-            return HasOwnMarchEnded();
+            return HasOwnMarchEnded(now);
         }
 
         var awaited = FindAwaited(kind.Value);
-        return awaited.Count > 0 && awaited.All(troop => _troops.Contains(troop) ? HasOwnMarchEnded() : !_isHeadingOut(troop) && troop.HasArrived);
+        var stopped = StoppedAmong(awaited, now);
+        return awaited.Count > 0 && awaited.All(troop => _troops.Contains(troop) ? HasOwnMarchEnded(now) : !_isHeadingOut(troop) && stopped.Contains(troop));
+    }
+
+    private IReadOnlyCollection<ITroop> StoppedAmong(IReadOnlyList<ITroop> troops, float now)
+    {
+        var stopped = new List<ITroop>();
+        foreach (var troop in troops)
+        {
+            if (!_standstills.TryGetValue(troop, out var standstill))
+            {
+                standstill = new Standstill(troop.Position, now);
+                _standstills.Add(troop, standstill);
+            }
+
+            if (standstill.IsLong(troop.Position, now) || troop.HasArrived)
+            {
+                stopped.Add(troop);
+            }
+        }
+
+        return stopped;
     }
 
     private IReadOnlyList<ITroop> FindAwaited(FormationKind formation)
@@ -162,7 +184,7 @@ internal sealed class GroupRun
         return awaited;
     }
 
-    private bool HasOwnMarchEnded() => _march?.IsComplete ?? _troops.All(troop => troop.HasArrived);
+    private bool HasOwnMarchEnded(float now) => _march?.IsComplete ?? StoppedAmong(_troops, now).Count == _troops.Count;
 
     private void Perform(PlanStep step, float now)
     {
@@ -432,11 +454,10 @@ internal sealed class GroupRun
                 _works.Remove(work);
                 failed = (work, reason);
             }
-            else if (work.IsBreakingTheGate && work.IsForgotten(troops, now))
+            else if (work.IsBreakingTheGate && work.FindIdle(troops, now) is { Count: > 0 } idle)
             {
-                _crews.FreeFromFinishedWork(troops);
-                _field.Siege!.DestroyAnew(troops, work.Object);
-                work.BeginAnew();
+                _crews.FreeFromFinishedWork(idle);
+                _field.Siege!.DestroyAnew(idle, work.Object);
             }
         }
 

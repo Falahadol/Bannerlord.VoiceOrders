@@ -306,6 +306,46 @@ public sealed class PlanExecutorTests
         IssuedOrders().Should().Equal(OrderKind.Move, OrderKind.Charge);
     }
 
+    [Theory]
+    [InlineData("Infantry")]
+    [InlineData("Cavalry")]
+    public void Troop_that_cannot_get_through_does_not_hold_those_who_wait_for_it(string awaited)
+    {
+        Start("""[{"formations":["Infantry","Cavalry"],"steps":[{"order":"Move"}]}]""");
+        Wait(3);
+        Start($$"""[{"formations":["Cavalry"],"steps":[{"order":"Charge","waitFor":{"event":"Arrived","formation":"{{awaited}}"} }]}]""");
+
+        Wait(9);
+        IssuedOrders().Should().Equal([OrderKind.Move], "the troop may still get through");
+
+        Wait(3);
+        IssuedOrders().Should().Equal([OrderKind.Move, OrderKind.Charge], "a troop that has got stuck will never arrive");
+    }
+
+    [Fact]
+    public void Troop_that_sets_out_later_is_not_taken_for_a_stuck_one()
+    {
+        Start("""[{"formations":["Infantry"],"steps":[{"order":"Move","waitFor":{"event":"Elapsed","seconds":15}}]},{"formations":["Cavalry"],"steps":[{"order":"Charge","waitFor":{"event":"Arrived","formation":"Infantry"}}]}]""");
+
+        Wait(20);
+
+        IssuedOrders().Should().Equal([OrderKind.Move], "the infantry stood still because it had no order to go yet");
+    }
+
+    [Fact]
+    public void Troop_that_is_still_walking_is_waited_for()
+    {
+        Start("""[{"formations":["Infantry"],"steps":[{"order":"Move"}]},{"formations":["Cavalry"],"steps":[{"order":"Charge","waitFor":{"event":"Arrived","formation":"Infantry"}}]}]""");
+
+        for (var second = 0; second < 30; second++)
+        {
+            _infantry.Position += new FieldVector(0, 1);
+            Wait(1);
+        }
+
+        IssuedOrders().Should().Equal(OrderKind.Move);
+    }
+
     [Fact]
     public void Attacks_the_nearest_enemy_of_the_named_kind()
     {

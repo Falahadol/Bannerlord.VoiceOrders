@@ -107,8 +107,17 @@ internal sealed class MissionSiege : ISiege
         }
     }
 
-    public void Destroy(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject) =>
-        _command(troops, true, orders => orders.SetOrderWithOrderableObject(((SiegeMachine)siegeObject).Machine));
+    public void Destroy(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject)
+    {
+        var machine = (SiegeMachine)siegeObject;
+        var attacking = troops.Where(troop => machine.IsAttackedBy(FormationOf(troop))).ToList();
+        if (attacking.Count > 0)
+        {
+            _command(attacking, false, orders => orders.SetOrder(OrderType.StandYourGround));
+        }
+
+        _command(troops, true, orders => orders.SetOrderWithOrderableObject(machine.Machine));
+    }
 
     public void DestroyAnew(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject) =>
         _command(troops, false, orders =>

@@ -1421,6 +1421,23 @@ public sealed class SiegeOrdersTests
     }
 
     [Fact]
+    public void Order_is_repeated_to_the_troop_that_stands_behind_while_another_one_strikes()
+    {
+        var inner = AddInnerGate();
+        _archers.Position = new FieldVector(0, 105);
+        Start("All", Step("Destroy", "Gate"));
+
+        for (var second = 0; second < 11; second++)
+        {
+            inner.Strength -= 5;
+            Wait(1);
+        }
+
+        _field.Orders.Last().Call.Should().Be(nameof(ISiege.DestroyAnew));
+        _field.Orders.Last().Troops.Should().Equal([_infantry], "the others are already striking the gate");
+    }
+
+    [Fact]
     public void Order_is_repeated_after_the_strikes_stop()
     {
         var inner = AddInnerGate();

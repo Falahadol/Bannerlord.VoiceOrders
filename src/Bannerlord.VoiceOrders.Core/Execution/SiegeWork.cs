@@ -10,10 +10,9 @@ internal sealed class SiegeWork
 {
     private const float PatienceWithoutStrikes = 10;
     private const float NoticeableMove = 2;
+    private const float FarBehindTheNearest = 10;
 
-    private float? _quietSince;
-    private float _strength;
-    private FieldVector _place;
+    private readonly Dictionary<ITroop, Quiet> _quiet = new();
 
     public SiegeWork(OrderKind order, ISiegeObject siegeObject, IReadOnlyList<ITroop> troops, bool endsWithCharge = false, IReadOnlyList<ITroop>? shooters = null)
     {
@@ -56,19 +55,13 @@ internal sealed class SiegeWork
         }
     }
 
-    public bool IsForgotten(IReadOnlyList<ITroop> troops, float now)
+    public IReadOnlyList<ITroop> FindIdle(IReadOnlyList<ITroop> troops, float now)
     {
-        var place = troops.Center();
-        if (_quietSince is { } quietSince && Object.Strength >= _strength && place.DistanceTo(_place) < NoticeableMove)
-        {
-            return now - quietSince >= PatienceWithoutStrikes;
-        }
-
-        (_quietSince, _strength, _place) = (now, Object.Strength, place);
-        return false;
+        var reach = troops.Min(DistanceToTheObject) + FarBehindTheNearest;
+        var idle = troops.Where(troop => IsIdle(troop, DistanceToTheObject(troop) <= reach, now)).ToList();
+        idle.ForEach(troop => _quiet.Remove(troop));
+        return idle;
     }
-
-    public void BeginAnew() => _quietSince = null;
 
     public static bool HasAnEnd(OrderKind order, SiegeObjectKind kind) =>
         order is OrderKind.Destroy or OrderKind.CloseGate or OrderKind.OpenGate
@@ -83,4 +76,35 @@ internal sealed class SiegeWork
             (OrderKind.OpenGate, SiegeObjectState.Open) => true,
             _ => false
         };
+
+    private float DistanceToTheObject(ITroop troop) => troop.Position.DistanceTo(Object.Position);
+
+    private bool IsIdle(ITroop troop, bool mayBeStriking, float now)
+    {
+        if (_quiet.TryGetValue(troop, out var quiet)
+            && troop.Position.DistanceTo(quiet.Place) < NoticeableMove
+            && !(mayBeStriking && Object.Strength < quiet.Strength))
+        {
+            return now - quiet.Since >= PatienceWithoutStrikes;
+        }
+
+        _quiet[troop] = new Quiet(now, Object.Strength, troop.Position);
+        return false;
+    }
+
+    private sealed class Quiet
+    {
+        public Quiet(float since, float strength, FieldVector place)
+        {
+            Since = since;
+            Strength = strength;
+            Place = place;
+        }
+
+        public float Since { get; }
+
+        public float Strength { get; }
+
+        public FieldVector Place { get; }
+    }
 }

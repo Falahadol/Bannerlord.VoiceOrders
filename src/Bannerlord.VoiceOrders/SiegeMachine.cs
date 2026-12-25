@@ -125,6 +125,12 @@ internal sealed class SiegeMachine : ISiegeObject
         return Machine.HasWaitFrame && order.OrderEnum == MovementOrder.MovementOrderEnum.FollowEntity && order.TargetEntity == Machine.WaitEntity;
     }
 
+    public bool IsAttackedBy(Formation formation)
+    {
+        var order = formation.GetReadonlyMovementOrderReference();
+        return order.OrderEnum == MovementOrder.MovementOrderEnum.AttackEntity && order.TargetEntity == Machine.GameEntity;
+    }
+
     public bool IsMeantBy(GroundPoint point) =>
         Machine is IOrderableWithInteractionArea area && area.IsPointInsideInteractionArea(new Vec3(point.Position.X, point.Position.Y, point.Height));
 
