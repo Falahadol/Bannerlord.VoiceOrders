@@ -17,7 +17,10 @@ internal sealed class TalkMenu : ITalkMenu
         "player_responds_to_surrender_demand",
         "defeated_lord_answer",
         "freed_lord_answer",
-        "player_wants_to_sponsor_call_to_war_list_kingdoms"
+        "player_wants_to_sponsor_call_to_war_list_kingdoms",
+        "weaponsmith_talk_player",
+        "caravan_talk",
+        "player_caravan_talk_start"
     };
 
     private readonly ConversationMenu _answers;
@@ -45,7 +48,7 @@ internal sealed class TalkMenu : ITalkMenu
 
     public static TalkMenu? Find(Func<MissionConversationVM?> findScreen)
     {
-        if (findScreen() is not { } screen || ConversationMenu.Find(findScreen) is not { } answers || Hero.OneToOneConversationHero is not { IsLord: true })
+        if (findScreen() is not { } screen || ConversationMenu.Find(findScreen) is not { } answers || !ConversationPartner.CanTalkFreely)
         {
             return null;
         }

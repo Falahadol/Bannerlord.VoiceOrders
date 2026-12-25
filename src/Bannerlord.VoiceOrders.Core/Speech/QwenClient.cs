@@ -48,10 +48,12 @@ public sealed class QwenClient
     public static VoicePlan ReadPlan(string answer, string phrase, BattleReport? report) =>
         MistakenEnemy.ReplaceWithTheGate(InventedDetails.Remove(LostNumbers.Restore(VoicePlan.Parse(answer, phrase)), phrase), phrase, report);
 
-    public async Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken cancellation)
+    public async Task<AnswerChoice> ChooseAsync(AnswerQuestion menu, string phrase, CancellationToken cancellation)
     {
+        var answers = menu.Answers;
+        var said = menu.PartnerLine.Length > 0 ? $"Персонаж сказал: «{menu.PartnerLine}»\n\n" : "";
         var numbered = answers.Select((answer, index) => $"{index + 1}. {answer}");
-        var question = $"Варианты:\n{string.Join("\n", numbered)}\n\nФраза игрока: «{phrase}»";
+        var question = $"{said}Варианты:\n{string.Join("\n", numbered)}\n\nФраза игрока: «{phrase}»";
         var content = await AskAsync(AnswerPrompt, question, "choice", ChoiceSchema(answers.Count), MaxChoiceTokens, cancellation).ConfigureAwait(false);
         var number = JObject.Parse(content)[ChoiceField] is JValue { Type: JTokenType.Integer } value ? value.Value<int>() : -1;
         if (number < NoAnswer || number > answers.Count)

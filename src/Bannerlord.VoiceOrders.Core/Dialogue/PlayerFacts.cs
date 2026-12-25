@@ -8,5 +8,5 @@ public sealed class PlayerFacts
 
     public int ClanTier { get; set; }
 
-    public bool HasMetLord { get; set; }
+    public bool? HasMetLord { get; set; }
 }

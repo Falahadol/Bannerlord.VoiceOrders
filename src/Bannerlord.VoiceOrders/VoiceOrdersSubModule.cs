@@ -123,7 +123,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private static ConversationVoice CreateConversationVoice(SpeechInterpreter interpreter, ITalkKey key, TalkJournal talks) =>
         new(
             CreatePushToTalk(key),
-            async (utterance, answers, cancellation) => await interpreter.InterpretAnswerAsync(utterance, answers, cancellation),
+            async (utterance, question, cancellation) => await interpreter.InterpretAnswerAsync(utterance, question, cancellation),
             SpokenTalk.WithTalkKey(new ConversationLord(), interpreter, GameLog.Show, talks));
 
     private static PushToTalk CreatePushToTalk(ITalkKey key) => new(key, OpenMicrophone, GameLog.Show);

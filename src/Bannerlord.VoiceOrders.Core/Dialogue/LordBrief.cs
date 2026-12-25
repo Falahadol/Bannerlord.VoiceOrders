@@ -30,15 +30,20 @@ public static class LordBrief
         var lines = new List<string>
         {
             $"О тебе: {DescribeLord(lord)}.",
+            Line("Твои мастерские", List(lord.Workshops)),
+            Line("Хозяин твоего каравана", lord.CaravanOwner),
             Line("Характер", DescribePersonality(lord.Personality)),
             lord.IsRealmLeader ? "" : Line("Твой правитель", lord.RealmLeader),
             Line("Земли твоего клана", List(lord.ClanLands)),
             Line("Твоя семья", List(lord.Family)),
             $"Сейчас: {lord.Date}.",
             $"Ты {DescribePlace(lord)}.",
+            Line("Эти земли под властью", lord.LocalRealm),
+            Line("На здешнем рынке дешевле обычного", List(lord.CheapGoods)),
+            Line("На здешнем рынке дороже обычного", List(lord.ExpensiveGoods)),
             DescribeDanger(lord),
             $"Собеседник: {lord.Player.Name}, клан: {lord.Player.Clan}, ранг {lord.Player.ClanTier}.",
-            lord.Player.HasMetLord ? "Вы знакомы." : "Раньше вы не встречались."
+            DescribeAcquaintance(lord.Player)
         };
         lines.AddRange(DescribeNews(lord.News));
         return JoinLines(lines);
@@ -53,11 +58,19 @@ public static class LordBrief
         state.Enemies.Count > 0 ? $"Твоя сторона воюет, враги: {List(state.Enemies)}." : "Твоя сторона ни с кем не воюет."
     });
 
+    private static string DescribeAcquaintance(PlayerFacts player) => player.HasMetLord switch
+    {
+        true => "Вы знакомы.",
+        false => "Раньше вы не встречались.",
+        null => ""
+    };
+
     private static string DescribeLord(LordFacts lord) => Join(
         lord.Name,
         lord.IsFemale ? "женщина" : "мужчина",
-        $"возраст {lord.Age}",
+        lord.Age is null ? null : $"возраст {lord.Age}",
         $"народ: {lord.Culture}",
+        lord.Trade is null ? null : $"занятие: {lord.Trade}",
         lord.Clan is null ? null : $"клан: {lord.Clan}{(lord.IsClanLeader ? " (ты его глава)" : "")}",
         lord.Realm is null ? null : $"королевство: {lord.Realm}{(lord.IsRealmLeader ? " (ты его правитель)" : "")}");
 

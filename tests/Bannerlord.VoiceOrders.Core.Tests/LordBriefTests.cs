@@ -46,6 +46,30 @@ public sealed class LordBriefTests
     }
 
     [Fact]
+    public void Trader_knows_the_market_and_the_town()
+    {
+        var trader = new LordFacts
+        {
+            Name = "Арник",
+            Culture = "Вландия",
+            Trade = "торговец",
+            Workshops = new[] { "Пивоварня" },
+            LocalRealm = "Стургия",
+            CheapGoods = new[] { "зерно" },
+            ExpensiveGoods = new[] { "соль", "вино" },
+            InSettlement = "Саногра"
+        };
+
+        LordBrief.Describe(trader).Should()
+            .Contain("О тебе: Арник, мужчина, народ: Вландия, занятие: торговец.")
+            .And.Contain("Твои мастерские: Пивоварня.")
+            .And.Contain("Эти земли под властью: Стургия.")
+            .And.Contain("На здешнем рынке дешевле обычного: зерно.")
+            .And.Contain("На здешнем рынке дороже обычного: соль, вино.")
+            .And.NotContain("встречались", "nobody remembers whether they have met a shopkeeper");
+    }
+
+    [Fact]
     public void Nearest_danger_is_told()
     {
         var enemy = new EnemyTroop("Армия Дертерта", 640);

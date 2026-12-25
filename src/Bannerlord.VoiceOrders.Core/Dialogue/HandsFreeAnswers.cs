@@ -54,23 +54,23 @@ public sealed class HandsFreeAnswers
         _answer.Forget();
     }
 
-    private async Task<Interpretation<AnswerChoice>?> InterpretAsync(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation)
+    private async Task<Interpretation<AnswerChoice>?> InterpretAsync(Utterance utterance, AnswerQuestion question, CancellationToken cancellation)
     {
         var transcript = await _interpreter.TranscribeAsync(utterance, cancellation).ConfigureAwait(false);
         var interpretation = transcript.Meaning switch
         {
             null => Interpretation<AnswerChoice>.Failed(transcript.Phrase, transcript.Problem!),
             "" => null,
-            var text => await ChooseAsync(text, answers, cancellation).ConfigureAwait(false)
+            var text => await ChooseAsync(text, question, cancellation).ConfigureAwait(false)
         };
         return _problems.IsRepeated(interpretation?.Problem) ? null : interpretation;
     }
 
-    private async Task<Interpretation<AnswerChoice>> ChooseAsync(string phrase, IReadOnlyList<string> answers, CancellationToken cancellation)
+    private async Task<Interpretation<AnswerChoice>> ChooseAsync(string phrase, AnswerQuestion question, CancellationToken cancellation)
     {
         var answer = _keyword.FindOrder(phrase) ?? phrase;
         return answer.Length > 0
-            ? await _interpreter.InterpretAnswerAsync(phrase, answer, answers, cancellation).ConfigureAwait(false)
+            ? await _interpreter.InterpretAnswerAsync(phrase, answer, question, cancellation).ConfigureAwait(false)
             : Interpretation<AnswerChoice>.Understood(phrase, AnswerChoice.None);
     }
 }

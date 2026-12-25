@@ -166,9 +166,9 @@ public sealed class SpokenAnswerTests
             return _messages.Count > 0;
         })).Should().BeTrue();
 
-    private Task<Interpretation<AnswerChoice>?> Interpret(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation)
+    private Task<Interpretation<AnswerChoice>?> Interpret(Utterance utterance, AnswerQuestion asked, CancellationToken cancellation)
     {
-        var question = new Question(answers, cancellation);
+        var question = new Question(asked.Answers, cancellation);
         _questions.Add(question);
         Interlocked.Increment(ref _questionCount);
         return question.Result.Task;

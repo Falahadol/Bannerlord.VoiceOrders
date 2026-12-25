@@ -15,6 +15,7 @@ public sealed class TalkDecision
     private const int NoAction = 0;
     private const int GreatestMood = 2;
     private const int MaxAsksLength = 200;
+    private const int MinReplyLength = 2;
     private const int MaxReplyLength = 300;
 
     private static readonly TalkDecision ToSomeoneElse = new(false, null, "", 0);
@@ -37,25 +38,20 @@ public sealed class TalkDecision
 
     public static JObject SchemaFor(TalkActions actions, MicrophoneMode microphone)
     {
-        var fields = new JObject
+        var hearsOthers = microphone == MicrophoneMode.Keyword;
+        var shapes = new JArray();
+        if (hearsOthers)
         {
-            [AsksField] = new JObject { ["type"] = "string", ["maxLength"] = MaxAsksLength },
-            [ActionField] = OneOf(NoAction, actions.Available.Count),
-            [ReplyField] = new JObject { ["type"] = "string", ["maxLength"] = MaxReplyLength },
-            [MoodField] = OneOf(-GreatestMood, GreatestMood)
-        };
-        if (microphone == MicrophoneMode.Keyword)
-        {
-            fields.AddFirst(new JProperty(ToLordField, new JObject { ["type"] = "boolean" }));
+            shapes.Add(Shape(ToLord(false)));
         }
 
-        return new JObject
+        shapes.Add(Turn(hearsOthers, Text(0, MaxAsksLength), OneOf(NoAction, NoAction), Text(MinReplyLength, MaxReplyLength)));
+        if (actions.Available.Count > 0)
         {
-            ["type"] = "object",
-            ["properties"] = fields,
-            ["required"] = new JArray(fields.Properties().Select(field => field.Name)),
-            ["additionalProperties"] = false
-        };
+            shapes.Add(Turn(hearsOthers, Text(1, MaxAsksLength), OneOf(NoAction + 1, actions.Available.Count), Text(0, 0)));
+        }
+
+        return new JObject { ["anyOf"] = shapes };
     }
 
     public static TalkDecision Parse(string json, TalkActions actions)
@@ -80,6 +76,24 @@ public sealed class TalkDecision
             ? new TalkDecision(true, actions.Available[action - 1], "", mood)
             : throw Unusable(json, "acts without the player's request");
     }
+
+    private static JObject Turn(bool hearsOthers, JObject asks, JObject action, JObject reply)
+    {
+        var fields = new[] { new JProperty(AsksField, asks), new JProperty(ActionField, action), new JProperty(ReplyField, reply), new JProperty(MoodField, OneOf(-GreatestMood, GreatestMood)) };
+        return Shape(hearsOthers ? fields.Prepend(ToLord(true)).ToArray() : fields);
+    }
+
+    private static JObject Shape(params JProperty[] fields) => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JObject(fields.Cast<object>().ToArray()),
+        ["required"] = new JArray(fields.Select(field => field.Name)),
+        ["additionalProperties"] = false
+    };
+
+    private static JProperty ToLord(bool isToLord) => new(ToLordField, new JObject { ["type"] = "boolean", ["const"] = isToLord });
+
+    private static JObject Text(int minLength, int maxLength) => new() { ["type"] = "string", ["minLength"] = minLength, ["maxLength"] = maxLength };
 
     private static JObject OneOf(int first, int last) => new()
     {

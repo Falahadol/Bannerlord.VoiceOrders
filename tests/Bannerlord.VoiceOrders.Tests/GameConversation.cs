@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Conversation;
+using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Conversation;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Map.MapConversation;
 using TaleWorlds.Core;
@@ -52,6 +53,18 @@ internal sealed class GameConversation : IDisposable
             .With("_isEnabled", isEnabled)
             .With("_optionHint", new HintViewModel(new TextObject(hint)))
             .With("ActionWihIntIndex", new Action<int>(_ => Clicked.Add(text)));
+
+    public void TalkTo(Occupation occupation, bool isHero, MobileParty? party = null)
+    {
+        var character = Internals.CreateWithoutEngine<CharacterObject>().With("_occupation", occupation);
+        if (isHero)
+        {
+            character.With("_heroObject", Internals.CreateWithoutEngine<Hero>().With("Occupation", occupation));
+        }
+
+        var agent = (IAgent)Stub.Of(typeof(IAgent), new Dictionary<string, Func<object?[], object?>> { ["get_Character"] = _ => character });
+        _manager.With("_conversationAgents", new List<IAgent> { agent }).With("_conversationParty", party);
+    }
 
     public void ShowInMission() => Focus(("SPConversation", _screen));
 

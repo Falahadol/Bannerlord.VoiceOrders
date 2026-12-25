@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Settings;
@@ -42,9 +43,26 @@ public sealed class TalkDecisionTests
     {
         var schema = TalkDecision.SchemaFor(_actions, MicrophoneMode.PushToTalk);
 
-        schema.SelectToken("properties.action.enum")!.Values<int>().Should().Equal(0, 1, 2);
-        schema.SelectToken("properties.mood.enum")!.Values<int>().Should().Equal(-2, -1, 0, 1, 2);
-        ((JObject)schema["properties"]!).Properties().Select(property => property.Name).Should().Equal("asks", "action", "reply", "mood");
+        schema.SelectTokens("anyOf[*].properties.action.enum").SelectMany(numbers => numbers.Values<int>()).Should().Equal(0, 1, 2);
+        schema.SelectToken("anyOf[0].properties.mood.enum")!.Values<int>().Should().Equal(-2, -1, 0, 1, 2);
+        schema["anyOf"]!.Select(FieldsOf).Should().AllBeEquivalentTo(new[] { "asks", "action", "reply", "mood" }, options => options.WithStrictOrdering());
+    }
+
+    [Fact]
+    public void Schema_demands_a_reply_or_an_action()
+    {
+        var schema = TalkDecision.SchemaFor(_actions, MicrophoneMode.PushToTalk);
+
+        schema.SelectToken("anyOf[0].properties.reply.minLength")!.Value<int>().Should().BePositive("a lord who does nothing has to say something");
+        schema.SelectToken("anyOf[1].properties.asks.minLength")!.Value<int>().Should().BePositive("nothing is done without a request");
+    }
+
+    [Fact]
+    public void Schema_offers_no_action_when_nothing_is_available()
+    {
+        var schema = TalkDecision.SchemaFor(new TalkActions(new[] { Option("bye", "Прощай.", "Нельзя.") }), MicrophoneMode.PushToTalk);
+
+        schema["anyOf"]!.Should().ContainSingle();
     }
 
     [Fact]
@@ -52,9 +70,9 @@ public sealed class TalkDecisionTests
     {
         var schema = TalkDecision.SchemaFor(_actions, MicrophoneMode.Keyword);
 
-        ((JObject)schema["properties"]!).Properties().Select(property => property.Name).Should().Equal("toLord", "asks", "action", "reply", "mood");
-        schema["required"]!.Values<string>().Should().Contain("toLord");
-        TalkDecision.Parse("""{"toLord":false,"asks":"","action":0,"reply":"","mood":0}""", _actions).IsToLord.Should().BeFalse();
+        FieldsOf(schema["anyOf"]![0]!).Should().Equal("toLord");
+        schema["anyOf"]!.Skip(1).Select(FieldsOf).Should().AllBeEquivalentTo(new[] { "toLord", "asks", "action", "reply", "mood" }, options => options.WithStrictOrdering());
+        TalkDecision.Parse("""{"toLord":false}""", _actions).IsToLord.Should().BeFalse();
         TalkDecision.Parse("""{"toLord":true,"asks":"","action":0,"reply":"Да.","mood":0}""", _actions).IsToLord.Should().BeTrue();
     }
 
@@ -88,6 +106,8 @@ public sealed class TalkDecisionTests
         Parse("", 0, $"{sentence} {sentence}", 0).Reply.Should().Be(sentence);
         Parse("", 0, string.Join(" ", Enumerable.Repeat("слово", 100)), 0).Reply.Should().EndWith("слово…").And.Subject.Length.Should().BeLessOrEqualTo(300);
     }
+
+    private static IEnumerable<string> FieldsOf(JToken shape) => ((JObject)shape["properties"]!).Properties().Select(property => property.Name);
 
     private static TalkOption Option(string id, string text, string obstacle = "") => new(id, new AnswerOption(text, obstacle.Length == 0, obstacle));
 

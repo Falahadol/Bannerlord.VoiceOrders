@@ -39,34 +39,42 @@ internal static class LordFactsReader
             BesiegedBy = TextOrNull(lord.CurrentSettlement?.SiegeEvent?.BesiegerCamp?.LeaderParty?.Name),
             Besieging = TextOrNull(lord.PartyBelongedTo?.BesiegedSettlement?.Name),
             EnemyNearby = FindEnemyNearby(lord),
-            News = ReadNews(lord),
-            Player = new PlayerFacts
-            {
-                Name = Text(Hero.MainHero.Name),
-                Clan = Text(Clan.PlayerClan.Name),
-                ClanTier = Clan.PlayerClan.Tier,
-                HasMetLord = lord.HasMet
-            }
+            News = ReadNewsOf(lord),
+            Player = ReadPlayer(lord.HasMet)
         };
     }
 
+    public static PlayerFacts ReadPlayer(bool? hasMetLord) => new()
+    {
+        Name = Text(Hero.MainHero.Name),
+        Clan = Text(Clan.PlayerClan.Name),
+        ClanTier = Clan.PlayerClan.Tier,
+        HasMetLord = hasMetLord
+    };
+
     public static LordState ReadState(Hero lord)
+    {
+        var state = ReadPlayerState(lord.MapFaction);
+        state.Troops = lord.IsPrisoner ? 0 : lord.PartyBelongedTo?.MemberRoster.TotalManCount ?? 0;
+        state.IsWounded = lord.IsWounded;
+        state.IsPrisoner = lord.IsPrisoner;
+        state.IsPrisonerOfPlayer = lord.IsPrisoner && lord.PartyBelongedToAsPrisoner == PartyBase.MainParty;
+        state.Relation = (int)lord.GetRelationWithPlayer();
+        return state;
+    }
+
+    public static LordState ReadPlayerState(IFaction? side)
     {
         var player = Hero.MainHero;
         var realm = player.Clan.Kingdom;
         return new LordState
         {
-            Troops = lord.IsPrisoner ? 0 : lord.PartyBelongedTo?.MemberRoster.TotalManCount ?? 0,
-            IsWounded = lord.IsWounded,
-            IsPrisoner = lord.IsPrisoner,
-            IsPrisonerOfPlayer = lord.IsPrisoner && lord.PartyBelongedToAsPrisoner == PartyBase.MainParty,
-            Enemies = ReadEnemies(lord.MapFaction),
+            Enemies = ReadEnemies(side),
             PlayerRealm = TextOrNull(realm?.Name),
             IsPlayerRealmLeader = realm is not null && realm.Leader == player,
             IsPlayerMercenary = player.Clan.IsUnderMercenaryService,
             PlayerTroops = MobileParty.MainParty?.MemberRoster.TotalManCount ?? 0,
-            Relation = (int)lord.GetRelationWithPlayer(),
-            IsAtWarWithPlayer = lord.MapFaction?.IsAtWarWith(player.MapFaction) ?? false
+            IsAtWarWithPlayer = side?.IsAtWarWith(player.MapFaction) ?? false
         };
     }
 
@@ -123,15 +131,20 @@ internal static class LordFactsReader
     private static int CountTroops(MobileParty party) =>
         party.Army is { } army && army.LeaderParty == party ? army.TotalManCount : party.MemberRoster.TotalManCount;
 
-    private static IReadOnlyList<NewsItem> ReadNews(Hero lord)
+    private static IReadOnlyList<NewsItem> ReadNewsOf(Hero lord)
     {
         var family = ReadFamily(lord).Select(relative => relative.Hero).Append(lord).ToList();
+        return ReadNews((told, time) => IsHiddenByCaptivity(lord, time) ? null : FindCircle(told, lord, family));
+    }
+
+    public static IReadOnlyList<NewsItem> ReadNews(Func<IEncyclopediaLog, CampaignTime, NewsCircle?> findCircle)
+    {
         var news = new List<NewsItem>();
         var log = Campaign.Current.LogEntryHistory.GameActionLogs;
         for (var index = log.Count - 1; index >= 0 && log[index].GameTime.ElapsedDaysUntilNow <= NewsLifetimeInDays; index--)
         {
             var entry = log[index];
-            if (entry is IEncyclopediaLog told && !IsHiddenByCaptivity(lord, entry.GameTime) && FindCircle(told, lord, family) is { } circle)
+            if (entry is IEncyclopediaLog told && findCircle(told, entry.GameTime) is { } circle)
             {
                 news.Add(new NewsItem(Text(told.GetEncyclopediaText()), (int)entry.GameTime.ElapsedDaysUntilNow, circle));
             }
@@ -157,7 +170,7 @@ internal static class LordFactsReader
         return lord.Clan?.Kingdom is { } realm && told.IsVisibleInEncyclopediaPageOf(realm) ? NewsCircle.Realm : null;
     }
 
-    private static string ReadDate(CampaignTime now)
+    public static string ReadDate(CampaignTime now)
     {
         var season = now.GetSeasonOfYear switch
         {
@@ -170,7 +183,7 @@ internal static class LordFactsReader
         return $"{season}, {now.GetDayOfSeason + 1}-й день, {now.GetYear} год, {(now.IsNightTime ? "ночь" : "день")}";
     }
 
-    private static string Text(TextObject? text) => PlainText.From(text?.ToString() ?? "");
+    public static string Text(TextObject? text) => PlainText.From(text?.ToString() ?? "");
 
-    private static string? TextOrNull(TextObject? text) => text is null ? null : Text(text);
+    public static string? TextOrNull(TextObject? text) => text is null ? null : Text(text);
 }

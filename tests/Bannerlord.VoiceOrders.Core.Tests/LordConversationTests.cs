@@ -229,7 +229,7 @@ public sealed class LordConversationTests
         var request = JObject.Parse(server.LastRequestTo(path));
         request.SelectToken("messages[0].content")!.Value<string>().Should().Contain("asks, action, reply, mood").And.Contain(expectedRule).And.NotContain(otherRule);
         request.SelectToken("messages[1].content")!.Value<string>().Should().Be(question.Describe());
-        request.SelectToken("response_format.json_schema.schema.properties.action.enum")!.Values<int>().Should().Equal(0, 1, 2);
+        request.SelectTokens("response_format.json_schema.schema.anyOf[*].properties.action.enum").SelectMany(numbers => numbers.Values<int>()).Should().Equal(0, 1, 2);
     }
 
     private static Interpretation<TalkDecision> NotToLord(TalkQuestion question) => Interpretation<TalkDecision>.Understood(

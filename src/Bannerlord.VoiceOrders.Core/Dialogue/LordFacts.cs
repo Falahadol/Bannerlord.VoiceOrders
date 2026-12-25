@@ -9,9 +9,21 @@ public sealed class LordFacts
 
     public bool IsFemale { get; set; }
 
-    public int Age { get; set; }
+    public int? Age { get; set; }
 
     public string Culture { get; set; } = "";
+
+    public string? Trade { get; set; }
+
+    public IReadOnlyList<string> Workshops { get; set; } = Array.Empty<string>();
+
+    public string? CaravanOwner { get; set; }
+
+    public string? LocalRealm { get; set; }
+
+    public IReadOnlyList<string> CheapGoods { get; set; } = Array.Empty<string>();
+
+    public IReadOnlyList<string> ExpensiveGoods { get; set; } = Array.Empty<string>();
 
     public string? Clan { get; set; }
 

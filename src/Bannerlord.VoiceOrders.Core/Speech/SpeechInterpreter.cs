@@ -59,8 +59,8 @@ public sealed class SpeechInterpreter
             async (phrase, deadline) => await PlanAsync(phrase, await complete(phrase).ConfigureAwait(false), report, deadline, cancellation).ConfigureAwait(false),
             cancellation);
 
-    public Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation) =>
-        InterpretAsync(utterance, (phrase, deadline) => AskQwenAsync(phrase, () => ChooseAsync(answers, phrase, deadline), cancellation), cancellation);
+    public Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(Utterance utterance, AnswerQuestion question, CancellationToken cancellation) =>
+        InterpretAsync(utterance, (phrase, deadline) => AskQwenAsync(phrase, () => ChooseAsync(question, phrase, deadline), cancellation), cancellation);
 
     public void StartTranscribing(Utterance utterance) =>
         _startedEarly.Add(utterance, Task.Run(() => TranscribeWithinDeadlineAsync(utterance, CancellationToken.None)));
@@ -89,10 +89,10 @@ public sealed class SpeechInterpreter
         return await PlanAsync(phrase, order, report, deadline.Token, cancellation).ConfigureAwait(false);
     }
 
-    public async Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(string phrase, string answer, IReadOnlyList<string> answers, CancellationToken cancellation)
+    public async Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(string phrase, string answer, AnswerQuestion question, CancellationToken cancellation)
     {
         using var deadline = StartDeadline(cancellation);
-        return await AskQwenAsync(phrase, () => ChooseAsync(answers, answer, deadline.Token), cancellation).ConfigureAwait(false);
+        return await AskQwenAsync(phrase, () => ChooseAsync(question, answer, deadline.Token), cancellation).ConfigureAwait(false);
     }
 
     public async Task<Interpretation<TalkDecision>> InterpretTalkAsync(TalkQuestion question, CancellationToken cancellation)
@@ -182,8 +182,8 @@ public sealed class SpeechInterpreter
         return choices;
     }
 
-    private Task<AnswerChoice> ChooseAsync(IReadOnlyList<string> answers, string phrase, CancellationToken deadline) =>
-        NumberedAnswers.Find(answers, phrase) is { } choice ? Task.FromResult(choice) : UseQwen(Answers, () => _qwen.ChooseAsync(answers, phrase, deadline));
+    private Task<AnswerChoice> ChooseAsync(AnswerQuestion question, string phrase, CancellationToken deadline) =>
+        NumberedAnswers.Find(question.Answers, phrase) is { } choice ? Task.FromResult(choice) : UseQwen(Answers, () => _qwen.ChooseAsync(question, phrase, deadline));
 
     private Task<T> UseQwen<T>(string purpose, Func<Task<T>> ask)
     {

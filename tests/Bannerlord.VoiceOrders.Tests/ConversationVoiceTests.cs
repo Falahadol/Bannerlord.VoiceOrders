@@ -188,9 +188,9 @@ public sealed class ConversationVoiceTests : IDisposable
 
     private void OnMessage(InformationMessage message) => _messages.Add(message.Information);
 
-    private Task<Interpretation<AnswerChoice>?> Interpret(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation)
+    private Task<Interpretation<AnswerChoice>?> Interpret(Utterance utterance, AnswerQuestion question, CancellationToken cancellation)
     {
-        Volatile.Write(ref _askedAnswers, answers);
+        Volatile.Write(ref _askedAnswers, question.Answers);
         return _choice.Task;
     }
 }

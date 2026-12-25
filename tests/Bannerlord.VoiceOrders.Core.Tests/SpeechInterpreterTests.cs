@@ -22,6 +22,7 @@ public sealed class SpeechInterpreterTests
 
     private readonly StubServer _server = new();
     private BattleReport? _report;
+    private string _partnerLine = "";
 
     [Fact]
     public async Task Simple_order_needs_no_model()
@@ -195,6 +196,19 @@ public sealed class SpeechInterpreterTests
         request.SelectToken("response_format.json_schema.schema.properties.option.enum")!.Values<int>().Should().Equal(0, 1, 2);
     }
 
+    [Fact]
+    public async Task Tells_what_the_partner_has_just_said()
+    {
+        _partnerLine = "Торговля идёт как обычно.";
+        Hears("ну, тогда окей");
+        Completes("""{"option":1}""");
+
+        await ChooseAsync("Спасибо за информацию.");
+
+        JObject.Parse(_server.LastRequestTo(QwenPath)).SelectToken("messages[1].content")!.Value<string>().Should().Be(
+            "Персонаж сказал: «Торговля идёт как обычно.»\n\nВарианты:\n1. Спасибо за информацию.\n\nФраза игрока: «ну, тогда окей»");
+    }
+
     private void Hears(string text) => Answers(WhisperPath, new JObject { ["text"] = text });
 
     private void Completes(string content) =>
@@ -207,7 +221,7 @@ public sealed class SpeechInterpreterTests
         Interpreter(timeout ?? TimeSpan.FromSeconds(30)).InterpretOrderAsync(Speech, _report, CancellationToken.None);
 
     private Task<Interpretation<AnswerChoice>> ChooseAsync(params string[] answers) =>
-        Interpreter(TimeSpan.FromSeconds(30)).InterpretAnswerAsync(Speech, answers, CancellationToken.None);
+        Interpreter(TimeSpan.FromSeconds(30)).InterpretAnswerAsync(Speech, new AnswerQuestion(_partnerLine, answers), CancellationToken.None);
 
     private SpeechInterpreter Interpreter(TimeSpan timeout)
     {
