@@ -384,6 +384,11 @@
                 "ArrangementVee",
                 "ArrangementColumn",
                 "ArrangementScatter",
+                "ArrangementArc",
+                "ArrangementWideArc",
+                "ArrangementConvexArc",
+                "Split",
+                "Unite",
                 "FireAtWill",
                 "HoldFire",
                 "TakeAim",
@@ -519,7 +524,8 @@
                 "Front",
                 "Left",
                 "Right",
-                "Rear"
+                "Rear",
+                "Through"
               ]
             },
             "m": {
@@ -586,6 +592,36 @@
                 "Own HorseArcher2",
                 "Own HorseArcher3",
                 "Own HorseArcher4"
+              ]
+            },
+            "m": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "wait",
+            "do",
+            "at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "wait": {
+              "$ref": "#/$defs/wait"
+            },
+            "do": {
+              "const": "Skirmish"
+            },
+            "at": {
+              "enum": [
+                "Enemy All",
+                "Enemy Infantry",
+                "Enemy Ranged",
+                "Enemy Cavalry",
+                "Enemy HorseArcher"
               ]
             },
             "m": {

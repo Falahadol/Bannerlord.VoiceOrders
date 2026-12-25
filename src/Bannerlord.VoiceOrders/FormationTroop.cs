@@ -14,6 +14,7 @@ internal sealed class FormationTroop : ITroop
     private const float NoticeableSpeed = 0.5f;
 
     private bool? _wasFacingFixedBeforeCharge;
+    private FormOrder? _widthBeforeArc;
 
     public FormationTroop(Formation formation)
     {
@@ -38,6 +39,39 @@ internal sealed class FormationTroop : ITroop
     }
 
     public Formation Formation { get; }
+
+    public void Bend(Arc arc)
+    {
+        _widthBeforeArc ??= Formation.FormOrder;
+        Formation.Rearrange(new ArcFormation(Formation, arc));
+        Formation.SetFormOrder(FormOrder.FormOrderCustom(Arc.FrontOf(Formation.CountOfUnitsWithoutDetachedOnes, Formation.UnitDiameter + Formation.Interval)));
+    }
+
+    public void Straighten()
+    {
+        if (Formation.Arrangement is ArcFormation)
+        {
+            Formation.Rearrange(new LineFormation(Formation));
+            Formation.SetFormOrder(_widthBeforeArc ?? FormOrder.FormOrderWide);
+        }
+
+        _widthBeforeArc = null;
+    }
+
+    public void TakeAfter(FormationTroop troop)
+    {
+        if (troop.Formation.Arrangement is ArcFormation { Arc: var arc })
+        {
+            _widthBeforeArc = troop._widthBeforeArc;
+            Bend(arc);
+            troop.Bend(arc);
+        }
+
+        if (troop.IsAiming)
+        {
+            Fire.Aim();
+        }
+    }
 
     public FormationKind Kind => ToKind(Formation.LogicalClass) ?? ToKind(Formation.PhysicalClass) ?? throw new InvalidOperationException($"Unknown class of formation {Formation.Index}.");
 

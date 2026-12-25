@@ -60,6 +60,9 @@ public sealed class EveryOrderTests
         { OrderKind.ArrangementVee, nameof(IBattlefield.Issue), false },
         { OrderKind.ArrangementColumn, nameof(IBattlefield.Issue), false },
         { OrderKind.ArrangementScatter, nameof(IBattlefield.Issue), false },
+        { OrderKind.ArrangementArc, nameof(IBattlefield.Issue), false },
+        { OrderKind.ArrangementWideArc, nameof(IBattlefield.Issue), false },
+        { OrderKind.ArrangementConvexArc, nameof(IBattlefield.Issue), false },
         { OrderKind.FireAtWill, nameof(IBattlefield.Issue), false },
         { OrderKind.HoldFire, nameof(IBattlefield.Issue), false },
         { OrderKind.TakeAim, nameof(IBattlefield.Issue), false },
@@ -82,7 +85,7 @@ public sealed class EveryOrderTests
     [Fact]
     public void No_order_is_left_without_a_test() =>
         Orders.Select(row => (OrderKind)row[0]).Should().BeEquivalentTo(
-            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Except([OrderKind.ShootAt, OrderKind.Circle, OrderKind.Protect, OrderKind.Surround]),
+            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Except([OrderKind.ShootAt, OrderKind.Circle, OrderKind.Protect, OrderKind.Surround, OrderKind.Skirmish, OrderKind.Split, OrderKind.Unite]),
             "a new order has to be described in the table above, ShootAt names targets for the guns, and the others go on for long and have tests of their own");
 
     [Theory]

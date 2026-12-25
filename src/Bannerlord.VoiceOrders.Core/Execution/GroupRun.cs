@@ -302,6 +302,15 @@ internal sealed class GroupRun
             case OrderKind.Surround:
                 Surround(step, now);
                 break;
+            case OrderKind.Skirmish:
+                Skirmish(step, now);
+                break;
+            case OrderKind.Split:
+                Split();
+                break;
+            case OrderKind.Unite:
+                Unite();
+                break;
             case OrderKind.Protect:
                 Protect(step, now);
                 break;
@@ -693,6 +702,66 @@ internal sealed class GroupRun
 
         _march = null;
         _duties.AddRange(Surrounding.Of(_field, _troops, enemy, step.Distance, now));
+    }
+
+    private void Skirmish(PlanStep step, float now)
+    {
+        var enemy = step.Target is { Side: TargetSide.Enemy } target ? target.Formation : FormationKind.All;
+        if (_field.EnemyTroops.OfKind(enemy).Count == 0)
+        {
+            Abandon(NoEnemy(enemy));
+            return;
+        }
+
+        if (_troops.MissileRange() <= 0)
+        {
+            Abandon("nothing to shoot with");
+            return;
+        }
+
+        _march = null;
+        if (_plan.Steps.All(other => !other.Order.IsAboutVolleys()))
+        {
+            _field.Issue(_troops, OrderKind.FireAtWill);
+        }
+
+        _duties.AddRange(_troops.Select(troop => ((IDuty)new Skirmishing(_field, troop, enemy, step.Distance), new List<ITroop> { troop })));
+        ContinueDuties(now);
+    }
+
+    private void Split()
+    {
+        _march = null;
+        foreach (var troop in _troops.ToList())
+        {
+            var frontCenter = troop.Position + troop.Facing * (troop.Depth / 2);
+            var facing = troop.Facing;
+            if (_field.SeparateRightHalf(troop) is not { } separated)
+            {
+                Report($"group {troop.Number} cannot be divided");
+                continue;
+            }
+
+            _troops.Add(separated);
+            _field.FormUp([troop, separated], frontCenter, facing, false);
+        }
+    }
+
+    private void Unite()
+    {
+        var kinds = _troops.OrderBy(troop => troop.Number).GroupBy(troop => troop.Kind).Select(kind => kind.ToList()).Where(kind => kind.Count > 1).ToList();
+        if (kinds.Count == 0)
+        {
+            Report("there is nobody to unite with");
+            return;
+        }
+
+        foreach (var troops in kinds)
+        {
+            var others = troops.Skip(1).ToList();
+            _field.Unite(troops[0], others);
+            Release(others);
+        }
     }
 
     private IReadOnlyList<ITroop> FindTargets(PlanTarget target) =>

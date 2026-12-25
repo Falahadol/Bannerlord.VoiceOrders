@@ -15,7 +15,11 @@ public static class OrderKindTraits
             or OrderKind.Circle
             or OrderKind.Protect
             or OrderKind.Surround
+            or OrderKind.Skirmish
+            or OrderKind.Split
         || order.ConcernsSiege();
+
+    public static bool IsArc(this OrderKind order) => order is OrderKind.ArrangementArc or OrderKind.ArrangementWideArc or OrderKind.ArrangementConvexArc;
 
     public static bool IsAboutVolleys(this OrderKind order) => order is OrderKind.TakeAim or OrderKind.Volley or OrderKind.FireInVolleys;
 

@@ -171,7 +171,7 @@ public sealed class InventedDetailsTests
         ["конные лучники"] = FormationKind.HorseArcher
     };
 
-    private static string WithoutReplacements(string description) => Regex.Replace(description, @" or Group\d", "");
+    private static string WithoutReplacements(string description) => Regex.Replace(description, @" or Group\d|\b(?:Left|Right) half of ", "");
 
     private static string MoveTo(float meters) => $$"""{"order":"MoveTo","target":{"side":"Enemy","formation":"All"},"distance":{{meters}}}""";
 
