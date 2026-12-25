@@ -32,7 +32,7 @@ public sealed class LordBriefTests
 
         LordBrief.Describe(lord).Should().Be(string.Join(
             "\n",
-            "О тебе: Дертерт, мужчина, возраст 46, народ: Вландия, клан: дей Меройк (ты его глава), королевство: Вландия.",
+            "О тебе: Дертерт, мужчина, возраст сорок шесть, народ: Вландия, клан: дей Меройк (ты его глава), королевство: Вландия.",
             "Характер: храбрость (сильно), скупость.",
             "Твой правитель: Ингальтер.",
             "Земли твоего клана: Саргот.",
@@ -109,7 +109,7 @@ public sealed class LordBriefTests
     {
         var enemy = new EnemyTroop("Армия Дертерта", 640);
 
-        LordBrief.Describe(new LordFacts { EnemyNearby = enemy }).Should().Contain("Прямо сейчас рядом враг: Армия Дертерта, воинов: 640.");
+        LordBrief.Describe(new LordFacts { EnemyNearby = enemy }).Should().Contain("Прямо сейчас рядом враг: Армия Дертерта, воинов: шестьсот сорок.");
         LordBrief.Describe(new LordFacts { Besieging = "Саргот", EnemyNearby = enemy }).Should().Contain("Прямо сейчас ты осаждаешь Саргот.");
         LordBrief.Describe(new LordFacts { BesiegedBy = "Армия Дертерта", EnemyNearby = enemy }).Should()
             .Contain("Прямо сейчас вас здесь осаждает враг: Армия Дертерта.").And.NotContain("рядом враг", "it is the same enemy");
@@ -123,8 +123,8 @@ public sealed class LordBriefTests
         LordBrief.Describe(state).Should().Be(string.Join(
             "\n",
             "Справка на этот миг:",
-            "О тебе: воинов в отряде: 87, ты ранен.",
-            "Собеседник наёмник, королевство: Стургия, воинов с ним: 54.",
+            "О тебе: воинов в отряде: восемьдесят семь, ты ранен.",
+            "Собеседник наёмник, королевство: Стургия, воинов с ним: пятьдесят четыре.",
             "Твоё отношение к нему: неприязнь (-10). Между вами мир.",
             "Твоя сторона воюет, враги: Баттания."));
     }

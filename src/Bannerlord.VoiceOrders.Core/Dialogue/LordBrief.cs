@@ -64,7 +64,7 @@ public static class LordBrief
     {
         "Справка на этот миг:",
         Line("О тебе", DescribeCondition(state)),
-        $"Собеседник {DescribeService(state)}, воинов с ним: {state.PlayerTroops}.",
+        $"Собеседник {DescribeService(state)}, воинов с ним: {SpelledNumber.Of(state.PlayerTroops)}.",
         $"Твоё отношение к нему: {NameRelation(state.Relation)} ({state.Relation}). Между вами {(state.IsAtWarWithPlayer ? "война" : "мир")}.",
         state.Enemies.Count > 0 ? $"Твоя сторона воюет, враги: {List(state.Enemies)}." : "Твоя сторона ни с кем не воюет."
     });
@@ -79,7 +79,7 @@ public static class LordBrief
     private static string DescribeLord(LordFacts lord) => Join(
         lord.Name,
         lord.IsFemale ? "женщина" : "мужчина",
-        lord.Age is null ? null : $"возраст {lord.Age}",
+        lord.Age is { } age ? $"возраст {SpelledNumber.Of(age)}" : null,
         $"народ: {lord.Culture}",
         lord.Trade is null ? null : $"занятие: {lord.Trade}",
         lord.Clan is null ? null : $"клан: {lord.Clan}{(lord.IsClanLeader ? " (ты его глава)" : "")}",
@@ -100,13 +100,13 @@ public static class LordBrief
     {
         { BesiegedBy: { } besieger } => $"Прямо сейчас вас здесь осаждает враг: {besieger}.",
         { Besieging: { } target } => $"Прямо сейчас ты осаждаешь {target}.",
-        { EnemyNearby: { } enemy } => $"Прямо сейчас рядом враг: {enemy.Name}, воинов: {enemy.Troops}.",
+        { EnemyNearby: { } enemy } => $"Прямо сейчас рядом враг: {enemy.Name}, воинов: {SpelledNumber.Of(enemy.Troops)}.",
         _ => ""
     };
 
     private static string DescribeCondition(LordState state) => Join(
         state.IsPrisoner ? state.IsPrisonerOfPlayer ? "ты в плену у собеседника" : "ты в плену" : null,
-        state.Troops > 0 ? $"воинов в отряде: {state.Troops}" : null,
+        state.Troops > 0 ? $"воинов в отряде: {SpelledNumber.Of(state.Troops)}" : null,
         state.IsWounded ? "ты ранен" : null);
 
     private static string DescribeService(LordState state) => state switch
