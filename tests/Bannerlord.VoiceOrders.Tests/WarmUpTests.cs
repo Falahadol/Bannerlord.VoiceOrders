@@ -14,34 +14,6 @@ namespace Bannerlord.VoiceOrders.Tests;
 
 public sealed class WarmUpTests
 {
-    [Fact]
-    public void Models_are_warmed_up_once_at_the_start_of_every_conversation()
-    {
-        var count = 0;
-        var warmUp = new ConversationWarmUp(() =>
-        {
-            count++;
-            return Task.CompletedTask;
-        });
-
-        using (var conversation = new GameConversation())
-        {
-            warmUp.Tick();
-            warmUp.Tick();
-            count.Should().Be(1);
-
-            conversation.End();
-            warmUp.Tick();
-            count.Should().Be(1);
-        }
-
-        using (new GameConversation())
-        {
-            warmUp.Tick();
-            count.Should().Be(2);
-        }
-    }
-
     [Theory]
     [InlineData(Mission.MissionTeamAITypeEnum.FieldBattle, true)]
     [InlineData(Mission.MissionTeamAITypeEnum.Siege, true)]

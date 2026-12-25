@@ -440,5 +440,5 @@ public sealed class CalledOrdersTests
     }
 
     private static SpokenPhrase Phrase(double startsAt, TimeSpan? voice = null) =>
-        new(new Utterance(new byte[SpeechFormat.BytesPerSecond]), TimeSpan.FromSeconds(startsAt), TimeSpan.FromSeconds(startsAt + 1), voice ?? TimeSpan.FromSeconds(1));
+        new(new Utterance(Sound.Vowel(1)), TimeSpan.FromSeconds(startsAt), TimeSpan.FromSeconds(startsAt + 1), voice ?? TimeSpan.FromSeconds(1));
 }

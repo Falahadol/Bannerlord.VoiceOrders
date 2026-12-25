@@ -43,7 +43,7 @@ public sealed class PressedOrderInBattleTests : IDisposable
         _models.Hears(transcript);
         _key.Press();
         _behavior.OnMissionTick(0);
-        _microphone!.Record(SpeechFormat.BytesPerSecond);
+        _microphone!.Record(Sound.Vowel(1));
         _key.Release();
         _behavior.OnMissionTick(0);
     }

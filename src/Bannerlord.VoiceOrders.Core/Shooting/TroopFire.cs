@@ -13,7 +13,7 @@ public sealed class TroopFire
 
     public bool IsShotPending => _volley is { IsShotPending: true };
 
-    public void Aim() => _volley = IsAiming ? _volley : VolleyFire.OnCommand(_shooters);
+    public void Aim(float now) => _volley = IsAiming ? _volley : VolleyFire.OnCommand(_shooters, now);
 
     public void Volley(float now)
     {

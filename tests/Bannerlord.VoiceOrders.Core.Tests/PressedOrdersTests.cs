@@ -94,7 +94,7 @@ public sealed class PressedOrdersTests
 
     private Task<Interpretation<VoicePlan>?> Press(double startsAt)
     {
-        var speech = new Utterance(new byte[SpeechFormat.BytesPerSecond]);
+        var speech = new Utterance(Sound.Vowel(1));
         _now = TimeSpan.FromSeconds(startsAt) + speech.Duration;
         return _orders.HearAsync(speech, null, CancellationToken.None);
     }

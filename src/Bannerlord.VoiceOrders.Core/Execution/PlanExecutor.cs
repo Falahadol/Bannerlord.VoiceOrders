@@ -52,12 +52,7 @@ public sealed class PlanExecutor
 
     public void Tick(float now)
     {
-        foreach (var run in _runs)
-        {
-            run.Tick(now);
-        }
-
-        _runs.RemoveAll(run => run.IsFinished);
+        _runs.RemoveAll(run => !Continue(run, now) || run.IsFinished);
         _crews.Tick();
         _guns.Tick(now);
     }
@@ -77,6 +72,20 @@ public sealed class PlanExecutor
         _runs.Clear();
         _crews.ReturnToTheGame();
         _guns.ShootAtWill();
+    }
+
+    private bool Continue(GroupRun run, float now)
+    {
+        try
+        {
+            run.Tick(now);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _report($"the order is dropped after a failure: {exception.Message}");
+            return false;
+        }
     }
 
     private static bool IsOnlyAboutTargets(GroupPlan group) => group.Steps.All(step => step.Order == OrderKind.ShootAt);

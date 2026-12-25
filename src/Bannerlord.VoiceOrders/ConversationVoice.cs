@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Journal;
@@ -9,6 +10,7 @@ namespace Bannerlord.VoiceOrders;
 internal sealed class ConversationVoice : IVoice
 {
     private readonly PushToTalk _talk;
+    private readonly Func<Task> _warmUpForAnswers;
     private readonly SpokenAnswer _answer;
     private readonly SpokenTalk _lordTalk;
     private readonly SpokenPages _pages;
@@ -18,9 +20,10 @@ internal sealed class ConversationVoice : IVoice
     private TimeSpan _pressedAt;
     private TimeSpan? _addressedLordAt;
 
-    public ConversationVoice(PushToTalk talk, AnswerInterpreter interpret, SpokenTalk lordTalk, SpokenPages pages)
+    public ConversationVoice(PushToTalk talk, AnswerInterpreter interpret, Func<Task> warmUpForAnswers, SpokenTalk lordTalk, SpokenPages pages)
     {
         _talk = talk;
+        _warmUpForAnswers = warmUpForAnswers;
         _answer = new SpokenAnswer(interpret, GameLog.Show);
         _lordTalk = lordTalk;
         _pages = pages;
@@ -76,6 +79,11 @@ internal sealed class ConversationVoice : IVoice
             _menuInQuestion = _lordTalk.CanTalk ? null : ConversationMenu.Find(() => Conversation.FocusedScreen);
             _page = _addressedLordAt is null && _menuInQuestion is null ? ConversationPage.Find(() => Conversation.FocusedScreen) : null;
             _pressedAt = now;
+            if (_menuInQuestion is not null)
+            {
+                _ = _warmUpForAnswers();
+            }
+
             if (_addressedLordAt is null && _menuInQuestion is null && _page is null)
             {
                 GameLog.Show("there is nothing to answer now");

@@ -12,13 +12,21 @@ internal sealed class FormationShooters : IShooters
 
     public FormationShooters(Formation formation) => _formation = formation;
 
-    public int Count => Shooters().Count(shooter => shooter.CanShoot);
-
-    public int CountReady(float now) => Shooters().Count(shooter => shooter.CanShoot && shooter.Hand.IsReady(now));
-
-    public bool AreAboutToShoot(float now) => Shooters().Any(shooter => shooter.CanShoot && shooter.Hand.IsAboutToShoot(now));
-
-    public void Aim() => ForEach(shooter => shooter.Hand.Aim());
+    public ShootersState Aim(float now)
+    {
+        var (count, ready, areAboutToShoot) = (0, 0, false);
+        ForEach(shooter =>
+        {
+            shooter.Hand.Aim();
+            if (shooter.CanShoot)
+            {
+                count++;
+                ready += shooter.Hand.IsReady(now) ? 1 : 0;
+                areAboutToShoot |= shooter.Hand.IsAboutToShoot(now);
+            }
+        });
+        return new ShootersState(count, ready, areAboutToShoot);
+    }
 
     public void Shoot(float now) => ForEach(shooter => shooter.Hand.Shoot(now));
 

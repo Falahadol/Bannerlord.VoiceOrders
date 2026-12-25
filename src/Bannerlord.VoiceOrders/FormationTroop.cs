@@ -70,7 +70,7 @@ internal sealed class FormationTroop : ITroop
         _widthBeforeArc = null;
     }
 
-    public void TakeAfter(FormationTroop troop)
+    public void TakeAfter(FormationTroop troop, float now)
     {
         if (troop.Formation.Arrangement is ArcFormation { Arc: var arc })
         {
@@ -81,7 +81,7 @@ internal sealed class FormationTroop : ITroop
 
         if (troop.IsAiming)
         {
-            Fire.Aim();
+            Fire.Aim(now);
         }
     }
 

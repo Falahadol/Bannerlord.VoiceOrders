@@ -158,7 +158,7 @@ public sealed class OrderJournalTests
     private static TimeSpan Seconds(double seconds) => TimeSpan.FromSeconds(seconds);
 
     private Task<Interpretation<VoicePlan>> Interpret() =>
-        _models.Interpreter.InterpretOrderAsync(new Utterance(new byte[SpeechFormat.BytesPerSecond]), null, CancellationToken.None);
+        _models.Interpreter.InterpretOrderAsync(new Utterance(Sound.Vowel(1)), null, CancellationToken.None);
 
     private void Fail(Interpretation<VoicePlan> order)
     {

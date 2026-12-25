@@ -39,6 +39,8 @@ public sealed class LordConversation
 
     public void Meet(LordMemory? memory) => _memory = memory;
 
+    public string DescribeBeginning(LordFacts facts) => TalkQuestion.DescribeBeginning(LordBrief.Describe(facts), _memory?.Past.DescribeLast() ?? "");
+
     public void AddOutcome(string outcome) => _history.AddOutcome(outcome);
 
     public void Say(string phrase, ITalkMenu menu, LordFacts facts, LordState state, TalkRecord? record = null, bool mayBeEcho = false)

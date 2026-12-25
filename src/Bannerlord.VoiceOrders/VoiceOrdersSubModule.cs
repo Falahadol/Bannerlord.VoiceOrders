@@ -40,7 +40,6 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private SpeechInterpreter? _interpreter;
     private IVoice? _voice;
     private MicrophoneControl? _microphoneControl;
-    private ConversationWarmUp? _conversationWarmUp;
     private FarewellPages? _farewells;
     private ModelServers? _servers;
     private StoryTeller? _storyTeller;
@@ -87,7 +86,6 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
 
             var clock = Stopwatch.StartNew();
             _farewells = new FarewellPages(() => clock.Elapsed, () => CharacterVoice.IsPlaying);
-            _conversationWarmUp = new ConversationWarmUp(_interpreter.WarmUpForAnswersAsync);
         }
         catch (Exception exception) when (exception is IOException or JsonException or NotSupportedException or ArgumentException)
         {
@@ -126,7 +124,6 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
             RealisticBattleButtons.Hide();
         }
 
-        _conversationWarmUp?.Tick();
         _microphoneControl?.Tick();
         _voice?.Tick();
         _farewells?.Tick();
@@ -169,6 +166,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         new(
             CreatePushToTalk(key),
             async (utterance, question, cancellation) => await interpreter.InterpretAnswerAsync(utterance, question, cancellation),
+            interpreter.WarmUpForAnswersAsync,
             SpokenTalk.WithTalkKey(new ConversationLord(), interpreter, GameLog.Show, talks),
             new SpokenPages(interpreter, null, MicrophoneMode.PushToTalk, talks));
 

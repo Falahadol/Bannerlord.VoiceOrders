@@ -62,6 +62,7 @@ internal sealed class VoiceOrdersMissionBehavior : MissionBehavior
         if (!CanPlayerGiveOrders)
         {
             _executor.CancelAll();
+            _battlefield.StandDown();
             _spokenOrders.Clear();
             return;
         }

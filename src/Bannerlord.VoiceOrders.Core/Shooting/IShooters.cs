@@ -2,13 +2,7 @@ namespace Bannerlord.VoiceOrders.Core.Shooting;
 
 public interface IShooters
 {
-    int Count { get; }
-
-    int CountReady(float now);
-
-    bool AreAboutToShoot(float now);
-
-    void Aim();
+    ShootersState Aim(float now);
 
     void Shoot(float now);
 

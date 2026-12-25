@@ -38,7 +38,7 @@ public sealed class ConversationVoiceTests : IDisposable
                 return _microphones[_microphones.Count - 1];
             },
             GameLog.Show);
-        _voice = new ConversationVoice(talk, Interpret, SpokenTalk.WithTalkKey(new ConversationLord(), new FakeModels().Interpreter, GameLog.Show, new TalkJournal(_ => { }, () => default)), new SpokenPages(new FakeModels().Interpreter, null, MicrophoneMode.PushToTalk, new TalkJournal(_ => { }, () => default)));
+        _voice = new ConversationVoice(talk, Interpret, () => Task.CompletedTask, SpokenTalk.WithTalkKey(new ConversationLord(), new FakeModels().Interpreter, GameLog.Show, new TalkJournal(_ => { }, () => default)), new SpokenPages(new FakeModels().Interpreter, null, MicrophoneMode.PushToTalk, new TalkJournal(_ => { }, () => default)));
     }
 
     public void Dispose()

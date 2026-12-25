@@ -32,6 +32,10 @@ public sealed class HandsFreeAnswers
             _menu = menu;
             _shownAt = now;
             _phrases.Clear();
+            if (menu is not null)
+            {
+                _ = _interpreter.WarmUpForAnswersAsync();
+            }
         }
 
         foreach (var phrase in heard)

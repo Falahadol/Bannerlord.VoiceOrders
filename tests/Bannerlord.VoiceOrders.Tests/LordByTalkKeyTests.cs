@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Threading;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
@@ -29,6 +30,7 @@ public sealed class LordByTalkKeyTests
                 isAnswerAsked = true;
                 throw new InvalidOperationException("The lord should hear this.");
             },
+            () => Task.CompletedTask,
             SpokenTalk.WithTalkKey(lord, models.Interpreter, _ => { }, new TalkJournal(_ => { }, () => default)),
             new SpokenPages(models.Interpreter, null, MicrophoneMode.PushToTalk, new TalkJournal(_ => { }, () => default)));
 

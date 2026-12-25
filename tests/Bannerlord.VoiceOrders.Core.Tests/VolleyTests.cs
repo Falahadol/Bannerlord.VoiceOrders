@@ -139,7 +139,7 @@ public sealed class VolleyTests
     public void Aiming_troop_shoots_at_once_and_aims_again()
     {
         var fire = new TroopFire(_shooters);
-        fire.Aim();
+        fire.Aim(0);
         fire.Tick(30);
         _shooters.Shots.Should().Be(0, "there was no command");
 
@@ -152,10 +152,22 @@ public sealed class VolleyTests
     }
 
     [Fact]
+    public void Archers_are_looked_through_once_a_frame()
+    {
+        var fire = new TroopFire(_shooters);
+        fire.FireInVolleys(0);
+        var before = _shooters.Passes;
+
+        fire.Tick(0.1f);
+
+        _shooters.Passes.Should().Be(before + 1, "a troop may have hundreds of archers");
+    }
+
+    [Fact]
     public void Command_given_before_the_bows_are_drawn_waits_for_them()
     {
         var fire = new TroopFire(_shooters);
-        fire.Aim();
+        fire.Aim(0);
         fire.Volley(0);
         fire.Tick(1);
         _shooters.Shots.Should().Be(0);
@@ -169,7 +181,7 @@ public sealed class VolleyTests
     public void Aiming_troop_goes_on_aiming_when_the_enemy_is_too_far_for_a_volley()
     {
         var fire = new TroopFire(_shooters);
-        fire.Aim();
+        fire.Aim(0);
         fire.Volley(0);
         fire.Tick(10);
 
@@ -247,19 +259,20 @@ public sealed class VolleyTests
     {
         private bool _isShooting;
 
-        public int Count => 10;
-
         public int Ready { get; set; }
+
+        public int Passes { get; private set; }
 
         public int Shots { get; private set; }
 
         public bool IsAiming { get; private set; }
 
-        public int CountReady(float now) => Ready;
-
-        public bool AreAboutToShoot(float now) => _isShooting;
-
-        public void Aim() => IsAiming = true;
+        public ShootersState Aim(float now)
+        {
+            IsAiming = true;
+            Passes++;
+            return new ShootersState(10, Ready, _isShooting);
+        }
 
         public void Shoot(float now)
         {

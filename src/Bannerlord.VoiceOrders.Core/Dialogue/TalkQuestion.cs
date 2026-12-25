@@ -45,8 +45,10 @@ public sealed class TalkQuestion
 
     public IReadOnlyList<string> Said { get; }
 
+    public static string DescribeBeginning(string brief, string lastMeeting) => Join(brief, lastMeeting);
+
     public string Describe() =>
-        string.Join(
-            "\n\n",
-            new[] { _brief, _lastMeeting, _history, _found, _state, Actions.Describe(), $"Фраза игрока: «{Phrase}»{(TalkWords.InvitesAlong(Phrase) ? Invitation : "")}" }.Where(part => part.Length > 0));
+        Join(DescribeBeginning(_brief, _lastMeeting), _history, _found, _state, Actions.Describe(), $"Фраза игрока: «{Phrase}»{(TalkWords.InvitesAlong(Phrase) ? Invitation : "")}");
+
+    private static string Join(params string[] parts) => string.Join("\n\n", parts.Where(part => part.Length > 0));
 }

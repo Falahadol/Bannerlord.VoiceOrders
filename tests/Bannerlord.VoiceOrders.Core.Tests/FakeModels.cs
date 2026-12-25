@@ -29,7 +29,7 @@ internal sealed class FakeModels
             var message = new JObject { ["content"] = answer ?? throw new HttpRequestException("send failed", new WebException("out of memory")) };
             return Json(new JObject { ["choices"] = new JArray(new JObject { ["message"] = message }) });
         });
-        var http = new HttpClient(_server);
+        var http = new HttpClient(new WarmServer(_server));
         var url = new Uri("http://models.test/");
         Interpreter = new SpeechInterpreter(new WhisperClient(http, url), new QwenClient(http, url), TimeSpan.FromSeconds(30), now ?? (() => TimeSpan.Zero));
     }

@@ -203,7 +203,7 @@ public sealed class HandsFreeAnswersTests
     private static FakeMenu Menu() => new(new AnswerOption("Есть работа?", true, ""), new AnswerOption("Прощай.", true, ""));
 
     private static SpokenPhrase Phrase(double startsAt) =>
-        new(new Utterance(new byte[SpeechFormat.BytesPerSecond]), TimeSpan.FromSeconds(startsAt), TimeSpan.FromSeconds(startsAt + 0.5), TimeSpan.FromSeconds(0.5));
+        new(new Utterance(Sound.Vowel(1)), TimeSpan.FromSeconds(startsAt), TimeSpan.FromSeconds(startsAt + 0.5), TimeSpan.FromSeconds(0.5));
 
     private void Say(string transcript, double startsAt)
     {

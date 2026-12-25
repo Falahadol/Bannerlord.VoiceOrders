@@ -17,7 +17,7 @@ public sealed class SpokenTalkTests : IDisposable
 {
     private static readonly TalkOption Work = Option("hero_give_issue", "Есть работа?");
     private static readonly TalkOption Surrender = Option("player_is_leaving_surrender", "Мы сдаёмся.");
-    private static readonly Utterance Speech = new(new byte[SpeechFormat.BytesPerSecond]);
+    private static readonly Utterance Speech = new(Sound.Vowel(1));
 
     private readonly FakeModels _models = new() { QwenAnswer = Reply("Терпимо.") };
     private readonly List<string> _log = new();

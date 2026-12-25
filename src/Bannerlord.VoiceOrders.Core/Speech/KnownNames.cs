@@ -124,9 +124,10 @@ public sealed class KnownNames
                 var start = words[first].Index;
                 var length = words[last].Index + words[last].Length - start;
                 var letters = LettersOf(text.Substring(start, length));
+                var stems = StemsOf(letters);
                 var isOrdinary = char.IsLower(text[words[last].Index]);
                 var found = _names
-                    .Select(name => name.Compare(letters, isOrdinary, first == last))
+                    .Select(name => name.Compare(stems, isOrdinary, first == last))
                     .Where(match => match is not null)
                     .Select(match => new Finding(start, length, match!.Value.Text, match.Value.Score))
                     .OrderByDescending(finding => finding.Score)
@@ -138,6 +139,12 @@ public sealed class KnownNames
             }
         }
     }
+
+    private static IReadOnlyList<Stem> StemsOf(string letters) =>
+        Endings
+            .Where(ending => letters.Length - ending.Length >= LeastLetters - 1 && letters.EndsWith(ending, StringComparison.Ordinal))
+            .Select(ending => new Stem(letters.Substring(0, letters.Length - ending.Length), ending))
+            .ToList();
 
     private static bool AreTogether(string text, IReadOnlyList<Match> words, int first, int last) =>
         last == first || string.IsNullOrWhiteSpace(text.Substring(words[last - 1].Index + words[last - 1].Length, words[last].Index - words[last - 1].Index - words[last - 1].Length));
@@ -169,7 +176,7 @@ public sealed class KnownNames
 
         public string Consonants { get; }
 
-        public (string Text, double Score)? Compare(string heard, bool isOrdinary, bool isOneWord)
+        public (string Text, double Score)? Compare(IReadOnlyList<Stem> stems, bool isOrdinary, bool isOneWord)
         {
             var isTooShort = isOrdinary && Consonants.Length < LeastConsonantsInOrdinaryWords;
             if (isTooShort && !_isGameWord)
@@ -179,30 +186,42 @@ public sealed class KnownNames
 
             var least = isTooShort || (isOrdinary && isOneWord) ? TheSameSound : Similar;
             (string Text, double Score)? best = null;
-            foreach (var ending in Endings)
+            foreach (var stem in stems)
             {
-                if (heard.Length - ending.Length < LeastLetters - 1 || !heard.EndsWith(ending, StringComparison.Ordinal))
+                if (stem.Consonants != Consonants)
                 {
                     continue;
                 }
 
-                var stem = heard.Substring(0, heard.Length - ending.Length);
-                var sound = SoundOf(stem);
-                if (ConsonantsOf(sound) != Consonants)
-                {
-                    continue;
-                }
-
-                var score = WordDistance.Similarity(sound, _stemSound) + (stem == _stem ? SameLetters : 0);
+                var score = WordDistance.Similarity(stem.Sound, _stemSound) + (stem.Letters == _stem ? SameLetters : 0);
                 if (score >= least && (best is not { } known || score > known.Score))
                 {
-                    var text = ending.Length == 0 ? _text : _stemText + ending;
+                    var text = stem.Ending.Length == 0 ? _text : _stemText + stem.Ending;
                     best = (_isGameWord && !isOrdinary ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text, score);
                 }
             }
 
             return best;
         }
+    }
+
+    private sealed class Stem
+    {
+        public Stem(string letters, string ending)
+        {
+            Letters = letters;
+            Ending = ending;
+            Sound = SoundOf(letters);
+            Consonants = ConsonantsOf(Sound);
+        }
+
+        public string Letters { get; }
+
+        public string Ending { get; }
+
+        public string Sound { get; }
+
+        public string Consonants { get; }
     }
 
     private sealed class Finding

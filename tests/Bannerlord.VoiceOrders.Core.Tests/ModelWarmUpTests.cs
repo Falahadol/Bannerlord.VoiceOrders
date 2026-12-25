@@ -99,6 +99,30 @@ public sealed class ModelWarmUpTests
         _requests.Should().Equal(QwenPath);
     }
 
+    [Theory]
+    [InlineData(MicrophoneMode.PushToTalk)]
+    [InlineData(MicrophoneMode.Keyword)]
+    public async Task Talk_begins_with_what_the_warm_up_has_already_read(MicrophoneMode microphone)
+    {
+        await _interpreter.WarmUpForTalkAsync(TalkQuestion.DescribeBeginning("Тебя зовут Дертерт.", "Прошлая встреча: вчера."), microphone);
+        var warmUp = QwenRequest();
+        await _interpreter.InterpretTalkAsync(new TalkQuestion("Тебя зовут Дертерт.", "Прошлая встреча: вчера.", "Ты: Привет.", "", "", new TalkActions([]), "Как дела?", microphone), CancellationToken.None);
+        var usual = QwenRequest();
+
+        usual["messages"]![0]!["content"]!.Value<string>().Should().Be(warmUp["messages"]![0]!["content"]!.Value<string>());
+        usual["messages"]![1]!["content"]!.Value<string>().Should().StartWith(warmUp["messages"]![1]!["content"]!.Value<string>());
+    }
+
+    [Fact]
+    public async Task Another_lord_needs_another_warm_up()
+    {
+        await _interpreter.WarmUpForTalkAsync("Тебя зовут Дертерт.", MicrophoneMode.PushToTalk);
+        _requests.Clear();
+        await _interpreter.WarmUpForTalkAsync("Тебя зовут Раганвад.", MicrophoneMode.PushToTalk);
+
+        _requests.Should().Equal(QwenPath);
+    }
+
     [Fact]
     public async Task Unavailable_servers_are_passed_over_and_asked_again_next_time()
     {

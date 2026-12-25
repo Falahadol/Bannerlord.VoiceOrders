@@ -16,11 +16,11 @@ public sealed class VolleyFire
     private float _gatheringSince;
     private float? _firstReadyAt;
 
-    private VolleyFire(IShooters shooters, bool isRepeated)
+    private VolleyFire(IShooters shooters, bool isRepeated, float now)
     {
         _shooters = shooters;
         _isRepeated = isRepeated;
-        _shooters.Aim();
+        _shooters.Aim(now);
     }
 
     private enum Phase
@@ -37,18 +37,18 @@ public sealed class VolleyFire
 
     public bool IsShotPending => !_isRepeated && _phase is Phase.Gathering or Phase.Shooting;
 
-    public static VolleyFire OnCommand(IShooters shooters) => new(shooters, false);
+    public static VolleyFire OnCommand(IShooters shooters, float now) => new(shooters, false, now);
 
     public static VolleyFire Once(IShooters shooters, float now)
     {
-        var fire = new VolleyFire(shooters, false) { _aimsAfterwards = false };
+        var fire = new VolleyFire(shooters, false, now) { _aimsAfterwards = false };
         fire.Gather(now);
         return fire;
     }
 
     public static VolleyFire Repeated(IShooters shooters, float now)
     {
-        var fire = new VolleyFire(shooters, true);
+        var fire = new VolleyFire(shooters, true, now);
         fire.Gather(now);
         return fire;
     }
@@ -60,14 +60,13 @@ public sealed class VolleyFire
             throw new InvalidOperationException("The volley is over.");
         }
 
-        if (IsAiming && _shooters.CountReady(now) < _shooters.Count * ShareToShootAtOnce)
+        if (IsAiming && _shooters.Aim(now) is var archers && archers.Ready < archers.Count * ShareToShootAtOnce)
         {
             Gather(now);
             return;
         }
 
-        _phase = Phase.Shooting;
-        _shooters.Shoot(now);
+        ShootNow(now);
     }
 
     public void Tick(float now)
@@ -77,12 +76,12 @@ public sealed class VolleyFire
             return;
         }
 
-        _shooters.Aim();
+        var archers = _shooters.Aim(now);
         if (_phase == Phase.Gathering)
         {
-            WaitForTheRest(now);
+            WaitForTheRest(archers, now);
         }
-        else if (_phase == Phase.Shooting && !_shooters.AreAboutToShoot(now))
+        else if (_phase == Phase.Shooting && !archers.AreAboutToShoot)
         {
             Finish(now);
         }
@@ -94,6 +93,12 @@ public sealed class VolleyFire
         _shooters.ShootAtWill();
     }
 
+    private void ShootNow(float now)
+    {
+        _phase = Phase.Shooting;
+        _shooters.Shoot(now);
+    }
+
     private void Gather(float now)
     {
         _phase = Phase.Gathering;
@@ -101,13 +106,12 @@ public sealed class VolleyFire
         _firstReadyAt = null;
     }
 
-    private void WaitForTheRest(float now)
+    private void WaitForTheRest(ShootersState archers, float now)
     {
-        var ready = _shooters.CountReady(now);
-        if (ready == 0)
+        if (archers.Ready == 0)
         {
             _firstReadyAt = null;
-            if (!_isRepeated && (_shooters.Count == 0 || now - _gatheringSince >= PatienceWithEveryone))
+            if (!_isRepeated && (archers.Count == 0 || now - _gatheringSince >= PatienceWithEveryone))
             {
                 Finish(now);
             }
@@ -116,9 +120,9 @@ public sealed class VolleyFire
         }
 
         _firstReadyAt ??= now;
-        if (ready >= _shooters.Count * ShareOfReady || now - _firstReadyAt >= PatienceWithTheLast)
+        if (archers.Ready >= archers.Count * ShareOfReady || now - _firstReadyAt >= PatienceWithTheLast)
         {
-            Shoot(now);
+            ShootNow(now);
         }
     }
 

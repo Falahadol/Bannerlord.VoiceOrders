@@ -74,6 +74,9 @@ public sealed class QwenClient
     public Task WarmUpForChoicesAsync(CancellationToken cancellation) =>
         AskAsync(AnswerPrompt, "", "choice", ChoiceSchema(1), MaxWarmUpTokens, cancellation);
 
+    public Task WarmUpForTalkAsync(string beginning, MicrophoneMode microphone, CancellationToken cancellation) =>
+        AskAsync(TalkPrompts[microphone], beginning, "choice", ChoiceSchema(1), MaxWarmUpTokens, cancellation);
+
     public Task<string> CompleteAsync(string phrase, BattleReport? report, CancellationToken cancellation) =>
         AskAsync(SystemPrompt, BattleReportText.Before(phrase, report), "plan", JObject.Parse(PlanSchema), MaxPlanTokens, cancellation);
 

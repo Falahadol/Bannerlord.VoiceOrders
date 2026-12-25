@@ -9,6 +9,7 @@ using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Newtonsoft.Json;
 
 namespace Bannerlord.VoiceOrders.Core.Speech;
@@ -56,6 +57,9 @@ public sealed class SpeechInterpreter
     public Task WarmUpForOrdersAsync() => Task.WhenAll(WarmUpWhisperAsync(), _qwenWarmth.WarmUpAsync(Orders, _qwen.WarmUpForPlansAsync));
 
     public Task WarmUpForAnswersAsync() => Task.WhenAll(WarmUpWhisperAsync(), _qwenWarmth.WarmUpAsync(Answers, _qwen.WarmUpForChoicesAsync));
+
+    public Task WarmUpForTalkAsync(string beginning, MicrophoneMode microphone) =>
+        Task.WhenAll(WarmUpWhisperAsync(), _qwenWarmth.WarmUpAsync(Talk + beginning, cancellation => _qwen.WarmUpForTalkAsync(beginning, microphone, cancellation)));
 
     public Task<Interpretation<VoicePlan>> InterpretOrderAsync(Utterance utterance, BattleReport? report, CancellationToken cancellation) =>
         InterpretOrderAsync(utterance, Task.FromResult, report, cancellation);

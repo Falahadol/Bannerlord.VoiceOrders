@@ -14,6 +14,7 @@ public sealed class SpokenTalk
     private readonly IConversationLord _lord;
     private readonly SpeechInterpreter _interpreter;
     private readonly Keyword? _keyword;
+    private readonly MicrophoneMode _microphone;
     private readonly Action<string> _report;
     private readonly TalkJournal _journal;
     private readonly LordConversation _conversation;
@@ -30,9 +31,10 @@ public sealed class SpokenTalk
         _lord = lord;
         _interpreter = interpreter;
         _keyword = keyword;
+        _microphone = mode == MicrophoneMode.Keyword ? mode : MicrophoneMode.PushToTalk;
         _report = report;
         _journal = journal;
-        _conversation = new LordConversation(interpreter.InterpretTalkAsync, report, mode == MicrophoneMode.Keyword ? mode : MicrophoneMode.PushToTalk, lord.OnReplied);
+        _conversation = new LordConversation(interpreter.InterpretTalkAsync, report, _microphone, lord.OnReplied);
     }
 
     public bool CanTalk => _menu is { IsOpen: true };
@@ -56,6 +58,8 @@ public sealed class SpokenTalk
             {
                 _conversation.Meet(_lord.OpenMemory());
                 _interpreter.Names = new KnownNames(_lord.ReadNames());
+                _facts = _lord.ReadFacts();
+                _ = _interpreter.WarmUpForTalkAsync(_conversation.DescribeBeginning(_facts), _microphone);
             }
         }
 

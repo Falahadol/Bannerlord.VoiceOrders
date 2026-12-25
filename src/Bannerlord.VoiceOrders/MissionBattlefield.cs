@@ -209,6 +209,16 @@ internal sealed class MissionBattlefield : IBattlefield
         }
     }
 
+    public void StandDown()
+    {
+        _holdingFireAfterVolley.Clear();
+        foreach (var troop in _troops.Values)
+        {
+            troop.Fire.Stop();
+            troop.Dash.Stop();
+        }
+    }
+
     public void Notice(IReadOnlyList<ITroop> troops, OrderType order)
     {
         foreach (var troop in troops.Cast<FormationTroop>())
@@ -332,7 +342,7 @@ internal sealed class MissionBattlefield : IBattlefield
         formation.ForceCalculateCaches();
         free.ForceCalculateCaches();
         var separated = TroopOf(free);
-        separated.TakeAfter((FormationTroop)troop);
+        separated.TakeAfter((FormationTroop)troop, _mission.CurrentTime);
         return separated;
     }
 
@@ -393,7 +403,7 @@ internal sealed class MissionBattlefield : IBattlefield
         switch (order)
         {
             case OrderKind.TakeAim:
-                fire.Aim();
+                fire.Aim(now);
                 break;
             case OrderKind.Volley:
                 fire.Volley(now);
