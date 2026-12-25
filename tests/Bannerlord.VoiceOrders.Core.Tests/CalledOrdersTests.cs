@@ -320,6 +320,36 @@ public sealed class CalledOrdersTests
     }
 
     [Fact]
+    public async Task Speech_transcribed_at_the_pause_is_not_sent_to_whisper_again()
+    {
+        var phrase = Phrase(0);
+        var transcript = new TaskCompletionSource<string>();
+        _models.Hears(() => transcript.Task);
+        _models.Interpreter.StartTranscribing(phrase.Speech);
+        (await Eventually.IsTrue(() => _models.UnusedTranscripts == 0)).Should().BeTrue();
+
+        var order = _orders.HearAsync(phrase, null, CancellationToken.None);
+        order.IsCompleted.Should().BeFalse();
+        transcript.SetResult("Приказ, стоять.");
+
+        (await order)!.Meaning!.Describe().Should().Be("All: StandYourGround");
+    }
+
+    [Fact]
+    public async Task Transcription_started_early_does_not_outlive_the_battle()
+    {
+        var phrase = Phrase(0);
+        _models.Hears(() => new TaskCompletionSource<string>().Task);
+        _models.Interpreter.StartTranscribing(phrase.Speech);
+        using var battle = new CancellationTokenSource();
+        var order = _orders.HearAsync(phrase, null, battle.Token);
+
+        battle.Cancel();
+
+        await FluentActions.Awaiting(() => order).Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
     public async Task Unavailable_whisper_is_reported_once()
     {
         (await HearFailure(0))!.Problem.Should().Be("Whisper failed: connection refused");

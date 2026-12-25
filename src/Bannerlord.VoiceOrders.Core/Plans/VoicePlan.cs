@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.Serialization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 
@@ -19,9 +18,12 @@ public sealed class VoicePlan
     [JsonProperty("awaitsOrder")]
     public bool AwaitsOrder { get; private set; }
 
-    public static VoicePlan Parse(string json) =>
-        JsonConvert.DeserializeObject<VoicePlan>(json, SerializerSettings)
-        ?? throw new JsonSerializationException("The plan is empty.");
+    public static VoicePlan Parse(string json, string phrase = "")
+    {
+        var plan = JsonConvert.DeserializeObject<VoicePlan>(json, SerializerSettings) ?? throw new JsonSerializationException("The plan is empty.");
+        SpokenRetreat.ReadAsFallBack(plan.Groups, phrase);
+        return plan;
+    }
 
     internal static VoicePlan Of(IReadOnlyList<FormationKind> formations, OrderKind order, string said) =>
         Of(GroupPlan.Of(formations, PlanStep.Of(order, said)));
@@ -43,7 +45,7 @@ public sealed class GroupPlan
     [JsonIgnore]
     public bool IsForEveryone => CrewOf is null && (Formations.Count == 0 || Formations.Contains(FormationKind.All));
 
-    [JsonProperty("formations", Required = Required.Always)]
+    [JsonProperty("formations", NullValueHandling = NullValueHandling.Ignore)]
     public IReadOnlyList<FormationKind> Formations { get; private set; } = [];
 
     [JsonProperty("except", NullValueHandling = NullValueHandling.Ignore)]
@@ -90,9 +92,6 @@ public sealed class GroupPlan
         NamesNobody = true;
         Except = [];
     }
-
-    [OnDeserialized]
-    private void ReadSpokenRetreat(StreamingContext context) => SpokenRetreat.ReadAsFallBack(Steps);
 }
 
 public sealed class PlanStep

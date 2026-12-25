@@ -36,7 +36,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
         _battle.LetThePlayerCommand();
         _behavior = new VoiceOrdersMissionBehavior(_battle.Mission, null, _models.Interpreter, new OrderJournal(_journal.Add, _log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))).With("Mission", _battle.Mission);
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { _behavior });
-        var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show);
+        var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show, _models.Interpreter.StartTranscribing);
         _switch = new MicrophoneSwitch(listening);
         var keyword = new Keyword("приказ");
         _voice = new HandsFreeVoice(_switch, _models.Interpreter, keyword, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))));

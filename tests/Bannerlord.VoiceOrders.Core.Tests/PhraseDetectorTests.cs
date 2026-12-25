@@ -117,11 +117,38 @@ public sealed class PhraseDetectorTests
         (phrase.EndedAt - phrase.StartedAt).Should().BeCloseTo(TimeSpan.FromSeconds(2), Precision);
     }
 
-    private static List<SpokenPhrase> Detect(byte[] pcm, int bufferSamples = 800)
+    [Fact]
+    public void Speech_is_given_early_at_a_pause_and_does_not_change_when_the_phrase_ends()
+    {
+        var pauses = new List<Utterance>();
+        var sound = Sound.Join(Sound.Silence(1), Sound.Vowel(0.5), Sound.Silence(0.3), Sound.Vowel(0.5), Sound.Silence(0.6), Sound.Vowel(0.5), Sound.Silence(0.5));
+
+        Detect(sound, onPause: pauses.Add).Should().BeEmpty();
+        pauses.Should().HaveCount(2, "the first pause is too short");
+
+        pauses.Clear();
+        var phrase = Detect(Sound.Join(sound, Sound.Silence(0.5)), onPause: pauses.Add).Should().ContainSingle().Subject;
+        pauses.Should().HaveCount(2);
+        phrase.Speech.Should().BeSameAs(pauses[1], "the transcription started early belongs to it");
+        phrase.Speech.Duration.Should().BeCloseTo(TimeSpan.FromSeconds(3.2), Precision);
+    }
+
+    [Fact]
+    public void Endless_talk_does_not_flood_whisper()
+    {
+        var pauses = new List<Utterance>();
+        var talk = Sound.Join(Enumerable.Repeat(Sound.Join(Sound.Vowel(0.4), Sound.Silence(0.6)), 10).Append(Sound.Silence(1)).ToArray());
+
+        Detect(Sound.Join(talk, talk), onPause: pauses.Add).Should().HaveCount(2);
+
+        pauses.Should().HaveCount(6, "every phrase starts counting anew");
+    }
+
+    private static List<SpokenPhrase> Detect(byte[] pcm, int bufferSamples = 800, Action<Utterance>? onPause = null)
     {
         var phrases = new List<SpokenPhrase>();
         var size = bufferSamples * SpeechFormat.BytesPerSample;
-        var detector = new PhraseDetector(() => TimeSpan.FromSeconds(10) + SpeechFormat.Duration(size), phrases.Add);
+        var detector = new PhraseDetector(() => TimeSpan.FromSeconds(10) + SpeechFormat.Duration(size), phrases.Add, onPause);
         for (var start = 0; start < pcm.Length; start += size)
         {
             var buffer = new byte[Math.Min(size, pcm.Length - start)];

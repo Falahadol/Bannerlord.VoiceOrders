@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Execution;
 using Bannerlord.VoiceOrders.Core.Plans;
+using Bannerlord.VoiceOrders.Core.Speech;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -342,6 +343,19 @@ public sealed class LostNumbersTests
 
         _field.Orders.Should().ContainSingle().Which.Troops.Single().Kind.Should().Be(FormationKind.Cavalry);
         _messages.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Answer_without_empty_fields_and_repeated_words_means_the_same()
+    {
+        const string phrase = "Вторая группа, отступаем, стена щитов, когда враг будет в 50 метрах, все в атаку.";
+        const string full = """{"isOrder":true,"groups":[{"to":"Вторая группа","formations":["Cavalry2"],"steps":[{"said":"отступаем","waitFor":null,"order":"Retreat"},{"said":"стена щитов","waitFor":null,"order":"ArrangementCloseOrder"}]},{"to":"","formations":[],"steps":[{"said":"все в атаку","waitFor":{"event":"EnemyWithin","meters":50},"order":"Charge"}]}]}""";
+        const string shorter = """{"groups":[{"to":"Вторая группа","formations":["Cavalry2"],"steps":[{"order":"Retreat"},{"order":"ArrangementCloseOrder"}]},{"steps":[{"waitFor":{"event":"EnemyWithin","meters":50},"order":"Charge"}]}]}""";
+
+        var plan = QwenClient.ReadPlan(shorter, phrase);
+
+        plan.Describe().Should().Be(QwenClient.ReadPlan(full, phrase).Describe()).And.Contain(": FallBack");
+        plan.Groups[1].IsForEveryone.Should().BeTrue();
     }
 
     private static string Answer(params (string To, string Formations)[] groups) =>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
@@ -27,6 +28,7 @@ public sealed class SpeechInterpreter
     private readonly Func<TimeSpan> _now;
     private readonly ModelWarmth _whisperWarmth;
     private readonly ModelWarmth _qwenWarmth;
+    private readonly ConditionalWeakTable<Utterance, Task<Interpretation<string>>> _startedEarly = new();
 
     public SpeechInterpreter(WhisperClient whisper, QwenClient qwen, TimeSpan timeout)
         : this(whisper, qwen, timeout, StartClock())
@@ -59,7 +61,22 @@ public sealed class SpeechInterpreter
     public Task<Interpretation<AnswerChoice>> InterpretAnswerAsync(Utterance utterance, IReadOnlyList<string> answers, CancellationToken cancellation) =>
         InterpretAsync(utterance, (phrase, deadline) => AskQwenAsync(phrase, () => ChooseAsync(answers, phrase, deadline), cancellation), cancellation);
 
+    public void StartTranscribing(Utterance utterance) =>
+        _startedEarly.Add(utterance, Task.Run(() => TranscribeWithinDeadlineAsync(utterance, CancellationToken.None)));
+
     public async Task<Interpretation<string>> TranscribeAsync(Utterance utterance, CancellationToken cancellation)
+    {
+        if (!_startedEarly.TryGetValue(utterance, out var started))
+        {
+            return await TranscribeWithinDeadlineAsync(utterance, cancellation).ConfigureAwait(false);
+        }
+
+        await Task.WhenAny(started, Task.Delay(Timeout.Infinite, cancellation)).ConfigureAwait(false);
+        cancellation.ThrowIfCancellationRequested();
+        return await started.ConfigureAwait(false);
+    }
+
+    private async Task<Interpretation<string>> TranscribeWithinDeadlineAsync(Utterance utterance, CancellationToken cancellation)
     {
         using var deadline = StartDeadline(cancellation);
         return await TranscribeAsync(utterance, deadline.Token, cancellation).ConfigureAwait(false);
@@ -102,7 +119,7 @@ public sealed class SpeechInterpreter
         async Task<VoicePlan> AskForPlanAsync()
         {
             answer = await UseQwen(Orders, () => _qwen.CompleteAsync(order, report, deadline)).ConfigureAwait(false);
-            return QwenClient.ReadPlan(answer);
+            return QwenClient.ReadPlan(answer, order);
         }
     }
 

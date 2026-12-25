@@ -10,15 +10,17 @@ public sealed class HandsFreeListening
 {
     private readonly Func<IAudioSink, IMicrophone> _createMicrophone;
     private readonly Action<string> _report;
+    private readonly Action<Utterance>? _onPause;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private Task _switching = Task.CompletedTask;
     private Session? _session;
     private string? _lastReport;
 
-    public HandsFreeListening(Func<IAudioSink, IMicrophone> createMicrophone, Action<string> report)
+    public HandsFreeListening(Func<IAudioSink, IMicrophone> createMicrophone, Action<string> report, Action<Utterance>? onPause = null)
     {
         _createMicrophone = createMicrophone;
         _report = report;
+        _onPause = onPause;
     }
 
     public TimeSpan Now => _clock.Elapsed;
@@ -48,6 +50,7 @@ public sealed class HandsFreeListening
         if (_session is { } session)
         {
             _session = null;
+            session.Close();
             SwitchInBackground(session.Stop);
         }
     }
@@ -64,7 +67,7 @@ public sealed class HandsFreeListening
     private Session Open()
     {
         var session = new Session();
-        SwitchInBackground(() => session.Start(_createMicrophone, () => Now));
+        SwitchInBackground(() => session.Start(_createMicrophone, () => Now, _onPause));
         return session;
     }
 
@@ -77,18 +80,21 @@ public sealed class HandsFreeListening
         private volatile IMicrophone? _microphone;
         private volatile string? _status;
         private volatile Exception? _startFailure;
+        private volatile bool _isClosed;
 
         public string? Status => Failure is { } failure ? $"microphone is unavailable: {failure.Message}" : _status;
 
         public bool IsBroken => Failure is not null;
 
+        public void Close() => _isClosed = true;
+
         private Exception? Failure => _microphone?.Failure ?? _startFailure;
 
-        public void Start(Func<IAudioSink, IMicrophone> createMicrophone, Func<TimeSpan> clock)
+        public void Start(Func<IAudioSink, IMicrophone> createMicrophone, Func<TimeSpan> clock, Action<Utterance>? onPause)
         {
             try
             {
-                var microphone = createMicrophone(new PhraseDetector(clock, _phrases.Enqueue));
+                var microphone = createMicrophone(new PhraseDetector(clock, _phrases.Enqueue, speech => ReportPause(speech, onPause)));
                 _microphone = microphone;
                 microphone.Start();
                 _status = $"listening to {microphone.Name}";
@@ -100,6 +106,14 @@ public sealed class HandsFreeListening
         }
 
         public void Stop() => _microphone?.Dispose();
+
+        private void ReportPause(Utterance speech, Action<Utterance>? onPause)
+        {
+            if (!_isClosed)
+            {
+                onPause?.Invoke(speech);
+            }
+        }
 
         public IReadOnlyList<SpokenPhrase> TakePhrases()
         {

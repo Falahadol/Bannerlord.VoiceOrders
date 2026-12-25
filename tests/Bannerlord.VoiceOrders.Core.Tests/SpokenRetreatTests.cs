@@ -49,6 +49,29 @@ public sealed class SpokenRetreatTests
         Orders(Step("отступите к холму", OrderKind.Move)).Should().Equal(OrderKind.Move);
     }
 
+    [Theory]
+    [InlineData("Лучники, отступаем!", OrderKind.FallBack)]
+    [InlineData("Лучники, отступаем, бегите!", OrderKind.Retreat)]
+    [InlineData("Лучники, спасайтесь!", OrderKind.Retreat)]
+    public void Whole_phrase_is_read_when_the_model_does_not_repeat_the_words(string phrase, OrderKind expected) =>
+        OrdersWithoutWords(phrase, "Retreat").Should().Equal(expected);
+
+    [Theory]
+    [InlineData("Пехота, отступайте, конница, бейте бегущих.", OrderKind.FallBack, OrderKind.Charge)]
+    [InlineData("Конница, бейте бегущих, пехота, отступайте.", OrderKind.Charge, OrderKind.FallBack)]
+    public void Words_said_to_other_troops_are_not_read(string phrase, OrderKind first, OrderKind second)
+    {
+        var names = phrase.StartsWith("Пехота") ? ("пехота", "конница") : ("конница", "пехота");
+        var orders = new[] { first, second }.Select(order => order == OrderKind.FallBack ? "Retreat" : "Charge").ToArray();
+
+        VoicePlan.Parse($$"""{"groups":[{"to":"{{names.Item1}}","formations":[],"steps":[{"order":"{{orders[0]}}"}]},{"to":"{{names.Item2}}","formations":[],"steps":[{"order":"{{orders[1]}}"}]}]}""", phrase)
+            .Groups.Select(group => group.Steps.Single().Order).Should().Equal(first, second);
+    }
+
+    private static OrderKind[] OrdersWithoutWords(string phrase, string order) =>
+        VoicePlan.Parse($$"""{"groups":[{"formations":["Ranged"],"steps":[{"order":"{{order}}"}]}]}""", phrase)
+            .Groups.Single().Steps.Select(step => step.Order).ToArray();
+
     private static OrderKind[] Orders(params string[] steps) =>
         VoicePlan.Parse($$"""{"groups":[{"formations":[],"steps":[{{string.Join(",", steps)}}]}]}""")
             .Groups.Single().Steps.Select(step => step.Order).ToArray();

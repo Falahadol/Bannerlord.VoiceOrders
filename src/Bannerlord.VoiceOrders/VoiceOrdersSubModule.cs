@@ -54,7 +54,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
             var key = new KeyboardTalkKey(ReadTalkKey(settings));
             if (settings.MicrophoneMode == MicrophoneMode.Keyword)
             {
-                var microphone = new MicrophoneSwitch(new HandsFreeListening(OpenMicrophone, GameLog.Show));
+                var microphone = new MicrophoneSwitch(new HandsFreeListening(OpenMicrophone, GameLog.Show, _interpreter.StartTranscribing));
                 _microphoneControl = new MicrophoneControl(microphone, key, IsTyping, new MicrophoneIcon());
                 var keyword = new Keyword(settings.Keyword);
                 _voice = new HandsFreeVoice(microphone, _interpreter, keyword, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, GameLog.Show, talks));

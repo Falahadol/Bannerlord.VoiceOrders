@@ -12,6 +12,7 @@ public sealed class PhraseDetector : IAudioSink
     private const double QuietestSpeechDecibels = -50;
     private const double SpeechAboveNoiseDecibels = 9;
     private const double QuietestBelowLoudestDecibels = 20;
+    private const int MostReportedPauses = 3;
 
     private static readonly TimeSpan FrameDuration = TimeSpan.FromMilliseconds(20);
     private static readonly int FrameByteCount = SpeechFormat.ByteCount(FrameDuration);
@@ -22,18 +23,22 @@ public sealed class PhraseDetector : IAudioSink
 
     private readonly Func<TimeSpan> _clock;
     private readonly Action<SpokenPhrase> _onPhrase;
+    private readonly Action<Utterance>? _onPause;
     private readonly NoiseFloor _noise = new(FrameCount(TimeSpan.FromSeconds(3)), FrameCount(TimeSpan.FromMilliseconds(100)));
     private readonly List<byte> _audio = new();
     private readonly List<(int Start, double Level)> _speech = new();
     private readonly byte[] _window = new byte[2 * FrameByteCount];
     private TimeSpan? _startsAt;
+    private Utterance? _saidBeforePause;
+    private int _reportedPauses;
     private long _forgottenByteCount;
     private int _examinedByteCount;
 
-    public PhraseDetector(Func<TimeSpan> clock, Action<SpokenPhrase> onPhrase)
+    public PhraseDetector(Func<TimeSpan> clock, Action<SpokenPhrase> onPhrase, Action<Utterance>? onPause = null)
     {
         _clock = clock;
         _onPhrase = onPhrase;
+        _onPause = onPause;
     }
 
     public void Append(byte[] data, int count)
@@ -50,6 +55,10 @@ public sealed class PhraseDetector : IAudioSink
 
     private int SpeechEnd => _speech[_speech.Count - 1].Start + FrameByteCount;
 
+    private int PhraseEnd => Math.Min(_examinedByteCount, SpeechEnd + MarginByteCount);
+
+    private bool IsLongEnough => _speech.Count >= FewestVoicedFrames;
+
     private static int FrameCount(TimeSpan duration) => (int)(duration.Ticks / FrameDuration.Ticks);
 
     private void ExamineFrame()
@@ -65,6 +74,7 @@ public sealed class PhraseDetector : IAudioSink
         {
             _speech.Add((frameStart, level));
             KeepLoudest();
+            _saidBeforePause = null;
         }
 
         if (_speech.Count == 0)
@@ -75,6 +85,18 @@ public sealed class PhraseDetector : IAudioSink
         {
             EndPhrase();
         }
+        else if (_saidBeforePause is null && _reportedPauses < MostReportedPauses && IsLongEnough && _examinedByteCount - SpeechEnd >= MarginByteCount)
+        {
+            _saidBeforePause = CutSpeech();
+            _reportedPauses++;
+            _onPause?.Invoke(_saidBeforePause);
+        }
+    }
+
+    private Utterance CutSpeech()
+    {
+        var start = Math.Max(0, SpeechStart - MarginByteCount);
+        return new Utterance(_audio.GetRange(start, PhraseEnd - start).ToArray());
     }
 
     private void KeepLoudest()
@@ -88,15 +110,15 @@ public sealed class PhraseDetector : IAudioSink
 
     private void EndPhrase()
     {
-        var phraseStart = Math.Max(0, SpeechStart - MarginByteCount);
-        var phraseEnd = Math.Min(_examinedByteCount, SpeechEnd + MarginByteCount);
-        if (_speech.Count >= FewestVoicedFrames)
+        var phraseEnd = PhraseEnd;
+        if (IsLongEnough)
         {
-            var speech = new Utterance(_audio.GetRange(phraseStart, phraseEnd - phraseStart).ToArray());
-            _onPhrase(new SpokenPhrase(speech, TimeAt(SpeechStart), TimeAt(SpeechEnd), TimeSpan.FromTicks(_speech.Count * FrameDuration.Ticks)));
+            _onPhrase(new SpokenPhrase(_saidBeforePause ?? CutSpeech(), TimeAt(SpeechStart), TimeAt(SpeechEnd), TimeSpan.FromTicks(_speech.Count * FrameDuration.Ticks)));
         }
 
         _speech.Clear();
+        _saidBeforePause = null;
+        _reportedPauses = 0;
         Forget(phraseEnd);
     }
 
