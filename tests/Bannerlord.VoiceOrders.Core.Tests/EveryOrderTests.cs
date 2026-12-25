@@ -48,6 +48,7 @@ public sealed class EveryOrderTests
         { OrderKind.MoveTo, nameof(IBattlefield.FormUp), false },
         { OrderKind.FollowMe, nameof(IBattlefield.Issue), true },
         { OrderKind.Charge, nameof(IBattlefield.Issue), true },
+        { OrderKind.Melee, nameof(IBattlefield.Issue), true },
         { OrderKind.Advance, nameof(IBattlefield.Issue), true },
         { OrderKind.FallBack, nameof(IBattlefield.Issue), true },
         { OrderKind.StandYourGround, nameof(IBattlefield.Issue), true },
@@ -124,6 +125,7 @@ public sealed class EveryOrderTests
 
     [Theory]
     [InlineData(OrderKind.Charge)]
+    [InlineData(OrderKind.Melee)]
     [InlineData(OrderKind.Advance)]
     public void Attack_on_a_named_enemy_keeps_the_target(OrderKind order)
     {

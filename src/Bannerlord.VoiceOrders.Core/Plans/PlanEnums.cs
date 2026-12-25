@@ -44,7 +44,8 @@ public enum OrderKind
     ArrangementConvexArc,
     Split,
     Unite,
-    Skirmish
+    Skirmish,
+    Melee
 }
 
 public enum FormationKind
@@ -83,7 +84,8 @@ public enum FormationKind
 public enum TargetSide
 {
     Enemy,
-    Own
+    Own,
+    Player
 }
 
 public enum Approach

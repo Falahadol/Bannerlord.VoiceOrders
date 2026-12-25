@@ -403,6 +403,7 @@
                 "CloseGate",
                 "OpenGate",
                 "Charge",
+                "Melee",
                 "Advance",
                 "Leave",
                 "ShootAt"
@@ -447,6 +448,7 @@
             "do": {
               "enum": [
                 "Charge",
+                "Melee",
                 "Advance",
                 "FireAtWill",
                 "TakeAim",
@@ -516,7 +518,8 @@
                 "Own HorseArcher1",
                 "Own HorseArcher2",
                 "Own HorseArcher3",
-                "Own HorseArcher4"
+                "Own HorseArcher4",
+                "Player"
               ]
             },
             "side": {

@@ -66,9 +66,20 @@ public sealed class SmartOrdersTests
     }
 
     [Fact]
-    public void Horse_archers_ride_around_the_named_enemy_and_shoot()
+    public void Horse_archers_know_themselves_how_to_ride_around_the_enemy_and_shoot()
     {
         Start("HorseArcher", """{"order":"Circle","target":{"side":"Enemy","formation":"Infantry"}}""");
+        Wait(60);
+
+        Issued().Should().Equal(OrderKind.FireAtWill, OrderKind.Charge);
+        _field.Orders[1].Target.Should().Be(_enemyInfantry);
+        _messages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Horse_archers_ride_around_at_the_ordered_distance()
+    {
+        Start("HorseArcher", """{"order":"Circle","target":{"side":"Enemy","formation":"Infantry"},"distance":40}""");
 
         var places = new List<FieldVector>();
         for (var second = 0; second < 240; second++)
@@ -87,10 +98,29 @@ public sealed class SmartOrdersTests
         _messages.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("Left", -1, 0)]
+    [InlineData("Right", 1, 0)]
+    [InlineData("Front", 0, 1)]
+    [InlineData("Rear", 0, -1)]
+    public void Troop_stands_beside_the_player_and_not_beside_the_army(string side, int toTheRight, int ahead)
+    {
+        _field.PlayerPosition = new FieldVector(300, -200);
+        _field.PlayerLooks = new FieldVector(1, 0);
+
+        Start("Cavalry", $$"""{"order":"MoveTo","target":{"side":"Player","formation":"All"},"approach":"{{side}}"}""");
+
+        var order = _field.Orders.Should().ContainSingle().Subject;
+        var offset = order.Point - _field.PlayerPosition.Value;
+        Math.Sign(Math.Round(offset.Dot(_field.PlayerLooks.Right))).Should().Be(toTheRight);
+        Math.Sign(Math.Round(offset.Dot(_field.PlayerLooks))).Should().Be(ahead);
+        order.Facing.Should().Be(_field.PlayerLooks);
+    }
+
     [Fact]
     public void Circle_ends_with_the_next_order()
     {
-        Start("HorseArcher", """{"order":"Circle","target":{"side":"Enemy","formation":"All"}}""");
+        Start("HorseArcher", """{"order":"Circle","target":{"side":"Enemy","formation":"All"},"distance":40}""");
         Start("HorseArcher", """{"order":"StandYourGround"}""");
         var given = _field.Orders.Count;
 

@@ -53,7 +53,7 @@ public sealed class LordConversation
         var isAgreement = _talk.IsWaitingForAgreement && (Confirmation.IsYes(phrase) || Confirmation.IsNo(phrase));
         if (mayBeEcho && named is null && !isAgreement)
         {
-            record?.Invoke("", "ignored, the character was speaking", null);
+            record?.Invoke(HearsOthers ? "" : phrase, "ignored, the character was speaking", null);
             return;
         }
 

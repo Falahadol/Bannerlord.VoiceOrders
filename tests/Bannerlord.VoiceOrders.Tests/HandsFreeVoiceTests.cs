@@ -29,7 +29,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     private readonly VoiceOrdersMissionBehavior _behavior;
     private readonly FakeLord _lord = new();
     private readonly MicrophoneSwitch _switch;
-    private readonly HandsFreeVoice _voice;
+    private HandsFreeVoice _voice;
     private volatile FakeMicrophone? _microphone;
     private bool _isCharacterSpeaking;
 
@@ -41,8 +41,13 @@ public sealed class HandsFreeVoiceTests : IDisposable
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { _behavior });
         var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show, _models.Interpreter.StartTranscribing);
         _switch = new MicrophoneSwitch(listening);
+        _voice = CreateVoice(MicrophoneMode.Keyword);
+    }
+
+    private HandsFreeVoice CreateVoice(MicrophoneMode mode)
+    {
         var keyword = new Keyword("приказ");
-        _voice = new HandsFreeVoice(_switch, _models.Interpreter, keyword, MicrophoneMode.Keyword, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))), new SpokenPages(_models.Interpreter, keyword, new TalkJournal(_log.Add, () => default)), () => _isCharacterSpeaking);
+        return new HandsFreeVoice(_switch, _models.Interpreter, keyword, mode, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, mode, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))), new SpokenPages(_models.Interpreter, keyword, mode, new TalkJournal(_log.Add, () => default)), () => _isCharacterSpeaking);
     }
 
     public void Dispose()
@@ -285,6 +290,57 @@ public sealed class HandsFreeVoiceTests : IDisposable
         Settle();
 
         conversation.PagesTurned.Should().Be(turns);
+        _models.QwenRequests.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("Я вас слушаю.")]
+    [InlineData("Меня зовут Альдрик.")]
+    [InlineData("Приветствую, милорд!")]
+    public void Any_short_phrase_only_turns_the_page_when_everything_said_is_for_the_game(string phrase)
+    {
+        _voice = CreateVoice(MicrophoneMode.AlwaysOn);
+        using var conversation = new GameConversation();
+        Say(phrase);
+        TickUntil(() => conversation.PagesTurned > 0);
+
+        _lord.Partner = "лорд";
+        conversation.Offer(conversation.Item("Есть работа?"));
+        Settle();
+
+        _models.QwenRequests.Should().Be(0, "there was nothing to answer");
+        _log.Should().ContainSingle().Which.Should().Contain($"heard: {phrase}").And.Contain("outcome: goes on");
+    }
+
+    [Fact]
+    public void Question_asked_while_the_lord_speaks_is_answered_when_he_has_finished()
+    {
+        _voice = CreateVoice(MicrophoneMode.AlwaysOn);
+        using var conversation = new GameConversation();
+        _models.Hears("А что насчёт войны?");
+        Say("А что насчёт войны?");
+        TickUntil(() => conversation.PagesTurned > 0);
+
+        _models.QwenAnswer = """{"asks":"","action":0,"reply":"Идёт своим чередом.","mood":0}""";
+        conversation.Offer(conversation.Item("Есть работа?"));
+        _lord.Partner = "лорд";
+
+        TickUntil(() => _lord.Menu.LordLine == "Идёт своим чередом.");
+    }
+
+    [Fact]
+    public void Question_left_without_an_answer_is_forgotten_with_the_conversation()
+    {
+        _voice = CreateVoice(MicrophoneMode.AlwaysOn);
+        using var conversation = new GameConversation();
+        Say("А что насчёт войны?");
+        TickUntil(() => conversation.PagesTurned > 0);
+
+        conversation.End();
+        Settle();
+        _lord.Partner = "другой лорд";
+        Settle();
+
         _models.QwenRequests.Should().Be(0);
     }
 

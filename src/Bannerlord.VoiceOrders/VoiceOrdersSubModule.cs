@@ -75,7 +75,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
                 var microphone = new MicrophoneSwitch(new HandsFreeListening(OpenMicrophone, GameLog.Show, _interpreter.StartTranscribing));
                 _microphoneControl = new MicrophoneControl(microphone, key, IsTyping, new MicrophoneIcon());
                 var keyword = new Keyword(settings.Keyword);
-                _voice = new HandsFreeVoice(microphone, _interpreter, keyword, settings.MicrophoneMode, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, GameLog.Show, talks), new SpokenPages(_interpreter, keyword, talks), () => CharacterVoice.IsPlaying);
+                _voice = new HandsFreeVoice(microphone, _interpreter, keyword, settings.MicrophoneMode, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, settings.MicrophoneMode, GameLog.Show, talks), new SpokenPages(_interpreter, keyword, settings.MicrophoneMode, talks), () => CharacterVoice.IsPlaying);
             }
             else
             {
@@ -164,7 +164,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
             CreatePushToTalk(key),
             async (utterance, question, cancellation) => await interpreter.InterpretAnswerAsync(utterance, question, cancellation),
             SpokenTalk.WithTalkKey(new ConversationLord(), interpreter, GameLog.Show, talks),
-            new SpokenPages(interpreter, null, talks));
+            new SpokenPages(interpreter, null, MicrophoneMode.PushToTalk, talks));
 
     private static PushToTalk CreatePushToTalk(ITalkKey key) => new(key, OpenMicrophone, GameLog.Show);
 

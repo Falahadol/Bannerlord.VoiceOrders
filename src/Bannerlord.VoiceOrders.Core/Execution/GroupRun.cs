@@ -171,7 +171,7 @@ internal sealed class GroupRun
         step is { Order: OrderKind.FireAtWill, Target: { Side: TargetSide.Enemy, Formation: not FormationKind.All and var kind } } ? kind : null;
 
     private static bool IsAtOneKind(PlanStep step) =>
-        step is { Order: OrderKind.Charge, Target: { Side: TargetSide.Enemy, Formation: not FormationKind.All } };
+        step.Order.IsCharge() && step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All };
 
     private bool IsMet(WaitCondition wait, float now)
     {
@@ -320,14 +320,14 @@ internal sealed class GroupRun
             case OrderKind.FireAtWill or OrderKind.TakeAim or OrderKind.Volley or OrderKind.FireInVolleys when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
                 ShootAt(step.Order, target.Formation);
                 break;
-            case OrderKind.Charge or OrderKind.Advance when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
+            case OrderKind.Charge or OrderKind.Melee or OrderKind.Advance when step.Target is { Side: TargetSide.Enemy, Formation: not FormationKind.All } target:
                 Engage(step.Order, target.Formation);
                 break;
             case OrderKind.ShootAt:
                 Aim(step);
                 break;
-            case OrderKind.Charge:
-                ChargeThroughTheGates();
+            case OrderKind.Charge or OrderKind.Melee:
+                ChargeThroughTheGates(step.Order);
                 break;
             case var order when order.ConcernsSiege():
                 Besiege(step, now);
@@ -407,7 +407,7 @@ internal sealed class GroupRun
     private bool IsGuardOfTheGate(PlanStep step) => step.Object?.Kind == SiegeObjectKind.Gate && SiegeOrder.IsGuard(_field.Siege, step);
 
     private static bool IsPlainCharge(PlanStep step) =>
-        step.Order == OrderKind.Charge && step.Target is not { Side: TargetSide.Enemy, Formation: not FormationKind.All };
+        step.Order.IsCharge() && step.Target is not { Side: TargetSide.Enemy, Formation: not FormationKind.All };
 
     private void Aim(PlanStep step)
     {
@@ -426,7 +426,7 @@ internal sealed class GroupRun
         }
     }
 
-    private void ChargeThroughTheGates()
+    private void ChargeThroughTheGates(OrderKind order)
     {
         _march = null;
         _strike = new Strike(_field, _troops, FormationKind.All);
@@ -439,7 +439,7 @@ internal sealed class GroupRun
 
         if (free.Count > 0)
         {
-            _field.Issue(free, OrderKind.Charge);
+            _field.Issue(free, order);
         }
     }
 
@@ -642,7 +642,7 @@ internal sealed class GroupRun
         }
 
         _march = null;
-        _strike = order == OrderKind.Charge ? new Strike(_field, _troops, kind) : null;
+        _strike = order.IsCharge() ? new Strike(_field, _troops, kind) : null;
         _field.Engage(_troops, order, enemies.NearestTo(_troops.Center()));
     }
 
@@ -676,6 +676,21 @@ internal sealed class GroupRun
             return;
         }
 
+        if (target.Side == TargetSide.Enemy && IsCirclingLeftToTheRiders(step))
+        {
+            _field.Issue(_troops, OrderKind.FireAtWill);
+            if (target.Formation == FormationKind.All)
+            {
+                ChargeThroughTheGates(OrderKind.Charge);
+            }
+            else
+            {
+                Engage(OrderKind.Charge, target.Formation);
+            }
+
+            return;
+        }
+
         _march = null;
         if (target.Side == TargetSide.Enemy && _troops.MissileRange() > 0 && _plan.Steps.All(other => other.Order != OrderKind.HoldFire))
         {
@@ -690,6 +705,12 @@ internal sealed class GroupRun
 
         ContinueDuties(now);
     }
+
+    private bool IsCirclingLeftToTheRiders(PlanStep step) =>
+        step.Distance is null
+        && _troops.All(troop => troop.Kind == FormationKind.HorseArcher && troop.HasMissiles)
+        && _plan.Steps.All(other => other.Order != OrderKind.HoldFire)
+        && !_plan.Steps.Skip(_nextStep + 1).Any(next => next.Order.ChangesPosition() && next.WaitFor is null);
 
     private void Surround(PlanStep step, float now)
     {
@@ -805,6 +826,12 @@ internal sealed class GroupRun
             return;
         }
 
+        if (target.Side == TargetSide.Player)
+        {
+            StartMarchToThePlayer(step, now);
+            return;
+        }
+
         var isEnemy = target.Side == TargetSide.Enemy;
         var candidates = isEnemy ? _field.EnemyTroops.OfKind(target.Formation) : _friends.Called(target.Formation);
         var targets = target.Formation == FormationKind.All ? candidates.Except(_troops).ToList() : candidates;
@@ -833,6 +860,18 @@ internal sealed class GroupRun
             _marchingTroops,
             isEnemy ? new RouteToEnemy(_field, _marchingTroops, target.Formation, step.Approach, step.Distance) : new RouteToOwnTroop(_field, _marchingTroops, step, targets),
             now);
+    }
+
+    private void StartMarchToThePlayer(PlanStep step, float now)
+    {
+        if (_field.PlayerViewpoint is not { } player)
+        {
+            Abandon("the player is not on the field");
+            return;
+        }
+
+        _marchingTroops = _troops.ToList();
+        _march = March.Along(_field, _marchingTroops, new RouteToPlayer(_field, _marchingTroops, player, step), now);
     }
 
     private void Abandon(string reason)

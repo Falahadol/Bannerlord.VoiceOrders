@@ -3,6 +3,7 @@ using System.Threading;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Journal;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Tests;
 using FluentAssertions;
 using Xunit;
@@ -29,7 +30,7 @@ public sealed class LordByTalkKeyTests
                 throw new InvalidOperationException("The lord should hear this.");
             },
             SpokenTalk.WithTalkKey(lord, models.Interpreter, _ => { }, new TalkJournal(_ => { }, () => default)),
-            new SpokenPages(models.Interpreter, null, new TalkJournal(_ => { }, () => default)));
+            new SpokenPages(models.Interpreter, null, MicrophoneMode.PushToTalk, new TalkJournal(_ => { }, () => default)));
 
         voice.Tick();
         key.Press();

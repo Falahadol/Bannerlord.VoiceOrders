@@ -25,14 +25,14 @@ public sealed class SpokenTalk
     private bool _isLordAsking;
     private TimeSpan _turnStartedAt;
 
-    private SpokenTalk(IConversationLord lord, SpeechInterpreter interpreter, Keyword? keyword, Action<string> report, TalkJournal journal)
+    private SpokenTalk(IConversationLord lord, SpeechInterpreter interpreter, Keyword? keyword, MicrophoneMode mode, Action<string> report, TalkJournal journal)
     {
         _lord = lord;
         _interpreter = interpreter;
         _keyword = keyword;
         _report = report;
         _journal = journal;
-        _conversation = new LordConversation(interpreter.InterpretTalkAsync, report, keyword is null ? MicrophoneMode.PushToTalk : MicrophoneMode.Keyword, lord.OnReplied);
+        _conversation = new LordConversation(interpreter.InterpretTalkAsync, report, mode == MicrophoneMode.Keyword ? mode : MicrophoneMode.PushToTalk, lord.OnReplied);
     }
 
     public bool CanTalk => _menu is { IsOpen: true };
@@ -40,10 +40,10 @@ public sealed class SpokenTalk
     private bool IsHandsFree => _keyword is not null;
 
     public static SpokenTalk WithTalkKey(IConversationLord lord, SpeechInterpreter interpreter, Action<string> report, TalkJournal journal) =>
-        new(lord, interpreter, null, report, journal);
+        new(lord, interpreter, null, MicrophoneMode.PushToTalk, report, journal);
 
-    public static SpokenTalk HandsFree(IConversationLord lord, SpeechInterpreter interpreter, Keyword keyword, Action<string> report, TalkJournal journal) =>
-        new(lord, interpreter, keyword, report, journal);
+    public static SpokenTalk HandsFree(IConversationLord lord, SpeechInterpreter interpreter, Keyword keyword, MicrophoneMode mode, Action<string> report, TalkJournal journal) =>
+        new(lord, interpreter, keyword, mode, report, journal);
 
     public void Tick(TimeSpan now)
     {
@@ -94,6 +94,7 @@ public sealed class SpokenTalk
         if (!CanTalk || timing.StartedAt < _turnStartedAt)
         {
             ReportMissedTurn();
+            _journal.Write("", "ignored, the answers have changed", timing, null, null);
             return;
         }
 

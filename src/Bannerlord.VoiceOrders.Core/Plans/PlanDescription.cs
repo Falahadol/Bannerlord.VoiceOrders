@@ -45,7 +45,7 @@ public static class PlanDescription
     {
         if (step.Target is { } target)
         {
-            yield return $"{target.Side} {target.Formation}";
+            yield return target.Side == TargetSide.Player ? nameof(TargetSide.Player) : $"{target.Side} {target.Formation}";
         }
 
         if (step.Against is { } against)

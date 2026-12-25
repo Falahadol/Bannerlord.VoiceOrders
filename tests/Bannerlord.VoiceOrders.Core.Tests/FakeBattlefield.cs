@@ -21,6 +21,10 @@ internal sealed class FakeBattlefield : IBattlefield
 
     public FieldVector? PlayerPosition { get; set; }
 
+    public FieldVector PlayerLooks { get; set; } = new(0, 1);
+
+    public Viewpoint? PlayerViewpoint => PlayerPosition is { } position ? new Viewpoint(position, PlayerLooks) : null;
+
     public IReadOnlyList<ITroop> CommandedTroops => Own.Except(OutOfCommand).ToList();
 
     public IReadOnlyList<ITroop> FriendlyTroops => Own;

@@ -43,6 +43,11 @@ internal sealed class MissionBattlefield : IBattlefield
 
     public FieldVector? PlayerPosition => _mission.MainAgent?.Position.AsVec2.ToField();
 
+    public Viewpoint? PlayerViewpoint =>
+        _mission.MainAgent is { } player
+            ? new Viewpoint(player.Position.AsVec2.ToField(), _mission.GetCameraFrame().rotation.s.AsVec2.ToField().Left.DirectionOr(new FieldVector(0, 1)))
+            : null;
+
     private OrderController Orders => _mission.PlayerTeam.PlayerOrderController;
 
     public IReadOnlyList<ITroop> Troops(IEnumerable<Formation> formations) =>
@@ -52,9 +57,7 @@ internal sealed class MissionBattlefield : IBattlefield
             .ToList();
 
     public BattleReport? ReportToPlayer() =>
-        _mission.MainAgent is { } player
-            ? BattleReport.Of(this, new Viewpoint(player.Position.AsVec2.ToField(), _mission.GetCameraFrame().rotation.s.AsVec2.ToField().Left.DirectionOr(new FieldVector(0, 1))))
-            : null;
+        PlayerViewpoint is { } player ? BattleReport.Of(this, player) : null;
 
     public GroundPoint? FindPointUnderCrosshair() => LookThroughCrosshair().Ground;
 
@@ -162,6 +165,14 @@ internal sealed class MissionBattlefield : IBattlefield
             Command(finished, false, orders => orders.SetOrder(OrderType.HoldFire));
             _holdingFireAfterVolley.ExceptWith(finished);
         }
+
+        foreach (var troop in _troops.Values)
+        {
+            if (troop.Blades.Tick(now))
+            {
+                Command([troop], false, orders => orders.SetOrder(OrderType.FireAtWill));
+            }
+        }
     }
 
     public void Notice(IReadOnlyList<ITroop> troops, OrderType order)
@@ -189,6 +200,12 @@ internal sealed class MissionBattlefield : IBattlefield
 
     public void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target)
     {
+        if (order == OrderKind.Melee)
+        {
+            FightHandToHand(troops, () => Engage(troops, OrderKind.Charge, target));
+            return;
+        }
+
         if (order.IsAboutVolleys())
         {
             FireByCommand(troops, order);
@@ -219,6 +236,12 @@ internal sealed class MissionBattlefield : IBattlefield
 
     public void Issue(IReadOnlyList<ITroop> troops, OrderKind order)
     {
+        if (order == OrderKind.Melee)
+        {
+            FightHandToHand(troops, () => Issue(troops, OrderKind.Charge));
+            return;
+        }
+
         if (order.IsAboutVolleys())
         {
             FireByCommand(troops, order);
@@ -300,6 +323,17 @@ internal sealed class MissionBattlefield : IBattlefield
 
     private void Transfer(ITroop from, Formation to, IReadOnlyCollection<Agent> leaving, IEnumerable<Agent> everyone) =>
         Command([from], false, orders => orders.TransferUnitWithPriorityFunction(to, leaving.Count, false, false, false, false, false, false, false, everyone.Except(leaving).ToList()));
+
+    private void FightHandToHand(IReadOnlyList<ITroop> troops, Action charge)
+    {
+        var shootingAtWill = troops.Cast<FormationTroop>().Where(troop => troop.Blades.IsShootingAtWillOtherwise).ToList();
+        charge();
+        Command(troops, false, orders => orders.SetOrder(OrderType.HoldFire));
+        foreach (var troop in troops.Cast<FormationTroop>())
+        {
+            troop.Blades.Draw(shootingAtWill.Contains(troop));
+        }
+    }
 
     private void FireByCommand(IReadOnlyList<ITroop> troops, OrderKind order)
     {

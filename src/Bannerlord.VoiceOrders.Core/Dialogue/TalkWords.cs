@@ -36,6 +36,9 @@ public static class TalkWords
     public static bool TurnsThePage(string phrase) =>
         Matches(AnyNext, phrase) && SpokenText.Normalize(phrase).Split(' ').Length <= MaxWordsWithPage;
 
+    public static bool NeedsAnswer(string phrase) =>
+        !OnlyTurnsThePage(phrase) && (SpokenText.IsQuestion(phrase) || SpokenText.Normalize(phrase).Split(' ').Length > MaxWordsWithPage);
+
     private static bool Matches(Regex words, string phrase) => !SpokenText.IsQuestion(phrase) && words.IsMatch(SpokenText.Normalize(phrase));
 
     private static Regex OnlyWords(string words) => new($"^(?:(?:{Filler}),? )*(?:{words})(?:,? (?:{words}|{Filler}))*$", RegexOptions.CultureInvariant);

@@ -15,6 +15,8 @@ public interface IBattlefield
 
     FieldVector? PlayerPosition { get; }
 
+    Viewpoint? PlayerViewpoint { get; }
+
     FieldVector KeepInside(FieldVector position);
 
     void Move(IReadOnlyList<ITroop> troops, GroundPoint destination);

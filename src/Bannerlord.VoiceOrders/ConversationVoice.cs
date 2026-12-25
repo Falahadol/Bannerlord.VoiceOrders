@@ -41,6 +41,7 @@ internal sealed class ConversationVoice : IVoice
 
         _answer.Tick();
         _pages.Tick();
+        AnswerWhatWasSaidOnPages(now);
     }
 
     public void Close()
@@ -79,6 +80,25 @@ internal sealed class ConversationVoice : IVoice
             {
                 GameLog.Show("there is nothing to answer now");
             }
+        }
+    }
+
+    private void AnswerWhatWasSaidOnPages(TimeSpan now)
+    {
+        if (!Conversation.IsInProgress)
+        {
+            _pages.Forget();
+        }
+        else if (_lordTalk.CanTalk)
+        {
+            while (_pages.TakeUnanswered() is { } speech)
+            {
+                _lordTalk.Hear(speech, new SpeechTiming(now, now, () => _clock.Elapsed));
+            }
+        }
+        else if (!_answer.IsWaiting && ConversationMenu.Find(() => Conversation.FocusedScreen) is { } menu && _pages.TakeUnanswered() is { } speech)
+        {
+            _answer.Hear(speech, menu);
         }
     }
 

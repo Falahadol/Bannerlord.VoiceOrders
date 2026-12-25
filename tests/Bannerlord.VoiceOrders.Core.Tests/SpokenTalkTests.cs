@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
 using Bannerlord.VoiceOrders.Core.Journal;
+using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
@@ -213,6 +214,21 @@ public sealed class SpokenTalkTests : IDisposable
         _log.Should().ContainSingle().Which.Should().StartWith($"2026-12-25 01:02:03\tlord\theard: {heard}\toutcome: Qwen gave an unreadable answer");
     }
 
+    [Fact]
+    public async Task Phrase_interrupted_by_the_next_one_is_still_known_to_the_lord()
+    {
+        var talk = SpokenTalk.HandsFree(_lord, _models.Interpreter, new Keyword("приказ"), MicrophoneMode.AlwaysOn, _messages.Add, _journal);
+        talk.Tick(TimeSpan.Zero);
+        _models.QwenHangs();
+        Say(talk, "Я слышал про осаду.", 1);
+        await Reach(talk, () => _models.QwenRequests == 1);
+
+        Say(talk, "Кто победил?", 2);
+
+        (await Reach(talk, () => _lord.Menu.LordLine == "Терпимо.", 2)).Should().BeTrue();
+        _models.LastQuestion.Should().Contain("Игрок: Я слышал про осаду.");
+    }
+
     private static string Reply(string text) =>
         new JObject { ["toLord"] = true, ["asks"] = "", ["action"] = 0, ["reply"] = text, ["mood"] = 0 }.ToString();
 
@@ -231,7 +247,7 @@ public sealed class SpokenTalkTests : IDisposable
     private SpokenTalk Start(bool isHandsFree)
     {
         var talk = isHandsFree
-            ? SpokenTalk.HandsFree(_lord, _models.Interpreter, new Keyword("приказ"), _messages.Add, _journal)
+            ? SpokenTalk.HandsFree(_lord, _models.Interpreter, new Keyword("приказ"), MicrophoneMode.Keyword, _messages.Add, _journal)
             : SpokenTalk.WithTalkKey(_lord, _models.Interpreter, _messages.Add, _journal);
         talk.Tick(TimeSpan.Zero);
         return talk;

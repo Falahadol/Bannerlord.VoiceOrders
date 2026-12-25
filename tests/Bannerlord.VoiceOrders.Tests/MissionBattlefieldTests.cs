@@ -53,7 +53,7 @@ public sealed class MissionBattlefieldTests
     [Fact]
     public void No_order_is_left_without_a_test() =>
         Orders.Select(row => (OrderKind)row[0]).Concat(MissionSiegeTests.Orders.Select(row => (OrderKind)row[0])).Should().BeEquivalentTo(
-            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Except([OrderKind.Circle, OrderKind.Protect, OrderKind.Surround, OrderKind.TakeAim, OrderKind.Volley, OrderKind.FireInVolleys, OrderKind.Skirmish, OrderKind.Split, OrderKind.Unite, OrderKind.ArrangementArc, OrderKind.ArrangementWideArc, OrderKind.ArrangementConvexArc]),
+            Enum.GetValues(typeof(OrderKind)).Cast<OrderKind>().Except([OrderKind.Circle, OrderKind.Protect, OrderKind.Surround, OrderKind.TakeAim, OrderKind.Volley, OrderKind.FireInVolleys, OrderKind.Skirmish, OrderKind.Melee, OrderKind.Split, OrderKind.Unite, OrderKind.ArrangementArc, OrderKind.ArrangementWideArc, OrderKind.ArrangementConvexArc]),
             "a new order has to be described in the table above or in the tests of the siege, unless it consists of the others");
 
     [Theory]
@@ -89,6 +89,50 @@ public sealed class MissionBattlefieldTests
         received.Formations.Should().Equal(_battle.Cavalry);
         _battle.RejectedByGame.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(null, "SetOrder(Charge)")]
+    [InlineData(EnemyInfantry, "SetOrderWithFormation(Charge)")]
+    public void Hand_to_hand_fight_is_a_charge_without_shooting(string? enemy, string charge)
+    {
+        Start(OrderKind.Melee, enemy);
+
+        Received.Select(received => received.ToString()).Should().Equal(charge, "SetOrder(HoldFire)");
+        Received.Should().OnlyContain(received => received.Formations.Single() == _battle.Cavalry);
+        _battle.RejectedByGame.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Archers_shoot_again_as_soon_as_the_hand_to_hand_fight_is_over()
+    {
+        Start(OrderKind.Melee);
+        FightHandToHand(MovementOrder.MovementOrderEnum.Charge);
+        _battle.Field.Tick(1);
+        Received.Should().HaveCount(2, "the fight goes on");
+
+        FightHandToHand(MovementOrder.MovementOrderEnum.Move);
+        _battle.Field.Tick(2);
+        _battle.Field.Tick(3);
+
+        Received.Skip(2).Should().ContainSingle().Which.ToString().Should().Be("SetOrder(FireAtWill)");
+    }
+
+    [Fact]
+    public void Archers_told_to_hold_fire_before_the_fight_hold_it_afterwards()
+    {
+        FightHandToHand(MovementOrder.MovementOrderEnum.Stop);
+        Start(OrderKind.Melee);
+        FightHandToHand(MovementOrder.MovementOrderEnum.Move);
+
+        _battle.Field.Tick(1);
+
+        Received.Should().HaveCount(2);
+    }
+
+    private void FightHandToHand(MovementOrder.MovementOrderEnum movement) =>
+        _battle.Cavalry
+            .With("FiringOrder", FiringOrder.FiringOrderHoldYourFire)
+            .With("_movementOrder", ((object)default(MovementOrder)).With("OrderEnum", movement));
 
     [Fact]
     public void The_game_itself_checks_that_the_method_takes_the_order()

@@ -20,9 +20,12 @@ internal sealed class FormationTroop : ITroop
     {
         Formation = formation;
         Fire = new TroopFire(new FormationShooters(formation));
+        Blades = new FormationBlades(formation);
     }
 
     public TroopFire Fire { get; }
+
+    public FormationBlades Blades { get; }
 
     public bool IsFacingFixed => _wasFacingFixedBeforeCharge ?? Formation.FacingOrder.OrderType == OrderType.LookAtDirection;
 
@@ -31,6 +34,11 @@ internal sealed class FormationTroop : ITroop
         if (order is OrderType.Charge or OrderType.ChargeWithTarget)
         {
             _wasFacingFixedBeforeCharge = IsFacingFixed;
+            Blades.Sheathe();
+        }
+        else if (order is OrderType.HoldFire)
+        {
+            Blades.KeepHoldingFire();
         }
         else if (order is OrderType.LookAtDirection or OrderType.LookAtEnemy or OrderType.Move or OrderType.MoveToLineSegment or OrderType.MoveToLineSegmentWithHorizontalLayout)
         {

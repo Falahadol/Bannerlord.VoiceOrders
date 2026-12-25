@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
@@ -55,7 +56,7 @@ internal sealed class HandsFreeVoice : IVoice
         _lordTalk.Tick(now);
         if (_lordTalk.CanTalk)
         {
-            TellTheLord(phrases);
+            TellTheLord(TakeSaidOnPages(now).Concat(phrases));
             _menu = null;
             phrases = Array.Empty<SpokenPhrase>();
         }
@@ -64,7 +65,7 @@ internal sealed class HandsFreeVoice : IVoice
             _menu = ConversationMenu.Find(() => Conversation.FocusedScreen);
         }
 
-        _answers.Tick(_menu, now, phrases);
+        _answers.Tick(_menu, now, _menu is null ? phrases : TakeSaidOnPages(now).Concat(phrases).ToList());
     }
 
     public void Close()
@@ -83,8 +84,21 @@ internal sealed class HandsFreeVoice : IVoice
         }
     }
 
+    private IEnumerable<SpokenPhrase> TakeSaidOnPages(TimeSpan now)
+    {
+        while (_pages.TakeUnanswered() is { } speech)
+        {
+            yield return new SpokenPhrase(speech, now, now, speech.Duration);
+        }
+    }
+
     private void TurnPages(IEnumerable<SpokenPhrase> phrases, TimeSpan now)
     {
+        if (!Conversation.IsInProgress)
+        {
+            _pages.Forget();
+        }
+
         _pages.Tick();
         if (_page is not { IsOpen: true })
         {
@@ -96,10 +110,7 @@ internal sealed class HandsFreeVoice : IVoice
         {
             foreach (var phrase in phrases)
             {
-                if (phrase.StartedAt >= _pageShownAt)
-                {
-                    _pages.Hear(phrase.Speech, SpeechTiming.Of(phrase, () => _microphone.Now), page, phrase.MayBeEcho);
-                }
+                _pages.Hear(phrase.Speech, SpeechTiming.Of(phrase, () => _microphone.Now), phrase.StartedAt >= _pageShownAt ? page : null, phrase.MayBeEcho);
             }
         }
     }

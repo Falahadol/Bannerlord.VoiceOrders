@@ -16,8 +16,11 @@ public static class OrderKindTraits
             or OrderKind.Protect
             or OrderKind.Surround
             or OrderKind.Skirmish
+            or OrderKind.Melee
             or OrderKind.Split
         || order.ConcernsSiege();
+
+    public static bool IsCharge(this OrderKind order) => order is OrderKind.Charge or OrderKind.Melee;
 
     public static bool IsArc(this OrderKind order) => order is OrderKind.ArrangementArc or OrderKind.ArrangementWideArc or OrderKind.ArrangementConvexArc;
 

@@ -121,7 +121,7 @@ internal static class SpokenTactics
     {
         foreach (var (way, attack) in steps.Zip(steps.Skip(1), (way, attack) => (way, attack)))
         {
-            if (way is { Order: OrderKind.MoveTo, Approach: Approach.Left or Approach.Right or Approach.Rear, Target: { Side: TargetSide.Enemy, Formation: not FormationKind.All } enemy } && attack is { Order: OrderKind.Charge, Target: null })
+            if (way is { Order: OrderKind.MoveTo, Approach: Approach.Left or Approach.Right or Approach.Rear, Target: { Side: TargetSide.Enemy, Formation: not FormationKind.All } enemy } && attack is { Order: OrderKind.Charge or OrderKind.Melee, Target: null })
             {
                 attack.GoAgainst(enemy.Formation);
             }

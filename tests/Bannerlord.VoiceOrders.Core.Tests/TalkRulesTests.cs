@@ -105,8 +105,9 @@ public sealed class TalkRulesTests
     }
 
     [Theory]
-    [InlineData(3, 4, true)]
-    [InlineData(5.2, 6, true)]
+    [InlineData(1.5, 4, true)]
+    [InlineData(3, 4, false)]
+    [InlineData(0.5, 1.2, true)]
     [InlineData(5.5, 6, false)]
     [InlineData(0, 0.9, false)]
     public void Speech_during_the_line_of_the_character_may_be_an_echo(double startedAt, double endedAt, bool expected)

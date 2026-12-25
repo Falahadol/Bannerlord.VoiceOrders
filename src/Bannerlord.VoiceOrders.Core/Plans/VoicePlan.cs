@@ -188,6 +188,8 @@ public sealed class PlanStep
         Object = siegeObject;
     }
 
+    internal void DestroyInstead() => Order = OrderKind.Destroy;
+
     internal void GoAgainst(FormationKind enemy) => Target = PlanTarget.OfEnemy(enemy);
 
     internal void WaitForArrivalOf(FormationKind formation) => WaitFor = WaitCondition.ArrivalOf(formation);

@@ -53,6 +53,11 @@ internal static class ShortAnswer
             return null;
         }
 
+        if (target.ToString() == nameof(TargetSide.Player))
+        {
+            return new JObject { ["side"] = nameof(TargetSide.Player), ["formation"] = nameof(FormationKind.All) };
+        }
+
         var words = target.ToString().Split(' ');
         return words.Length == 2
             ? new JObject { ["side"] = words[0], ["formation"] = words[1] }

@@ -35,6 +35,7 @@ public sealed class ShortAnswerTests
     [InlineData("""{"wait":null,"do":"Man","obj":"Catapult","side":"Left","every":true}""", "Man (every Left Catapult)")]
     [InlineData("""{"wait":null,"do":"FallBack","m":3}""", "FallBack (3 m)")]
     [InlineData("""{"wait":{"Attacked":"Ranged","by":"Cavalry"},"do":"Protect","at":"Own Ranged","side":"Left","from":"Cavalry"}""", "Protect (Own Ranged, from Cavalry, Left, when Cavalry attacks Ranged)")]
+    [InlineData("""{"do":"MoveTo","at":"Player","side":"Right"}""", "MoveTo (Player, Right)")]
     [InlineData("""{"wait":{"PlayerStopped":true},"do":"Circle","at":"Enemy Infantry"}""", "Circle (Enemy Infantry, when the player stops)")]
     [InlineData("""{"wait":{"NoArrows":"Ranged"},"do":"Surround","at":"Enemy All"}""", "Surround (Enemy All, when Ranged is out of arrows)")]
     public void Every_field_has_its_place(string step, string expected)
@@ -85,6 +86,15 @@ public sealed class ShortAnswerTests
     [InlineData("""[{"to":"","who":[],"do":[{"do":"Charge"}""")]
     public void Broken_answer_is_refused(string answer) =>
         FluentActions.Invoking(() => VoicePlan.Parse(answer)).Should().Throw<JsonException>("other failures are not reported as an unreadable answer");
+
+    [Theory]
+    [InlineData("Пехота, стена щитов и на ворота", "Destroy (Gate)")]
+    [InlineData("Пехота, стена щитов и на внутренние ворота!", "Destroy (Gate)")]
+    [InlineData("Пехота, стена щитов и к воротам", "Guard (Gate)")]
+    [InlineData("Пехота, стена щитов, прикройте вход на ворота", "Guard (Gate)")]
+    public void Troops_sent_onto_the_gates_break_them(string phrase, string expected) =>
+        Read("""[{"to":"пехота","who":["Infantry"],"do":[{"do":"ArrangementCloseOrder"},{"do":"Guard","obj":"Gate"}]}]""", phrase)
+            .Describe().Should().Be($"Infantry: ArrangementCloseOrder > {expected}");
 
     private static VoicePlan Read(string answer, string phrase) => QwenClient.ReadPlan(answer, phrase, null);
 }
