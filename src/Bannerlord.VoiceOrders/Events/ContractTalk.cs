@@ -18,16 +18,12 @@ internal sealed class ContractTalk
     public const string PreyState = "vo_prey_answer";
     public const string RansomState = "vo_prey_ransom_answer";
 
-    private const string MainState = "hero_main_options";
-    private const string End = "close_window";
-    private const int Priority = 110;
     private const float OverwhelmingStrength = 1.3f;
     private const int FriendlyEnough = 10;
     private const int LeastRansom = 500;
 
     private readonly HuntCampaign _campaign;
     private readonly CampaignEventWorld _world;
-    private string _reply = "";
 
     public ContractTalk(HuntCampaign campaign, CampaignEventWorld world)
     {
@@ -35,7 +31,7 @@ internal sealed class ContractTalk
         _world = world;
     }
 
-    private static Hero? Partner => Hero.OneToOneConversationHero;
+    private static Hero? Partner => EventLines.Partner;
 
     private PlayerHunt Hunt => _campaign.Hunt;
 
@@ -49,90 +45,79 @@ internal sealed class ContractTalk
 
     private static bool IsPrisonerOfPlayer => Partner is { IsPrisoner: true } prisoner && prisoner.PartyBelongedToAsPrisoner == PartyBase.MainParty;
 
-    private bool CanFight =>
-        PlayerEncounter.Current is not null
-        && PlayerEncounter.EncounteredParty is { } party
-        && party.LeaderHero == Partner
-        && _campaign.IsPersonalEnemy(party)
-        && party.MapEvent is null
-        && Partner!.MapFaction != Hero.MainHero.MapFaction
-        && !Partner.MapFaction.NotAttackableByPlayerUntilTime.IsFuture
-        && Hero.MainHero.CurrentSettlement is null
-        && MobileParty.MainParty.Army is null;
-
-    public void AddTo(CampaignGameStarter starter)
+    public void AddTo(EventLines lines)
     {
-        AddOffer(starter);
-        AddReport(starter);
-        AddPrey(starter);
+        AddOffer(lines);
+        AddReport(lines);
+        AddPrey(lines);
     }
 
-    private void AddOffer(CampaignGameStarter starter)
+    private void AddOffer(EventLines lines)
     {
-        Say(starter, "vo_hunt_ask", MainState, OfferState, "Говорят, тебе нужны крепкие люди. Есть работа?", () => Partner is { } lord && _campaign.FindOffer(lord) is not null, DescribeOffer);
-        Say(starter, "vo_hunt_take", OfferState, MainState, "По рукам, берусь.", null, Take);
-        Say(starter, "vo_hunt_more", OfferState, OfferState, "Этого мало. Накинь ещё.", () => Offer().CanHaggle, Haggle);
-        Say(starter, "vo_hunt_advance", OfferState, OfferState, "Часть денег вперёд.", () => !Offer().HasAdvance, AskAdvance);
-        Say(starter, "vo_hunt_no", OfferState, MainState, "Нет, это дело не по мне.", null, () => "Дело твоё. Тогда этого разговора не было.");
+        lines.Say("vo_hunt_ask", EventLines.MainState, OfferState, "Говорят, тебе нужны крепкие люди. Есть работа?", () => Partner is { } lord && _campaign.FindOffer(lord) is not null, DescribeOffer);
+        lines.Say("vo_hunt_take", OfferState, EventLines.MainState, "По рукам, берусь.", null, Take);
+        lines.Say("vo_hunt_more", OfferState, OfferState, "Этого мало. Накинь ещё.", () => Offer().CanHaggle, Haggle);
+        lines.Say("vo_hunt_advance", OfferState, OfferState, "Часть денег вперёд.", () => !Offer().HasAdvance, AskAdvance);
+        lines.Say("vo_hunt_no", OfferState, EventLines.MainState, "Нет, это дело не по мне.", null, () => "Дело твоё. Тогда этого разговора не было.");
     }
 
-    private void AddReport(CampaignGameStarter starter)
+    private void AddReport(EventLines lines)
     {
-        Say(starter, "vo_hunt_deliver", MainState, MainState, "Вот пленник, как договаривались. Плати.", () => IsReport(ContractState.Captured) && IsTargetWithPlayer(), Deliver);
-        Say(starter, "vo_hunt_beaten", MainState, MainState, "Отряд твоего врага разбит, вот его перстень. Где плата?", () => IsReport(ContractState.Beaten), () => TakeHalf("Привезти пленника было бы лучше. Но о бое я слышу не только от тебя. Держи половину"));
-        Say(starter, "vo_hunt_escaped", MainState, MainState, "Пленник сбежал по дороге. Заплати половину, и разойдёмся.", () => IsReport(ContractState.Escaped), () => TakeHalf("Почти довезти и упустить... Держи половину, и забудем"));
-        Say(starter, "vo_hunt_again", MainState, MainState, "Пленник сбежал, но дай мне время. Поймаю снова.", () => IsReport(ContractState.Escaped), () =>
+        lines.Say("vo_hunt_deliver", EventLines.MainState, EventLines.MainState, "Вот пленник, как договаривались. Плати.", () => IsReport(ContractState.Captured) && IsTargetWithPlayer(), Deliver);
+        lines.Say("vo_hunt_beaten", EventLines.MainState, EventLines.MainState, "Отряд твоего врага разбит, вот его перстень. Где плата?", () => IsReport(ContractState.Beaten), () => TakeHalf("Привезти пленника было бы лучше. Но о бое я слышу не только от тебя. Держи половину"));
+        lines.Say("vo_hunt_escaped", EventLines.MainState, EventLines.MainState, "Пленник сбежал по дороге. Заплати половину, и разойдёмся.", () => IsReport(ContractState.Escaped), () => TakeHalf("Почти довезти и упустить... Держи половину, и забудем"));
+        lines.Say("vo_hunt_again", EventLines.MainState, EventLines.MainState, "Пленник сбежал, но дай мне время. Поймаю снова.", () => IsReport(ContractState.Escaped), () =>
         {
             Hunt.Resume();
             return "Хорошо. Срок прежний, и цель теперь осторожнее.";
         });
-        Say(starter, "vo_hunt_dead", MainState, MainState, "Живым не вышло: твой враг погиб в бою.", () => IsReport(ContractState.Dead), () => TakeHalf("Мне нужен был пленник, а не покойник! Ладно, дело сделано. Держи половину"));
-        Say(starter, "vo_hunt_fake", MainState, MainState, "Твой враг мёртв, вот его перстень.", () => IsReport(ContractState.FakeDeath), () => TakeHalf("Перстень я узнаю. Что ж, туда и дорога. Держи половину: просьба была о пленнике"));
-        Say(starter, "vo_hunt_peace", MainState, MainState, "Твой враг согласен заплатить за обиду и помириться.", () => IsReport(ContractState.Reconciled), () =>
+        lines.Say("vo_hunt_dead", EventLines.MainState, EventLines.MainState, "Живым не вышло: твой враг погиб в бою.", () => IsReport(ContractState.Dead), () => TakeHalf("Мне нужен был пленник, а не покойник! Ладно, дело сделано. Держи половину"));
+        lines.Say("vo_hunt_fake", EventLines.MainState, EventLines.MainState, "Твой враг мёртв, вот его перстень.", () => IsReport(ContractState.FakeDeath), () => TakeHalf("Перстень я узнаю. Что ж, туда и дорога. Держи половину: просьба была о пленнике"));
+        lines.Say("vo_hunt_peace", EventLines.MainState, EventLines.MainState, "Твой враг согласен заплатить за обиду и помириться.", () => IsReport(ContractState.Reconciled), () =>
         {
             var paid = Hunt.ReportPeace();
             return $"Этого я не ожидаю... Пусть будет мир. {DescribePayment(paid)}";
         });
-        Say(starter, "vo_hunt_where", MainState, MainState, "Где искать твоего врага?", () => Partner is { } lord && Hunt.IsCustomer(lord.StringId) && !Contract.IsWorkDone, DescribePlace);
-        Say(starter, "vo_hunt_cancel", MainState, MainState, "Я отказываюсь от твоего заказа.", () => Partner is { } lord && Hunt.IsCustomer(lord.StringId) && Contract.State != ContractState.Captured, () =>
+        lines.Say("vo_hunt_where", EventLines.MainState, EventLines.MainState, "Где искать твоего врага?", () => Partner is { } lord && Hunt.IsCustomer(lord.StringId) && !Contract.IsWorkDone, DescribePlace);
+        lines.Say("vo_hunt_cancel", EventLines.MainState, EventLines.MainState, "Я отказываюсь от твоего заказа.", () => Partner is { } lord && Hunt.IsCustomer(lord.StringId) && Contract.State != ContractState.Captured, () =>
         {
             Hunt.Refuse();
             return "Значит, слово твоё недорого стоит. Найду другого.";
         });
     }
 
-    private void AddPrey(CampaignGameStarter starter)
+    private void AddPrey(EventLines lines)
     {
-        Say(starter, "vo_prey_start", MainState, PreyState, "За тебя заплатили. Поговорим.", () => IsPrey() && !Partner!.IsPrisoner && !Contract.IsWorkDone, () => Contract.IsCustomerNamed ? $"{Customer} всё не уймётся. Ну, говори." : "Вот как? И кто же? Впрочем, говори, чего хочешь.");
-        Say(starter, "vo_prey_fight", PreyState, End, "Довольно слов. Защищайся!", () => CanFight, () => "Что ж, попробуй меня взять!");
-        Say(starter, "vo_prey_name", PreyState, PreyState, "Скажу, кто заплатил за тебя.", () => !Contract.IsCustomerNamed, () =>
+        lines.Say("vo_prey_start", EventLines.MainState, PreyState, "За тебя заплатили. Поговорим.", () => IsPrey() && !Partner!.IsPrisoner && !Contract.IsWorkDone, () => Contract.IsCustomerNamed ? $"{Customer} всё не уймётся. Ну, говори." : "Вот как? И кто же? Впрочем, говори, чего хочешь.");
+        lines.Say("vo_prey_fight", PreyState, EventLines.End, "Довольно слов. Защищайся!", () => _campaign.CanAttack(Partner!), () => "Что ж, попробуй меня взять!");
+        lines.Say("vo_prey_name", PreyState, PreyState, "Скажу, кто заплатил за тебя.", () => !Contract.IsCustomerNamed, () =>
         {
             Hunt.NameCustomer();
             return $"{Customer}! Это имя я не забуду. А ты что решишь?";
         });
-        Say(starter, "vo_prey_warn", PreyState, MainState, "Я тебя не трону. Уезжай и берегись.", null, () =>
+        lines.Say("vo_prey_warn", PreyState, EventLines.MainState, "Я тебя не трону. Уезжай и берегись.", null, () =>
         {
             var customer = Customer;
             Hunt.Warn();
             return $"{customer}, значит. Я запомню и это имя, и твоё. Твоё добром.";
         });
-        Say(starter, "vo_prey_sell", PreyState, RansomState, "Сколько дашь, чтобы я тебя не видел?", () => Hunt.PriceOfFreedom() >= LeastRansom, OfferRansom);
-        Say(starter, "vo_prey_fake", PreyState, MainState, "Дай перстень, и я скажу, что ты в могиле.", () => IsAgreeingToDie(), () =>
+        lines.Say("vo_prey_sell", PreyState, RansomState, "Сколько дашь, чтобы я тебя не видел?", () => Hunt.PriceOfFreedom() >= LeastRansom, OfferRansom);
+        lines.Say("vo_prey_fake", PreyState, EventLines.MainState, "Дай перстень, и я скажу, что ты в могиле.", () => IsAgreeingToDie(), () =>
         {
             Hunt.AgreeOnFakeDeath();
             return "Смешно. Держи перстень. Дней десять посижу тихо, пусть порадуются.";
         });
-        Say(starter, "vo_prey_fake_no", PreyState, PreyState, "Дай перстень, и я скажу, что ты в могиле.", () => !IsAgreeingToDie(), () => "Прятаться под чужим именем? Нет. Придумай другое.");
-        Say(starter, "vo_prey_peace", PreyState, MainState, "Заплати за обиду, и я вас помирю.", () => IsAgreeingToPeace(), () =>
+        lines.Say("vo_prey_fake_no", PreyState, PreyState, "Дай перстень, и я скажу, что ты в могиле.", () => !IsAgreeingToDie(), () => "Прятаться под чужим именем? Нет. Придумай другое.");
+        lines.Say("vo_prey_peace", PreyState, EventLines.MainState, "Заплати за обиду, и я вас помирю.", () => IsAgreeingToPeace(), () =>
         {
             Hunt.Reconcile();
-            return $"{ByPartner("Устал", "Устала")} я от этой вражды. Скажи, пусть {Customer} назовёт цену. Я заплачу.";
+            return $"{EventLines.ByPartner("Устал", "Устала")} я от этой вражды. Скажи, пусть {Customer} назовёт цену. Я заплачу.";
         });
-        Say(starter, "vo_prey_peace_no", PreyState, PreyState, "Заплати за обиду, и я вас помирю.", () => !IsAgreeingToPeace(), () => "Платить? Мне извиняться не за что. Дальше что?");
-        Say(starter, "vo_prey_later", PreyState, MainState, "Не сейчас. Езжай пока.", null, () => "Тогда до встречи. Теперь я буду оглядываться.");
-        Say(starter, "vo_prey_freedom", MainState, RansomState, "Сколько дашь за свободу?", () => IsPrey() && IsPrisonerOfPlayer && Contract.State == ContractState.Captured && Hunt.PriceOfFreedom() >= LeastRansom, OfferRansom);
-        Say(starter, "vo_prey_sell_yes", RansomState, End, "Давай деньги, и ты на свободе.", null, SellOut);
-        Say(starter, "vo_prey_sell_no", RansomState, MainState, "Нет, уговор дороже.", null, () => $"Жаль. Я бы на твоём месте {ByPartner("думал", "думала")} дольше.");
+        lines.Say("vo_prey_peace_no", PreyState, PreyState, "Заплати за обиду, и я вас помирю.", () => !IsAgreeingToPeace(), () => "Платить? Мне извиняться не за что. Дальше что?");
+        lines.Say("vo_prey_later", PreyState, EventLines.MainState, "Не сейчас. Езжай пока.", null, () => "Тогда до встречи. Теперь я буду оглядываться.");
+        lines.Say("vo_prey_freedom", EventLines.MainState, RansomState, "Сколько дашь за свободу?", () => IsPrey() && IsPrisonerOfPlayer && Contract.State == ContractState.Captured && Hunt.PriceOfFreedom() >= LeastRansom, OfferRansom);
+        lines.Say("vo_prey_sell_yes", RansomState, EventLines.End, "Давай деньги, и ты на свободе.", null, SellOut);
+        lines.Say("vo_prey_sell_no", RansomState, EventLines.MainState, "Нет, уговор дороже.", null, () => $"Жаль. Я бы на твоём месте {EventLines.ByPartner("думал", "думала")} дольше.");
     }
 
     private Offer Offer() => _campaign.FindOffer(Partner!)!;
@@ -194,7 +179,7 @@ internal sealed class ContractTalk
 
     private string TakeHalf(string words) => $"{words}. {DescribePayment(Hunt.TakeHalf())}";
 
-    private static string DescribePayment(int paid) => paid > 0 ? $"Вот {paid} динаров." : $"Больше я тебе не {ByPartner("должен", "должна")}: задаток был твой.";
+    private static string DescribePayment(int paid) => paid > 0 ? $"Вот {paid} динаров." : $"Больше я тебе не {EventLines.ByPartner("должен", "должна")}: задаток был твой.";
 
     private string OfferRansom() => $"{Hunt.PriceOfFreedom()} динаров, и мы друг друга не видели.";
 
@@ -207,15 +192,13 @@ internal sealed class ContractTalk
         {
             Campaign.Current.ConversationManager.ConversationEndOneShot += () => EndCaptivityAction.ApplyByReleasedByChoice(target, Hero.MainHero);
         }
-        else if (PlayerEncounter.Current is not null)
+        else
         {
-            PlayerEncounter.LeaveEncounter = true;
+            EventLines.Leave();
         }
 
         return "Держи. Но если вернёшься, разговора уже не будет.";
     }
-
-    private static string ByPartner(string male, string female) => Partner!.IsFemale ? female : male;
 
     private bool IsReport(ContractState state) => Partner is { } lord && Hunt.IsCustomer(lord.StringId) && Contract.State == state;
 
@@ -229,17 +212,4 @@ internal sealed class ContractTalk
 
     private bool IsAgreeingToPeace() =>
         Partner!.GetRelationWithPlayer() >= FriendlyEnough || Partner.GetTraitLevel(DefaultTraits.Mercy) + Partner.GetTraitLevel(DefaultTraits.Honor) > 0;
-
-    private void Say(CampaignGameStarter starter, string id, string from, string to, string text, Func<bool>? isPossible, Func<string> answer)
-    {
-        var between = $"{id}_reply";
-        starter.AddPlayerLine(id, from, between, $"{{=!}}{text}", isPossible is null ? null : () => isPossible(), () => _reply = answer(), Priority);
-        starter.AddDialogLine(between, between, to, "{=!}{VO_REPLY}", ShowReply, null);
-    }
-
-    private bool ShowReply()
-    {
-        MBTextManager.SetTextVariable("VO_REPLY", _reply);
-        return true;
-    }
 }

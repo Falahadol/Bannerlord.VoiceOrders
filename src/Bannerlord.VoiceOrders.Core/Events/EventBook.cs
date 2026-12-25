@@ -14,6 +14,14 @@ public sealed class EventBook
 
     public MapMark? Mark { get; internal set; }
 
+    public Bounty? Bounty { get; internal set; }
+
+    public double? LastBountyEnd { get; internal set; }
+
+    public double? PlayerBeatenOn { get; internal set; }
+
+    public List<string> Leaving { get; } = new();
+
     public Dictionary<string, double> Customers { get; } = new();
 
     public List<Offer> Offers { get; } = new();
@@ -28,6 +36,10 @@ public sealed class EventBook
         Contract = Contract,
         LastContractDay = LastContractDay,
         Mark = Mark,
+        Bounty = Bounty,
+        LastBountyEnd = LastBountyEnd,
+        PlayerBeatenOn = PlayerBeatenOn,
+        Leaving = Leaving,
         Customers = Customers,
         Offers = Offers,
         Secrets = Secrets,
@@ -37,12 +49,22 @@ public sealed class EventBook
     public static EventBook Read(string text)
     {
         var page = JsonConvert.DeserializeObject<Page>(text) ?? throw new JsonSerializationException("The book of events is empty.");
-        var book = new EventBook { Grudges = new GrudgeBook(page.Grudges), Contract = page.Contract, LastContractDay = page.LastContractDay, Mark = page.Mark };
+        var book = new EventBook
+        {
+            Grudges = new GrudgeBook(page.Grudges),
+            Contract = page.Contract,
+            LastContractDay = page.LastContractDay,
+            Mark = page.Mark,
+            Bounty = page.Bounty,
+            LastBountyEnd = page.LastBountyEnd,
+            PlayerBeatenOn = page.PlayerBeatenOn
+        };
         foreach (var customer in page.Customers)
         {
             book.Customers.Add(customer.Key, customer.Value);
         }
 
+        book.Leaving.AddRange(page.Leaving);
         book.Offers.AddRange(page.Offers);
         book.Secrets.AddRange(page.Secrets);
         book.Captives.AddRange(page.Captives);
@@ -62,6 +84,18 @@ public sealed class EventBook
 
         [JsonProperty("mark")]
         public MapMark? Mark { get; set; }
+
+        [JsonProperty("bounty")]
+        public Bounty? Bounty { get; set; }
+
+        [JsonProperty("lastBountyEnd")]
+        public double? LastBountyEnd { get; set; }
+
+        [JsonProperty("playerBeatenOn")]
+        public double? PlayerBeatenOn { get; set; }
+
+        [JsonProperty("leaving")]
+        public List<string> Leaving { get; set; } = new();
 
         [JsonProperty("customers")]
         public Dictionary<string, double> Customers { get; set; } = new();

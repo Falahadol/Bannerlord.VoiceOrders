@@ -1,9 +1,13 @@
 using System.Collections.Generic;
+using Bannerlord.VoiceOrders.Core.Dialogue;
 
 namespace Bannerlord.VoiceOrders.Core.Events;
 
 public static class ContractHints
 {
+    private const string Rumour = "vo_rumour_ask";
+    private const string Accusation = "vo_feud_start";
+
     private static readonly Dictionary<string, string> Hints = new()
     {
         ["vo_hunt_ask"] = "игрок ищет работу или предлагает помочь против твоего врага",
@@ -28,8 +32,26 @@ public static class ContractHints
         ["vo_prey_later"] = "игрок откладывает разговор, но охоту не бросает",
         ["vo_prey_freedom"] = "игрок отпустит тебя за деньги: откупись",
         ["vo_prey_sell_yes"] = "игрок берёт деньги",
-        ["vo_prey_sell_no"] = "игрок отказывается от денег"
+        ["vo_prey_sell_no"] = "игрок отказывается от денег",
+        ["vo_captain_buy"] = "игрок предлагает тебе деньги, чтобы ты уехал, или спрашивает, сколько ты хочешь",
+        ["vo_captain_poor"] = "игрок предлагает тебе деньги, чтобы ты уехал, или спрашивает, сколько ты хочешь",
+        ["vo_captain_persuade"] = "игрок убеждает тебя, что он прав, и уговаривает уехать без денег",
+        ["vo_captain_fight"] = "игрок отказывается ехать и принимает бой",
+        ["vo_beaten_spare"] = "игрок отпускает тебя живым",
+        ["vo_beaten_dead"] = "игрок просит сказать заказчику, что он мёртв",
+        ["vo_beaten_kill"] = "игрок убивает тебя",
+        ["vo_audience_pay"] = "игрок платит за обиду",
+        ["vo_audience_sorry"] = "игрок просит прощения",
+        ["vo_audience_endure"] = "игрок грубит, не платит и не извиняется",
+        [Rumour] = "игрок спрашивает, кто назначил за него награду, кто послал за ним охотников",
+        [Accusation] = "игрок обвиняет тебя: это ты его заказал, ты послал за ним охотников",
+        ["vo_feud_fight"] = "игрок нападает на тебя",
+        ["vo_feud_pay"] = "игрок платит за обиду",
+        ["vo_feud_sorry"] = "игрок просит прощения",
+        ["vo_feud_later"] = "игрок откладывает разговор"
     };
+
+    public static bool IsAboutOwnBounty(TalkOption option) => option.Id is Rumour or Accusation;
 
     public static string? For(string option) => Hints.TryGetValue(option, out var hint) ? hint : null;
 }

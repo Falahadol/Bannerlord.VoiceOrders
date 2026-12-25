@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bannerlord.VoiceOrders.Core.Events;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
 
@@ -125,6 +126,7 @@ public sealed class LordConversation
         return visible.FirstOrDefault(option => words.Length > 0 && SpokenText.Normalize(option.Answer.Text) == words)
             ?? ReadAloud.Find(visible, phrase)
             ?? (TalkWords.AsksForDiscussion(phrase) ? visible.FirstOrDefault(option => option.Id == DiscussionDoor.PeacefulDoor && option.Answer.IsAvailable) : null)
+            ?? (TalkWords.AsksAboutOwnBounty(phrase) ? visible.FirstOrDefault(ContractHints.IsAboutOwnBounty) : null)
             ?? (TalkWords.IsThanks(phrase) || TalkWords.IsReturn(phrase) ? TalkExits.FindWayBack(visible) : null);
     }
 

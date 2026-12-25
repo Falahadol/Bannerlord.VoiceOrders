@@ -370,6 +370,12 @@ public sealed class PlayerHunt
 
     private void Reveal(Secret secret)
     {
+        if (secret.Kind == SecretKind.PlayerDeath)
+        {
+            RevealThatPlayerIsAlive(secret.Customer);
+            return;
+        }
+
         var target = _world.NameOf(secret.Target);
         var what = secret.Kind switch
         {
@@ -381,6 +387,24 @@ public sealed class PlayerHunt
         _world.Remember(secret.Customer, what);
         _book.Grudges.Add(new Grudge(secret.Customer, Player, GrudgeCause.Betrayal, target, 1, _world.Today));
         _world.Tell($"{_world.NameOf(secret.Customer)} узнаёт правду о вашем уговоре. Цель была: {target}.");
+    }
+
+    public bool IsDeceivedByPlayer(string customer) => _book.Secrets.Any(secret => secret.Kind == SecretKind.PlayerDeath && secret.Customer == customer);
+
+    public void OnMetAlive(string customer)
+    {
+        if (_book.Secrets.RemoveAll(secret => secret.Kind == SecretKind.PlayerDeath && secret.Customer == customer) > 0)
+        {
+            RevealThatPlayerIsAlive(customer);
+        }
+    }
+
+    private void RevealThatPlayerIsAlive(string customer)
+    {
+        _world.ChangeRelation(customer, -5);
+        _world.Remember(customer, "игрок жив: тебя обманули, а ты заплатил за его смерть");
+        _book.Grudges.Add(new Grudge(customer, Player, GrudgeCause.Betrayal, "", 1, _world.Today));
+        _world.Tell($"{_world.NameOf(customer)} узнаёт, что вы живы. Над этой историей смеются во всех тавернах.");
     }
 
     private string DescribeHalf(Contract contract)

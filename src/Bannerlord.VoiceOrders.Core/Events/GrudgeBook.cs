@@ -37,6 +37,15 @@ public sealed class GrudgeBook
             .Select(same => same.Key)
             .FirstOrDefault(isPossible);
 
+    public IReadOnlyList<string> FindHaters(string offender, double today) =>
+        _grudges
+            .Where(grudge => grudge.Offender == offender && grudge.IsAliveOn(today))
+            .GroupBy(grudge => grudge.Holder)
+            .Where(IsUnbearable)
+            .OrderByDescending(same => same.Sum(grudge => grudge.Strength))
+            .Select(same => same.Key)
+            .ToList();
+
     public void Settle(string holder, string offender) => _grudges.RemoveAll(grudge => grudge.IsBetween(holder, offender));
 
     public void Forget(string person) => _grudges.RemoveAll(grudge => grudge.Concerns(person));

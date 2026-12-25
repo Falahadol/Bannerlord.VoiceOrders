@@ -7,7 +7,8 @@ public enum SecretKind
 {
     Warned,
     SoldOut,
-    FakeDeath
+    FakeDeath,
+    PlayerDeath
 }
 
 [JsonObject(MemberSerialization.OptIn)]
