@@ -230,7 +230,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     {
         using var conversation = OfferAnswers();
         _lord.Partner = "лорд";
-        _models.QwenAnswer = """{"toLord":true,"asks":"","action":0,"reply":"Терпимо.","mood":0}""";
+        _models.QwenAnswer = """{"toLord":true,"action":0,"reply":"Терпимо.","mood":0}""";
         _models.Hears("Как дела?");
         var key = new FakeTalkKey();
         var control = new MicrophoneControl(_switch, key, () => false, (IMicrophoneIcon)Stub.Of(typeof(IMicrophoneIcon), new() { ["Show"] = _ => null }));
@@ -264,7 +264,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     {
         using var conversation = OfferAnswers();
         _lord.Partner = "лорд";
-        _models.QwenAnswer = """{"toLord":false,"asks":"","action":0,"reply":"","mood":0}""";
+        _models.QwenAnswer = """{"toLord":false,"action":0,"reply":"","mood":0}""";
         Say(talk);
 
         TickUntil(() => _models.QwenRequests == 1);
@@ -321,7 +321,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
         Say("А что насчёт войны?");
         TickUntil(() => conversation.PagesTurned > 0);
 
-        _models.QwenAnswer = """{"asks":"","action":0,"reply":"Идёт своим чередом.","mood":0}""";
+        _models.QwenAnswer = """{"action":0,"reply":"Идёт своим чередом.","mood":0}""";
         conversation.Offer(conversation.Item("Есть работа?"));
         _lord.Partner = "лорд";
 
@@ -377,7 +377,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     {
         using var conversation = OfferAnswers();
         _lord.Partner = "лорд";
-        _models.QwenAnswer = """{"toLord":true,"asks":"","action":0,"reply":"Терпимо.","mood":0}""";
+        _models.QwenAnswer = """{"toLord":true,"action":0,"reply":"Терпимо.","mood":0}""";
         Say("Как дела?");
 
         TickUntil(() => _lord.Menu.LordLine == "Терпимо.");

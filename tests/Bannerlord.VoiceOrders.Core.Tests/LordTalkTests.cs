@@ -180,7 +180,7 @@ public sealed class LordTalkTests
     {
         var actions = new TalkActions(menu.Options);
         var number = action is null ? 0 : actions.Available.ToList().IndexOf(action) + 1;
-        var json = new JObject { ["asks"] = "просьба", ["action"] = number, ["reply"] = "Ответ лорда.", ["mood"] = 0 };
+        var json = new JObject { ["action"] = number, ["reply"] = "Ответ лорда.", ["mood"] = 0 };
         _talk.Follow(TalkDecision.Parse(json.ToString(), actions), menu);
     }
 }

@@ -152,7 +152,7 @@ public sealed class SpokenTalkTests : IDisposable
     public async Task Yes_said_before_the_lord_asked_agrees_to_nothing(bool isHandsFree)
     {
         var talk = Start(isHandsFree);
-        _models.QwenAnswer = """{"toLord":true,"asks":"сдаюсь","action":2,"reply":"","mood":0}""";
+        _models.QwenAnswer = """{"toLord":true,"action":2,"reply":"","mood":0}""";
         Say(talk, "Твоя взяла.", 1);
         (await Reach(talk, () => _lord.Menu.LordLine.EndsWith("Решено?"), 5)).Should().BeTrue();
 
@@ -188,7 +188,7 @@ public sealed class SpokenTalkTests : IDisposable
         var talk = Start(true);
         Say(talk, "Как дела?", 1);
         await Reach(talk, () => _lord.Menu.LordLine == "Терпимо.");
-        _models.QwenAnswer = """{"toLord":true,"asks":"сдаюсь","action":2,"reply":"","mood":0}""";
+        _models.QwenAnswer = """{"toLord":true,"action":2,"reply":"","mood":0}""";
         Say(talk, "Твоя взяла.", 2);
         await Reach(talk, () => _lord.Menu.LordLine.EndsWith("Решено?"), 2);
         Say(talk, "Да.", 3);
@@ -230,7 +230,7 @@ public sealed class SpokenTalkTests : IDisposable
     }
 
     private static string Reply(string text) =>
-        new JObject { ["toLord"] = true, ["asks"] = "", ["action"] = 0, ["reply"] = text, ["mood"] = 0 }.ToString();
+        new JObject { ["toLord"] = true, ["action"] = 0, ["reply"] = text, ["mood"] = 0 }.ToString();
 
     private static TalkOption Option(string id, string text) => new(id, new AnswerOption(text, true, ""));
 

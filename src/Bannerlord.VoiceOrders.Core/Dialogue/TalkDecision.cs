@@ -8,15 +8,11 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 public sealed class TalkDecision
 {
     private const string ToLordField = "toLord";
-    private const string KindField = "kind";
-    private const string Request = "request";
-    private const string AsksField = "asks";
     private const string ActionField = "action";
     private const string ReplyField = "reply";
     private const string MoodField = "mood";
     private const int NoAction = 0;
     private const int GreatestMood = 2;
-    private const int MaxAsksLength = 200;
     private const int MinReplyLength = 2;
     private const int MaxReplyLength = 130;
     private const int ComfortableReplyLength = 100;
@@ -50,11 +46,10 @@ public sealed class TalkDecision
             shapes.Add(Shape(ToLord(false)));
         }
 
-        shapes.Add(Turn(hearsOthers, new[] { "question", "talk" }, Text(0, 0), OneOf(NoAction, NoAction), Text(MinReplyLength, MaxReplyLength)));
-        shapes.Add(Turn(hearsOthers, new[] { Request }, Text(1, MaxAsksLength), OneOf(NoAction, NoAction), Text(MinReplyLength, MaxReplyLength)));
+        shapes.Add(Turn(hearsOthers, OneOf(NoAction, NoAction), Text(MinReplyLength, MaxReplyLength)));
         if (actions.Available.Count > 0)
         {
-            shapes.Add(Turn(hearsOthers, new[] { Request }, Text(1, MaxAsksLength), OneOf(NoAction + 1, actions.Available.Count), Text(0, 0)));
+            shapes.Add(Turn(hearsOthers, OneOf(NoAction + 1, actions.Available.Count), Text(0, 0)));
         }
 
         return new JObject { ["anyOf"] = shapes };
@@ -68,24 +63,21 @@ public sealed class TalkDecision
             return ToSomeoneElse;
         }
 
-        var asks = PlainText.From(ReadText(answer, AsksField));
         var action = ReadNumber(answer, ActionField, NoAction, actions.Available.Count);
         var reply = PlainText.KeepWholeSentences(PlainText.From(ReadText(answer, ReplyField)), ComfortableReplyLength);
         var mood = ReadNumber(answer, MoodField, -GreatestMood, GreatestMood);
 
-        if (action == NoAction)
+        if (action != NoAction)
         {
-            return reply.Length > 0 ? new TalkDecision(true, null, reply, mood) : throw Unusable(json, "neither acts nor replies");
+            return new TalkDecision(true, actions.Available[action - 1], "", mood);
         }
 
-        return asks.Length > 0
-            ? new TalkDecision(true, actions.Available[action - 1], "", mood)
-            : throw Unusable(json, "acts without the player's request");
+        return reply.Length > 0 ? new TalkDecision(true, null, reply, mood) : throw Unusable(json, "neither acts nor replies");
     }
 
-    private static JObject Turn(bool hearsOthers, string[] kinds, JObject asks, JObject action, JObject reply)
+    private static JObject Turn(bool hearsOthers, JObject action, JObject reply)
     {
-        var fields = new[] { new JProperty(KindField, new JObject { ["type"] = "string", ["enum"] = new JArray(kinds) }), new JProperty(AsksField, asks), new JProperty(ActionField, action), new JProperty(ReplyField, reply), new JProperty(MoodField, OneOf(-GreatestMood, GreatestMood)) };
+        var fields = new[] { new JProperty(ActionField, action), new JProperty(ReplyField, reply), new JProperty(MoodField, OneOf(-GreatestMood, GreatestMood)) };
         return Shape(hearsOthers ? fields.Prepend(ToLord(true)).ToArray() : fields);
     }
 

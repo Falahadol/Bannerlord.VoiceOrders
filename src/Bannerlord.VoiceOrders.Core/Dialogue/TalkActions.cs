@@ -11,6 +11,15 @@ public sealed class TalkActions
     private const string OfferOfHelp = " (игрок сам предлагает помочь тебе; если он просит помощи у тебя, это не оно)";
     private const string OfferOfHelpId = "hero_give_issue";
 
+    private static readonly Dictionary<string, string> Meanings = new()
+    {
+        ["lord_ask_ruling_philosophy"] = "только о политике; кто ты, новости, война и народы — не оно",
+        ["main_option_prisoner_interaction"] = "игрок просит пустить его к пленнику; сколько их и кто они — не оно",
+        ["lord_player_play_game"] = "игрок зовёт сыграть сейчас; как ты играешь — не оно",
+        ["tavernkeeper_talk_to_get_quest"] = "игрок ищет работу или поручение для себя",
+        [DiscussionDoor.WayBack] = "игрок передумал говорить об этом"
+    };
+
     private readonly IReadOnlyList<TalkOption> _unavailable;
 
     public TalkActions(IReadOnlyList<TalkOption> options)
@@ -38,6 +47,7 @@ public sealed class TalkActions
     {
         DiscussionDoor.PeacefulDoor => Door,
         OfferOfHelpId => OfferOfHelp,
+        _ when Meanings.TryGetValue(option.Id, out var meaning) => $" ({meaning})",
         _ when ContractHints.For(option.Id) is { } hint => $" ({hint})",
         _ => TalkExits.IsFarewell(option) ? Farewell : ""
     };

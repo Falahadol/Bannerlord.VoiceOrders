@@ -268,7 +268,7 @@ public sealed class LordConversationTests
     {
         var server = new StubServer();
         const string path = "/v1/chat/completions";
-        var content = new JObject { ["asks"] = "есть работа", ["action"] = 1, ["reply"] = "", ["mood"] = 0 }.ToString();
+        var content = new JObject { ["action"] = 1, ["reply"] = "", ["mood"] = 0 }.ToString();
         var body = new JObject { ["choices"] = new JArray(new JObject { ["message"] = new JObject { ["content"] = content } }) }.ToString();
         server.Answer(path, _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) }));
         var http = new HttpClient(server);
@@ -280,14 +280,14 @@ public sealed class LordConversationTests
 
         result.Meaning!.Action.Should().Be(Work);
         var request = JObject.Parse(server.LastRequestTo(path));
-        request.SelectToken("messages[0].content")!.Value<string>().Should().Contain("kind, asks, action, reply, mood").And.Contain(expectedRule).And.NotContain(otherRule);
+        request.SelectToken("messages[0].content")!.Value<string>().Should().Contain("action, reply, mood").And.Contain(expectedRule).And.NotContain(otherRule);
         request.SelectToken("messages[1].content")!.Value<string>().Should().Be(question.Describe());
-        request.SelectTokens("response_format.json_schema.schema.anyOf[*].properties.action.enum").SelectMany(numbers => numbers.Values<int>()).Should().Equal(0, 0, 1, 2);
+        request.SelectTokens("response_format.json_schema.schema.anyOf[*].properties.action.enum").SelectMany(numbers => numbers.Values<int>()).Should().Equal(0, 1, 2);
     }
 
     private static Interpretation<TalkDecision> NotToLord(TalkQuestion question) => Interpretation<TalkDecision>.Understood(
         question.Phrase,
-        TalkDecision.Parse("""{"toLord":false,"asks":"","action":0,"reply":"","mood":0}""", question.Actions));
+        TalkDecision.Parse("""{"toLord":false,"action":0,"reply":"","mood":0}""", question.Actions));
 
     private static TalkOption Option(string id, string text) => new(id, new AnswerOption(text, true, ""));
 
@@ -317,7 +317,7 @@ public sealed class LordConversationTests
     private void Answer(int action, string reply)
     {
         _requests.TryPeek(out var request).Should().BeTrue();
-        var json = new JObject { ["asks"] = action > 0 ? "просьба" : "", ["action"] = action, ["reply"] = reply, ["mood"] = 0 };
+        var json = new JObject { ["action"] = action, ["reply"] = reply, ["mood"] = 0 };
         Complete(Interpretation<TalkDecision>.Understood(request.Question.Phrase, TalkDecision.Parse(json.ToString(), request.Question.Actions)));
     }
 
