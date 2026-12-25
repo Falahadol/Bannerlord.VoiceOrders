@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -8,12 +9,14 @@ namespace Bannerlord.VoiceOrders.Core.Speech;
 
 public sealed class KnownNames
 {
-    private const int MaxHinted = 40;
+    private const int MaxHinted = 30;
+    private const string HintedWords = "динары, феод, вассал, баттанцы, вландийцы, стургийцы, асераи, хузаиты";
     private const int MaxWords = 3;
     private const int LeastLetters = 4;
     private const int LeastConsonants = 3;
     private const int LeastConsonantsInOrdinaryWords = 4;
     private const double Similar = 0.85;
+    private const double TheSameSound = 1;
     private const string VowelSounds = "аиу";
     private const string FinalVowels = "аяоеиыуюйь";
 
@@ -21,7 +24,7 @@ public sealed class KnownNames
 
     private static readonly HashSet<string> Endings = new()
     {
-        "", "а", "я", "у", "ю", "е", "и", "ы", "о", "й", "ь", "ом", "ем", "ой", "ей", "ою", "ею", "ам", "ям", "ах", "ях", "ым", "им", "ами", "ями"
+        "", "а", "я", "у", "ю", "е", "и", "ы", "о", "й", "ь", "ом", "ем", "ой", "ей", "ою", "ею", "ам", "ям", "ах", "ях", "ым", "им", "ами", "ями", "ов", "ев", "ия", "ию", "ии", "ием", "ией", "ий", "ый", "ого", "его", "ому", "ему", "ими", "ыми", "их", "ых", "ая", "ую", "ое", "ые", "ие"
     };
 
     private static readonly Dictionary<char, char> Sounds = new()
@@ -30,13 +33,16 @@ public sealed class KnownNames
         ['б'] = 'п', ['в'] = 'ф', ['г'] = 'к', ['д'] = 'т', ['ж'] = 'ш', ['щ'] = 'ш', ['з'] = 'с'
     };
 
+    private static readonly string[] LongEndings = { "ий", "ый" };
+    private static readonly IReadOnlyList<Name> GameWords = ReadGameWords();
+
     private readonly IReadOnlyList<Name> _names;
 
     public KnownNames(IEnumerable<string> names)
     {
         var known = names.Where(name => name.Length > 0).Distinct().ToList();
-        _names = known.Select(name => new Name(name)).Where(name => name.Consonants.Length >= LeastConsonants).ToList();
-        Hint = known.Count > 0 ? $"Разговор в Кальрадии. Имена: {string.Join(", ", known.Take(MaxHinted))}." : "";
+        _names = known.Count > 0 ? Choose(known.Select(name => new Name(name, false))).Concat(GameWords).ToList() : new List<Name>();
+        Hint = known.Count > 0 ? $"Разговор в Кальрадии: {HintedWords}. Имена: {string.Join(", ", known.Take(MaxHinted).Reverse())}." : "";
     }
 
     public static KnownNames None { get; } = new(Array.Empty<string>());
@@ -69,6 +75,14 @@ public sealed class KnownNames
         return restored.ToString();
     }
 
+    private static List<Name> ReadGameWords()
+    {
+        using var reader = new StreamReader(typeof(KnownNames).Assembly.GetManifestResourceStream(typeof(KnownNames), "game-words.txt")!);
+        return Choose(reader.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(word => new Name(word, true)));
+    }
+
+    private static List<Name> Choose(IEnumerable<Name> names) => names.Where(name => name.Consonants.Length >= LeastConsonants).ToList();
+
     private static string LettersOf(string text) =>
         string.Concat(Word.Matches(text).Cast<Match>().Select(word => word.Value)).ToLowerInvariant().Replace('ё', 'е');
 
@@ -100,7 +114,7 @@ public sealed class KnownNames
                 var letters = LettersOf(text.Substring(start, length));
                 var isOrdinary = char.IsLower(text[words[last].Index]);
                 var found = _names
-                    .Select(name => name.Compare(letters, isOrdinary))
+                    .Select(name => name.Compare(letters, isOrdinary, first == last))
                     .Where(match => match is not null)
                     .Select(match => new Finding(start, length, match!.Value.Text, match.Value.Score))
                     .OrderByDescending(finding => finding.Score)
@@ -121,30 +135,37 @@ public sealed class KnownNames
         private const double SameLetters = 0.01;
 
         private readonly string _text;
+        private readonly bool _isGameWord;
         private readonly string _stemText;
         private readonly string _stem;
         private readonly string _stemSound;
 
-        public Name(string text)
+        public Name(string text, bool isGameWord)
         {
             _text = text;
+            _isGameWord = isGameWord;
             var letters = LettersOf(text);
-            var isInflectedAtTheEnd = letters.Length > LeastLetters && FinalVowels.IndexOf(letters[letters.Length - 1]) >= 0;
-            _stem = isInflectedAtTheEnd ? letters.Substring(0, letters.Length - 1) : letters;
-            _stemText = isInflectedAtTheEnd ? text.Substring(0, text.Length - 1) : text;
+            var ending = letters.Length <= LeastLetters ? 0
+                : letters.Length > LeastLetters + 2 && LongEndings.Any(longEnding => letters.EndsWith(longEnding, StringComparison.Ordinal)) ? 2
+                : FinalVowels.IndexOf(letters[letters.Length - 1]) >= 0 ? 1
+                : 0;
+            _stem = letters.Substring(0, letters.Length - ending);
+            _stemText = text.Substring(0, text.Length - ending);
             _stemSound = SoundOf(_stem);
             Consonants = ConsonantsOf(_stemSound);
         }
 
         public string Consonants { get; }
 
-        public (string Text, double Score)? Compare(string heard, bool isOrdinary)
+        public (string Text, double Score)? Compare(string heard, bool isOrdinary, bool isOneWord)
         {
-            if (isOrdinary && Consonants.Length < LeastConsonantsInOrdinaryWords)
+            var isTooShort = isOrdinary && Consonants.Length < LeastConsonantsInOrdinaryWords;
+            if (isTooShort && !_isGameWord)
             {
                 return null;
             }
 
+            var least = isTooShort || (isOrdinary && isOneWord) ? TheSameSound : Similar;
             (string Text, double Score)? best = null;
             foreach (var ending in Endings)
             {
@@ -161,9 +182,10 @@ public sealed class KnownNames
                 }
 
                 var score = WordDistance.Similarity(sound, _stemSound) + (stem == _stem ? SameLetters : 0);
-                if (score >= Similar && (best is not { } known || score > known.Score))
+                if (score >= least && (best is not { } known || score > known.Score))
                 {
-                    best = (ending.Length == 0 ? _text : _stemText + ending, score);
+                    var text = ending.Length == 0 ? _text : _stemText + ending;
+                    best = (_isGameWord && !isOrdinary ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text, score);
                 }
             }
 

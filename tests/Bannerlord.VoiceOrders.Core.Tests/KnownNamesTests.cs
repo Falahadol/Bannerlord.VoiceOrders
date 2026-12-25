@@ -16,7 +16,7 @@ public sealed class KnownNamesTests
 {
     private static readonly KnownNames Names = new(new[]
     {
-        "Каладог", "Нэл", "фен Дернгиль", "Дертерт", "Раганвад", "Мончуг", "Эргеон", "Вландия", "Марунат", "Сеонон", "Бриган", "Бранок", "Дилья", "Корта"
+        "Каладог", "Нэл", "фен Дернгиль", "Дертерт", "Раганвад", "Мончуг", "Эргеон", "Вландия", "Марунат", "Сеонон", "Барихаль", "Балтаиты", "Бриган", "Бранок", "Дилья", "Корта"
     });
 
     [Theory]
@@ -28,6 +28,11 @@ public sealed class KnownNamesTests
     [InlineData("Я видел его возле Сеонана.", "Я видел его возле Сеонона.")]
     [InlineData("Вы воюете с Вландией?", "Вы воюете с Вландией?")]
     [InlineData("Как дела в Марунате?", "Как дела в Марунате?")]
+    [InlineData("Отряд хузаидов и катафрактов.", "Отряд хузаитов и катафрактов.")]
+    [InlineData("Дай мне сто денаров.", "Дай мне сто динаров.")]
+    [InlineData("Вы стургеец?", "Вы стургиец?")]
+    [InlineData("Котафракт сильнее?", "Катафракт сильнее?")]
+    [InlineData("Мне нужен ботанский лук.", "Мне нужен баттанский лук.")]
     public void Misheard_name_is_restored(string heard, string expected)
     {
         Names.Restore(heard).Should().Be(expected);
@@ -37,6 +42,8 @@ public sealed class KnownNamesTests
     [InlineData("Это был приказ, а не просьба.")]
     [InlineData("Смотри, какая у него броня.")]
     [InlineData("У меня есть дело, покажи на карте.")]
+    [InlineData("Вы приехали на турнир?")]
+    [InlineData("Хватит болтать, этот парень у тебя.")]
     [InlineData("Нет, спасибо.")]
     [InlineData("")]
     public void Ordinary_words_are_left_alone(string heard)
@@ -63,6 +70,6 @@ public sealed class KnownNamesTests
         var transcript = await interpreter.TranscribeAsync(new Utterance(new byte[SpeechFormat.BytesPerSecond]), CancellationToken.None);
 
         transcript.Meaning.Should().Be("Кто такой Мончуг?");
-        server.LastRequestTo("/inference").Should().Contain("name=prompt").And.Contain("Каладог, Нэл, фен Дернгиль");
+        server.LastRequestTo("/inference").Should().Contain("name=prompt").And.Contain("фен Дернгиль, Нэл, Каладог", "Whisper forgets the beginning of a long hint, so the most important names come last");
     }
 }
