@@ -12,6 +12,7 @@ internal static class SiegePhrases
     private const string AimedAt = "AimedAt";
     private const string Shoot = "(?:стрелять|стреляй|стреляйте|огонь)";
     private const string Go = "(?:(?:идти|иди|идите|бегом|вперед|быстро|живо) )?";
+    private const string NextGate = "(?:(?:внутренн|втор|следующ)[а-я]+ )?";
     private const string Stand = "(?:встать|встань|встаньте|становись|становитесь|станьте)";
 
     private static readonly SiegeObjectKind[] Engines = [SiegeObjectKind.Ballista, SiegeObjectKind.Catapult, SiegeObjectKind.Trebuchet, SiegeObjectKind.SiegeEngine];
@@ -23,6 +24,7 @@ internal static class SiegePhrases
     private static readonly SiegeObjectKind[] All = [.. Machines, SiegeObjectKind.Gate, SiegeObjectKind.Stones];
 
     private static readonly string Target = To(Targets);
+    private static readonly string AnyGate = $"{NextGate}{The(SiegeObjectKind.Gate)}";
 
     private static readonly IReadOnlyList<(OrderKind Order, string Words)> Commands =
     [
@@ -39,7 +41,9 @@ internal static class SiegePhrases
         (OrderKind.Guard, $"(?:{Stand}|стоять|стой|стойте|ждать|жди|ждите) (?:(?:у|возле|около) {Of(All)}|к {To(SiegeObjectKind.Gate)})"),
         (OrderKind.Guard, $"(?:защищать|защищай|защищайте|охранять|охраняй|охраняйте|оборонять|обороняй|обороняйте|прикрыть|прикрой|прикройте|прикрывайте) {The(All)}"),
         (OrderKind.Guard, $"(?:держать|держи|держите|удерживайте) {The(SiegeObjectKind.Gate)}"),
-        (OrderKind.Destroy, $"(?:ломать|ломай|ломайте|сломать|сломай|сломайте|выломать|выломай|выломайте|выбить|выбей|выбейте|выбивайте|вышибите|разбить|разбей|разбейте|уничтожить|уничтожь|уничтожьте|разрушить|разрушь|разрушьте|рубить|рубите|атаковать|атакуй|атакуйте|в атаку на) {The(Breakable)}"),
+        (OrderKind.Destroy, $"(?:ломать|ломай|ломайте|сломать|сломай|сломайте|выломать|выломай|выломайте|выбить|выбей|выбейте|выбивайте|вышибите|разбить|разбей|разбейте|уничтожить|уничтожь|уничтожьте|разрушить|разрушь|разрушьте|рубить|рубите|атаковать|атакуй|атакуйте|штурмовать|штурмуй|штурмуйте|в атаку на) (?:{The(Breakable)}|{AnyGate})"),
+        (OrderKind.Destroy, $"{Go}на {AnyGate}"),
+        (OrderKind.Destroy, $"{Go}к {NextGate}{To(SiegeObjectKind.Gate)} (?:и )?в атаку"),
         (OrderKind.ShootAt, $"{Shoot} по (?<{AimedAt}>{Target})(?: и (?:по )?(?<{AimedAt}>{Target}))*"),
         (OrderKind.ShootAt, $"(?:{Shoot} (?:по кому (?:хотите|угодно)|куда (?:хотите|угодно)|по любым целям)|(?:выбирай|выбирайте) цели (?:сам|сами))"),
         (OrderKind.CloseGate, $"(?:закрыть|закрой|закройте|закрывай|закрывайте|запереть|запри|заприте) {The(SiegeObjectKind.Gate)}"),

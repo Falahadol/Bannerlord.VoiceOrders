@@ -22,6 +22,10 @@ public sealed class SiegeTroop
 
     public int MenFighting { get; set; }
 
+    public int MenAtMachines { get; set; }
+
+    public GateToBreak? Gate { get; set; }
+
     public bool IsLedByAi { get; set; }
 
     public bool IsSentToLadder { get; set; }

@@ -110,6 +110,13 @@ internal sealed class MissionSiege : ISiege
     public void Destroy(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject) =>
         _command(troops, true, orders => orders.SetOrderWithOrderableObject(((SiegeMachine)siegeObject).Machine));
 
+    public void DestroyAnew(IReadOnlyList<ITroop> troops, ISiegeObject siegeObject) =>
+        _command(troops, false, orders =>
+        {
+            orders.SetOrder(OrderType.StandYourGround);
+            orders.SetOrderWithOrderableObject(((SiegeMachine)siegeObject).Machine);
+        });
+
     public void SwitchGate(IReadOnlyList<ITroop> troops, ISiegeObject gate) => GiveOnce(troops, gate, true);
 
     public IReadOnlyCollection<ISiegeObject> GunsReaching(ISiegeObject target)

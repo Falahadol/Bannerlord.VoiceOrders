@@ -51,6 +51,8 @@ internal sealed class SiegeMachine : ISiegeObject
             _ => SiegeObjectState.Ready
         };
 
+    public float Strength => Machine.DestructionComponent?.HitPoint ?? 0;
+
     public int CrewSize =>
         Machine switch
         {

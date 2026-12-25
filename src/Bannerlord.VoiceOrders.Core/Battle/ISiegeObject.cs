@@ -14,6 +14,8 @@ public interface ISiegeObject
 
     SiegeObjectState State { get; }
 
+    float Strength { get; }
+
     int CrewSize { get; }
 
     int Places { get; }

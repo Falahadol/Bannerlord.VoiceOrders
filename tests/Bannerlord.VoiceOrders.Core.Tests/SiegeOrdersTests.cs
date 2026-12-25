@@ -828,7 +828,12 @@ public sealed class SiegeOrdersTests
         var siegeObject = _siege.Add(kind, isOurs: isOurs);
         siegeObject.State = state;
         Start("Infantry", Step(order, kind.ToString()), Charge);
-        Wait(60);
+        for (var second = 0; second < 60; second++)
+        {
+            siegeObject.Strength--;
+            Wait(1);
+        }
+
         _field.Orders.Should().ContainSingle();
 
         siegeObject.State = done;
@@ -1089,7 +1094,8 @@ public sealed class SiegeOrdersTests
     [Theory]
     [InlineData(SiegeObjectKind.Ladder, SiegeObjectState.Ready, true)]
     [InlineData(SiegeObjectKind.Ladder, SiegeObjectState.Climbable, true)]
-    [InlineData(SiegeObjectKind.SiegeTower, SiegeObjectState.Ready, true)]
+    [InlineData(SiegeObjectKind.SiegeTower, SiegeObjectState.Climbable, true)]
+    [InlineData(SiegeObjectKind.SiegeTower, SiegeObjectState.Ready, false)]
     [InlineData(SiegeObjectKind.SiegeTower, SiegeObjectState.Destroyed, false)]
     [InlineData(SiegeObjectKind.Catapult, SiegeObjectState.Ready, false)]
     public void Troop_near_a_ladder_or_a_tower_attacks_there(SiegeObjectKind kind, SiegeObjectState state, bool isThere)
@@ -1229,7 +1235,7 @@ public sealed class SiegeOrdersTests
         inner.State = SiegeObjectState.Open;
         Wait(1);
 
-        _field.Orders.Select(order => order.Order).Should().Equal(OrderKind.Man, OrderKind.Destroy, OrderKind.Charge);
+        _field.Orders.Select(order => order.Order).Should().Equal([OrderKind.Man, OrderKind.Leave, OrderKind.Destroy, OrderKind.Charge], "men still counted at the ram do not strike the gate");
     }
 
     [Fact]
@@ -1243,6 +1249,205 @@ public sealed class SiegeOrdersTests
         Wait(1);
 
         _field.Orders.Select(order => order.Order).Should().Equal(OrderKind.Destroy, OrderKind.StandYourGround);
+    }
+
+    [Fact]
+    public void Troop_that_pushes_a_tower_attacks_with_it()
+    {
+        AddInnerGate();
+        var tower = _siege.Add(SiegeObjectKind.SiegeTower, x: 5, y: 10);
+        tower.Users.Add(_infantry);
+
+        Start("Infantry", Charge);
+
+        _field.Orders.Should().ContainSingle().Which.Order.Should().Be(OrderKind.Charge);
+    }
+
+    [Theory]
+    [InlineData("Infantry\",\"Ranged")]
+    [InlineData("")]
+    public void Named_shooters_shoot_while_the_others_break_the_inner_gate(string called)
+    {
+        _archers.MissileRange = 150;
+        var inner = AddInnerGate();
+
+        _executor.Start(VoicePlan.Parse(Plan(called, Step("Destroy", "Gate")).Replace("[\"\"]", "[]")), null, _now);
+        Wait(5);
+
+        _field.Orders.Should().HaveCount(2);
+        VerifyOrder(0, OrderKind.Destroy, _infantry);
+        VerifyOrder(1, OrderKind.StandYourGround, _archers);
+
+        inner.State = SiegeObjectState.Destroyed;
+        Wait(5);
+
+        _field.Orders.Should().HaveCount(2, "nobody told them to attack after the gate");
+    }
+
+    [Fact]
+    public void Broken_outer_gate_under_the_crosshair_means_the_inner_one()
+    {
+        var inner = AddInnerGate();
+        var outer = _siege.All.First(gate => gate.State == SiegeObjectState.Destroyed);
+
+        Start("Infantry", Step("Destroy", "Gate"), outer);
+
+        VerifyOnly(nameof(ISiege.Destroy), inner, _infantry);
+    }
+
+    [Fact]
+    public void Inner_gate_is_broken_even_when_another_closed_gate_is_nearer()
+    {
+        var inner = AddInnerGate();
+        _siege.Add(SiegeObjectKind.Gate, x: 10, y: 20, isOurs: false).State = SiegeObjectState.Closed;
+
+        Start("Infantry", Step("Destroy", "Gate"));
+
+        VerifyOnly(nameof(ISiege.Destroy), inner, _infantry);
+    }
+
+    [Fact]
+    public void Closed_gate_under_the_crosshair_is_broken_instead_of_the_inner_one()
+    {
+        AddInnerGate();
+        var other = _siege.Add(SiegeObjectKind.Gate, x: 10, y: 20, isOurs: false);
+        other.State = SiegeObjectState.Closed;
+
+        Start("Infantry", Step("Destroy", "Gate"), other);
+
+        VerifyOnly(nameof(ISiege.Destroy), other, _infantry);
+    }
+
+    [Theory]
+    [InlineData("""{"order":"Charge"}""")]
+    [InlineData("""{"order":"Charge","waitFor":{"event":"Arrived"}}""")]
+    [InlineData("""{"order":"Destroy","object":{"kind":"Gate"}}""")]
+    public void Way_to_the_gate_and_an_attack_break_the_inner_gate_at_once(string attack)
+    {
+        var inner = AddInnerGate();
+        _siege.Add(SiegeObjectKind.Ladder, x: 5, y: 10);
+        _infantry.HasArrived = false;
+
+        Start("Infantry", Step("Guard", "Gate"), attack);
+
+        VerifyOnly(nameof(ISiege.Destroy), inner, _infantry);
+    }
+
+    [Fact]
+    public void Delayed_attack_after_the_way_to_the_gate_breaks_the_inner_gate_too()
+    {
+        var inner = AddInnerGate();
+        _siege.Add(SiegeObjectKind.Ladder, x: 5, y: 10);
+
+        Start("Infantry", Step("Guard", "Gate"), """{"order":"Charge","waitFor":{"event":"Elapsed","seconds":5}}""");
+        _field.Orders.Should().ContainSingle().Which.Call.Should().Be(nameof(IBattlefield.Move));
+        Wait(6);
+
+        _field.Orders.Last().Call.Should().Be(nameof(ISiege.Destroy));
+        _field.Orders.Last().Object.Should().BeSameAs(inner);
+    }
+
+    [Fact]
+    public void Way_to_the_gate_alone_is_still_a_guard()
+    {
+        AddInnerGate();
+
+        Start("Infantry", Step("Guard", "Gate"));
+
+        _field.Orders.Should().ContainSingle().Which.Call.Should().Be(nameof(IBattlefield.Move));
+    }
+
+    [Theory]
+    [InlineData(SiegeObjectKind.Ram, SiegeObjectState.Finished, true)]
+    [InlineData(SiegeObjectKind.SiegeTower, SiegeObjectState.Climbable, true)]
+    [InlineData(SiegeObjectKind.Ram, SiegeObjectState.Ready, false)]
+    public void Troop_is_freed_from_the_finished_machine_before_it_goes_to_the_gate(SiegeObjectKind kind, SiegeObjectState state, bool isFreed)
+    {
+        var machine = _siege.Add(kind, x: 60);
+        machine.State = state;
+        machine.Users.Add(_infantry);
+        AddInnerGate();
+
+        Start("Infantry", Step("Destroy", "Gate"));
+
+        _field.Orders.Select(order => order.Call).Should().Equal(isFreed ? [nameof(ISiege.Relieve), nameof(ISiege.Destroy)] : [nameof(ISiege.Destroy)]);
+    }
+
+    [Fact]
+    public void Order_is_repeated_while_nobody_strikes_the_gate()
+    {
+        var inner = AddInnerGate();
+        Start("Infantry", Step("Destroy", "Gate"));
+
+        Wait(9);
+        _field.Orders.Should().ContainSingle("the men need some time to begin");
+
+        Wait(2);
+        _field.Orders.Select(order => order.Call).Should().Equal(nameof(ISiege.Destroy), nameof(ISiege.DestroyAnew));
+        _field.Orders.Last().Object.Should().BeSameAs(inner);
+        _field.Orders.Last().Troops.Should().Equal(_infantry);
+
+        Wait(11);
+        _field.Orders.Should().HaveCount(3, "the gate is still not struck");
+    }
+
+    [Fact]
+    public void Order_is_repeated_in_an_attack_that_is_stopped_by_the_gate()
+    {
+        AddInnerGate();
+        Start("Infantry", Charge);
+
+        Wait(11);
+
+        _field.Orders.Last().Call.Should().Be(nameof(ISiege.DestroyAnew));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Order_is_not_repeated_while_the_gate_is_struck_or_the_troop_is_on_its_way(bool isStruck)
+    {
+        var inner = AddInnerGate();
+        Start("Infantry", Step("Destroy", "Gate"));
+
+        for (var second = 0; second < 30; second++)
+        {
+            inner.Strength -= isStruck ? 1 : 0;
+            _infantry.Position += new FieldVector(0, isStruck ? 0 : 1);
+            Wait(1);
+        }
+
+        _field.Orders.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Order_is_repeated_after_the_strikes_stop()
+    {
+        var inner = AddInnerGate();
+        Start("Infantry", Step("Destroy", "Gate"));
+        Wait(8);
+        inner.Strength -= 50;
+        Wait(8);
+        _field.Orders.Should().ContainSingle();
+
+        Wait(4);
+
+        _field.Orders.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Order_is_not_repeated_after_another_order_or_when_the_gate_is_broken()
+    {
+        var inner = AddInnerGate();
+        Start("Infantry", Step("Destroy", "Gate"));
+        _executor.Cancel([_infantry]);
+        Wait(20);
+        _field.Orders.Should().ContainSingle("the player has told the troop something else");
+
+        Start("Infantry", Step("Destroy", "Gate"));
+        inner.State = SiegeObjectState.Destroyed;
+        Wait(20);
+        _field.Orders.Should().HaveCount(2, "the work is done");
     }
 
     private const string Charge = """{"order":"Charge"}""";

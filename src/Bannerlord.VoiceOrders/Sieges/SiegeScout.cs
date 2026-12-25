@@ -15,6 +15,7 @@ internal sealed class SiegeScout
     private readonly Func<UsableMachine, bool> _isAbandonedByOrder;
     private readonly IReadOnlyList<WatchedPassage> _passages;
     private readonly IReadOnlyList<WatchedEngine> _engines;
+    private readonly IReadOnlyList<CastleGate> _gates;
     private readonly Dictionary<Formation, float> _orderTimes = new();
     private readonly List<WatchedPassage> _passagesInUse = new();
 
@@ -32,6 +33,7 @@ internal sealed class SiegeScout
         _engines = towers.Select(tower => WatchedEngine.Of(tower.Name, tower.Machine))
             .Concat(rams.Select(ram => WatchedEngine.Of(ram.Name, ram.Machine)))
             .ToList();
+        _gates = mission.ActiveMissionObjects.OfType<CastleGate>().ToList();
         Description = $"{mission.SceneName}, {mission.PlayerTeam.Side}, ladders {ladders.Count}, towers {towers.Count}, rams {rams.Count}";
     }
 
@@ -78,6 +80,9 @@ internal sealed class SiegeScout
         };
     }
 
+    private static GateToBreak Describe(CastleGate gate) =>
+        new() { Position = gate.GameEntity.GlobalPosition.AsVec2.ToField(), Strength = gate.DestructionComponent?.HitPoint ?? 0 };
+
     private static TroopTask TaskOf(Formation formation) =>
         formation.GetReadonlyMovementOrderReference().OrderEnum switch
         {
@@ -114,18 +119,27 @@ internal sealed class SiegeScout
             formation.CountOfUnits > 0 && formation.CachedAveragePosition.IsValid && orders.IsFormationSelectable(formation));
     }
 
+    private CastleGate? GateToBreak(Formation formation)
+    {
+        var order = formation.GetReadonlyMovementOrderReference();
+        return order.OrderEnum == MovementOrder.MovementOrderEnum.AttackEntity ? _gates.FirstOrDefault(gate => order.TargetEntity == gate.GameEntity) : null;
+    }
+
     private SiegeTroop Look(Formation formation)
     {
         var body = new FormationTroop(formation);
+        var gate = GateToBreak(formation);
         var troop = new SiegeTroop
         {
             Number = body.Number,
             Name = $"{formation.LogicalClass} (group {body.Number})",
-            Task = TaskOf(formation),
+            Task = gate is null ? TaskOf(formation) : TroopTask.BreakGate,
+            Gate = gate is null ? null : Describe(gate),
             HasArrived = body.HasArrived,
             Position = body.Position,
             Men = body.UnitCount,
             MenInside = formation.QuerySystem.InsideCastleUnitCountIncludingUnpositioned,
+            MenAtMachines = formation.CountOfDetachedUnits,
             IsLedByAi = formation.IsAIControlled,
             IsSentToLadder = _passagesInUse.Any(passage => passage.IsAssigned(formation)),
             OrderedAt = _orderTimes.TryGetValue(formation, out var orderedAt) ? orderedAt : float.MinValue

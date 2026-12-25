@@ -10,5 +10,6 @@ public enum JamCause
     TowerRampClosed,
     RamDoesNotStrike,
     LadderInsteadOfInnerGate,
+    GateNotStruck,
     TroopStands
 }

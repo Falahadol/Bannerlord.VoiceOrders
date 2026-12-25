@@ -5,6 +5,7 @@ public enum TroopTask
     Hold,
     Go,
     Follow,
+    BreakGate,
     Attack,
     Flee
 }

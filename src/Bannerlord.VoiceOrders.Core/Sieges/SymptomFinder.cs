@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Battle;
@@ -25,7 +26,7 @@ internal sealed class SymptomFinder
             .Concat(moment.Engines.Where(engine => engine.Crew > 0).SelectMany(engine => engine.Troops))
             .Concat(jammed.Select(troop => troop.Number)));
         symptoms.AddRange(moment.Troops
-            .Select(troop => FindIn(troop, HasStoodStill(troop) && !occupied.Contains(troop.Number), moment.IsOnlyInnerGateLeft))
+            .Select(troop => FindIn(troop, HasStoodStill(troop), occupied.Contains(troop.Number), moment.IsOnlyInnerGateLeft))
             .OfType<JamSymptom>());
         return symptoms;
     }
@@ -51,7 +52,7 @@ internal sealed class SymptomFinder
         return new JamSymptom(cause, engine.Name, engine.Position, idle, idle.Sum(troop => troop.Men), $"crew 0, enemy near {(engine.IsEnemyNear ? "yes" : "no")}");
     }
 
-    private static JamSymptom? FindIn(SiegeTroop troop, bool isStanding, bool isOnlyInnerGateLeft)
+    private static JamSymptom? FindIn(SiegeTroop troop, bool isStanding, bool isOccupied, bool isOnlyInnerGateLeft)
     {
         if (troop.IsFighting)
         {
@@ -63,8 +64,17 @@ internal sealed class SymptomFinder
             return Of(JamCause.LadderInsteadOfInnerGate, "outer gate open, inner gate closed, sent to a ladder");
         }
 
+        if (troop is { Task: TroopTask.BreakGate, Gate: { } gate })
+        {
+            return isStanding
+                ? Of(
+                    JamCause.GateNotStruck,
+                    FormattableString.Invariant($"told to break the gate {gate.Position.DistanceTo(troop.Position):F0} m away, its strength {gate.Strength:F0} does not fall, fighting {troop.MenFighting}, at machines {troop.MenAtMachines}"))
+                : null;
+        }
+
         var mustMove = troop.Task == TroopTask.Attack || (troop.Task == TroopTask.Go && !troop.HasArrived);
-        return mustMove && isStanding
+        return mustMove && isStanding && !isOccupied
             ? Of(JamCause.TroopStands, $"task {troop.Task}, inside {troop.MenInside}, fighting {troop.MenFighting}")
             : null;
 
@@ -140,6 +150,7 @@ internal sealed class SymptomFinder
         if (_stands.TryGetValue(troop.Number, out var stand)
             && stand.Task == troop.Task
             && stand.MenInside >= troop.MenInside
+            && !(troop.Gate?.Strength < stand.GateStrength)
             && stand.Position.DistanceTo(troop.Position) <= StandingRadius)
         {
             return true;
@@ -156,6 +167,7 @@ internal sealed class SymptomFinder
             Task = troop.Task;
             MenInside = troop.MenInside;
             Position = troop.Position;
+            GateStrength = troop.Gate?.Strength;
         }
 
         public TroopTask Task { get; }
@@ -163,5 +175,7 @@ internal sealed class SymptomFinder
         public int MenInside { get; }
 
         public FieldVector Position { get; }
+
+        public float? GateStrength { get; }
     }
 }
