@@ -32,6 +32,8 @@ public sealed class KnownNamesTests
     [InlineData("Дай мне сто денаров.", "Дай мне сто динаров.")]
     [InlineData("Вы стургеец?", "Вы стургиец?")]
     [InlineData("Котафракт сильнее?", "Катафракт сильнее?")]
+    [InlineData("Дай мне эфиот.", "Дай мне феод.")]
+    [InlineData("У меня нет ни одного Фиода.", "У меня нет ни одного феода.")]
     [InlineData("Мне нужен ботанский лук.", "Мне нужен баттанский лук.")]
     public void Misheard_name_is_restored(string heard, string expected)
     {
@@ -57,6 +59,19 @@ public sealed class KnownNamesTests
         var phrases = PhraseSets.Orders.Select(order => order.Phrase).Concat(PhraseSets.Answers().Select(answer => answer.Phrase)).ToList();
 
         phrases.Where(phrase => Names.Restore(phrase) != phrase).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData(null)]
+    public async Task Whisper_listens_in_the_language_of_the_game(string? language)
+    {
+        var server = new StubServer().Answer("/inference", _ => Task.FromResult(new HttpResponseMessage { Content = new StringContent("""{"text":"Charge!"}""") }));
+        var whisper = new WhisperClient(new HttpClient(server), new Uri("http://models.test/"), () => language);
+
+        await whisper.TranscribeAsync(new Utterance(new byte[SpeechFormat.BytesPerSecond]), CancellationToken.None);
+
+        server.LastRequestTo("/inference").Contains("name=language").Should().Be(language is not null, "the server keeps its own language when the game names none");
     }
 
     [Fact]

@@ -10,7 +10,8 @@ namespace Bannerlord.VoiceOrders.Core.Speech;
 public sealed class KnownNames
 {
     private const int MaxHinted = 30;
-    private const string HintedWords = "динары, феод, вассал, баттанцы, вландийцы, стургийцы, асераи, хузаиты";
+    private const int MaxRepeated = 8;
+    private const string HintText = "Разговор в Кальрадии. Имена: {0}. Баттанцы, вландийцы, стургийцы, асераи, хузаиты, динары, фианн, вассал, феод. {1}.";
     private const int MaxWords = 3;
     private const int LeastLetters = 4;
     private const int LeastConsonants = 3;
@@ -33,6 +34,14 @@ public sealed class KnownNames
         ['б'] = 'п', ['в'] = 'ф', ['г'] = 'к', ['д'] = 'т', ['ж'] = 'ш', ['щ'] = 'ш', ['з'] = 'с'
     };
 
+    private static readonly IReadOnlyDictionary<string, string> Misheard = new Dictionary<string, string>
+    {
+        ["эфиот"] = "феод", ["эфиод"] = "феод", ["эфэот"] = "феод", ["фиот"] = "феод", ["фиод"] = "феод", ["фэот"] = "феод", ["феот"] = "феод",
+        ["вассел"] = "вассал", ["эфьян"] = "фианн", ["фьян"] = "фианн", ["фъян"] = "фианн"
+    };
+
+    private static readonly Regex MisheardWord = new($@"\b(?<word>{string.Join("|", Misheard.Keys)})(?<ending>|а|у|ом|е|ы|ов|ам|ами|ах)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
     private static readonly string[] LongEndings = { "ий", "ый" };
     private static readonly IReadOnlyList<Name> GameWords = ReadGameWords();
 
@@ -42,7 +51,7 @@ public sealed class KnownNames
     {
         var known = names.Where(name => name.Length > 0).Distinct().ToList();
         _names = known.Count > 0 ? Choose(known.Select(name => new Name(name, false))).Concat(GameWords).ToList() : new List<Name>();
-        Hint = known.Count > 0 ? $"Разговор в Кальрадии: {HintedWords}. Имена: {string.Join(", ", known.Take(MaxHinted).Reverse())}." : "";
+        Hint = known.Count > 0 ? string.Format(HintText, Listed(known.Take(MaxHinted)), Listed(known.Take(MaxRepeated))) : "";
     }
 
     public static KnownNames None { get; } = new(Array.Empty<string>());
@@ -56,6 +65,7 @@ public sealed class KnownNames
             return text;
         }
 
+        text = MisheardWord.Replace(text, match => Misheard[match.Groups["word"].Value.ToLowerInvariant()] + match.Groups["ending"].Value);
         var words = Word.Matches(text).Cast<Match>().ToList();
         var chosen = new List<Finding>();
         foreach (var finding in FindIn(text, words).OrderByDescending(finding => finding.Score).ThenByDescending(finding => finding.Length))
@@ -74,6 +84,8 @@ public sealed class KnownNames
 
         return restored.ToString();
     }
+
+    private static string Listed(IEnumerable<string> names) => string.Join(", ", names.Reverse());
 
     private static List<Name> ReadGameWords()
     {
