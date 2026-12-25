@@ -21,13 +21,16 @@ internal sealed class FormationTroop : ITroop
         Formation = formation;
         Fire = new TroopFire(new FormationShooters(formation));
         Blades = new FormationBlades(formation);
+        Dash = new FormationDash(formation);
     }
 
     public TroopFire Fire { get; }
 
     public FormationBlades Blades { get; }
 
-    public bool IsFacingFixed => _wasFacingFixedBeforeCharge ?? Formation.FacingOrder.OrderType == OrderType.LookAtDirection;
+    public FormationDash Dash { get; }
+
+    public bool IsFacingFixed => _wasFacingFixedBeforeCharge ?? Dash.WasFacingFixed ?? Formation.FacingOrder.OrderType == OrderType.LookAtDirection;
 
     public void Obey(OrderType order)
     {
@@ -43,6 +46,7 @@ internal sealed class FormationTroop : ITroop
         else if (order is OrderType.LookAtDirection or OrderType.LookAtEnemy or OrderType.Move or OrderType.MoveToLineSegment or OrderType.MoveToLineSegmentWithHorizontalLayout)
         {
             _wasFacingFixedBeforeCharge = null;
+            Dash.Stop();
         }
     }
 

@@ -17,6 +17,8 @@ internal static class SpokenTactics
     private static readonly Regex ToMe = new(@"\bко мне\b", RegexOptions.CultureInvariant);
     private static readonly Regex Story = new(@"^(?:а |но |ну )?(?:в прошлый раз|в прошлом бою|в тот раз|вчера|помнишь|помню)\b", RegexOptions.CultureInvariant);
     private static readonly Regex WithoutStopping = new(@"\bне (?:останавлива|задержива|ввязыва|вступа)\w*|\b(?:скач|скак|беж|бег|нес|мч|идит|ид)\w* дальше", RegexOptions.CultureInvariant);
+    private static readonly Regex AttackAfterwards = new(@"\b(?:насквозь|сквозь|через|пробе|проби|прорв|прорыв|пройд|проход)\w*.*\b(?:атак|ата[кч]|бей|бить|руб|добей|добив|удар|напад|напас|вруб|снова|еще раз)\w*", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex UpToTheEnemy = new(@"\b(?:пробе|проби|прорв|пройд)\w* к(?:о)?\b", RegexOptions.CultureInvariant);
     private static readonly Regex TheSameWayBack = new(@"\bобратно\b|\bтем же путем\b", RegexOptions.CultureInvariant);
     private static readonly Regex FromTheRight = new("справа.*слева", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
@@ -113,7 +115,7 @@ internal static class SpokenTactics
     {
         if (ToMe.IsMatch(said) && steps.All(step => step.Order != OrderKind.FollowMe))
         {
-            steps.LastOrDefault(step => step is { Order: OrderKind.MoveTo, Target: { Side: TargetSide.Own, Formation: FormationKind.All } })?.FollowMeInstead();
+            steps.LastOrDefault(step => step is { Order: OrderKind.MoveTo, Target: { Side: TargetSide.Player } or { Side: TargetSide.Own, Formation: FormationKind.All } })?.FollowMeInstead();
         }
     }
 
@@ -137,7 +139,9 @@ internal static class SpokenTactics
 
         return last.Order switch
         {
-            OrderKind.Charge when WithoutStopping.IsMatch(said) => steps.Take(steps.Count - 1).ToList(),
+            OrderKind.Charge when UpToTheEnemy.IsMatch(said) => steps.Take(steps.Count - 2).Append(PlanStep.ChargeAt(enemy.Formation)).ToList(),
+            OrderKind.Charge when WithoutStopping.IsMatch(said) || !AttackAfterwards.IsMatch(said) => steps.Take(steps.Count - 1).ToList(),
+            OrderKind.LookAtDirection when AttackAfterwards.IsMatch(said) => steps.Take(steps.Count - 1).Append(PlanStep.ChargeAt(FormationKind.All)).ToList(),
             OrderKind.FallBack when TheSameWayBack.IsMatch(said) => steps.Take(steps.Count - 1).Append(PlanStep.Around(enemy.Formation, Approach.Through)).ToList(),
             _ => steps
         };

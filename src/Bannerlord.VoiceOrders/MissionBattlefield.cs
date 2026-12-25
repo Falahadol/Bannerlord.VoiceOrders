@@ -112,12 +112,38 @@ internal sealed class MissionBattlefield : IBattlefield
 
     public void FormUp(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing, bool isCorrection)
     {
-        var formations = troopsFromLeftToRight.Select(FormationOf).ToList();
         var isFacingFixed = troopsFromLeftToRight.Cast<FormationTroop>().Any(troop => troop.IsFacingFixed);
-        var center = formations[0].CachedMedianPosition;
-        center.SetVec2(frontCenter.ToGame());
+        SendTo(troopsFromLeftToRight, frontCenter, facing, !isCorrection);
+        Notice(troopsFromLeftToRight, OrderType.Move);
+        if (isFacingFixed)
+        {
+            KeepFacing(troopsFromLeftToRight, frontCenter, facing);
+        }
+        else
+        {
+            Command(troopsFromLeftToRight, false, orders => orders.SetOrder(OrderType.LookAtEnemy));
+        }
+    }
 
-        Command(troopsFromLeftToRight, !isCorrection, orders =>
+    public void RideThrough(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing)
+    {
+        var facingBefore = troopsFromLeftToRight.Cast<FormationTroop>().Select(troop => (Troop: troop, troop.IsFacingFixed)).ToList();
+        var starting = facingBefore.Where(before => before.Troop.Dash.WasFacingFixed is null).Select(before => before.Troop).ToList();
+        SendTo(troopsFromLeftToRight, frontCenter, facing, false);
+        Notice(starting, OrderType.Move);
+        KeepFacing(troopsFromLeftToRight, frontCenter, facing);
+        foreach (var (troop, isFacingFixed) in facingBefore)
+        {
+            troop.Dash.RideOn(isFacingFixed, _mission.CurrentTime);
+        }
+    }
+
+    private void SendTo(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing, bool isVoiced)
+    {
+        var formations = troopsFromLeftToRight.Select(FormationOf).ToList();
+        var center = PlaceAt(formations[0], frontCenter);
+
+        Command(troopsFromLeftToRight, isVoiced, orders =>
         {
             if (formations.Count == 1)
             {
@@ -132,18 +158,21 @@ internal sealed class MissionBattlefield : IBattlefield
             right.SetVec2(center.AsVec2 + halfLine);
             orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, left, right);
         });
+    }
 
-        Notice(troopsFromLeftToRight, OrderType.Move);
-        if (isFacingFixed)
-        {
-            var facingPoint = center;
-            facingPoint.SetVec2(formations.OrderByDescending(formation => formation.CountOfUnitsWithoutDetachedOnes).First().OrderPosition + facing.ToGame() * FacingPointDistance);
-            Command(troopsFromLeftToRight, false, orders => orders.SetOrderWithPosition(OrderType.LookAtDirection, facingPoint));
-        }
-        else
-        {
-            Command(troopsFromLeftToRight, false, orders => orders.SetOrder(OrderType.LookAtEnemy));
-        }
+    private void KeepFacing(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing)
+    {
+        var formations = troopsFromLeftToRight.Select(FormationOf).ToList();
+        var facingPoint = PlaceAt(formations[0], frontCenter);
+        facingPoint.SetVec2(formations.OrderByDescending(formation => formation.CountOfUnitsWithoutDetachedOnes).First().OrderPosition + facing.ToGame() * FacingPointDistance);
+        Command(troopsFromLeftToRight, false, orders => orders.SetOrderWithPosition(OrderType.LookAtDirection, facingPoint));
+    }
+
+    private static WorldPosition PlaceAt(Formation formation, FieldVector position)
+    {
+        var place = formation.CachedMedianPosition;
+        place.SetVec2(position.ToGame());
+        return place;
     }
 
     public void LookAt(IReadOnlyList<ITroop> troops, GroundPoint point)
@@ -171,6 +200,11 @@ internal sealed class MissionBattlefield : IBattlefield
             if (troop.Blades.Tick(now))
             {
                 Command([troop], false, orders => orders.SetOrder(OrderType.FireAtWill));
+            }
+
+            if (troop.Dash.Tick(now))
+            {
+                Command([troop], false, orders => orders.SetOrder(OrderType.LookAtEnemy));
             }
         }
     }

@@ -203,6 +203,43 @@ public sealed class MissionBattlefieldTests
         Received.Last().ToString().Should().Be("SetOrder(LookAtEnemy)");
     }
 
+    [Fact]
+    public void Riders_breaking_through_look_ahead_and_turn_to_the_enemy_only_afterwards()
+    {
+        MoveTheCavalry();
+        _battle.SetTime(10);
+        _battle.Field.RideThrough(Troops(_battle.Cavalry), new FieldVector(0, 100), new FieldVector(0, 1));
+        _battle.Cavalry.With("FacingOrder", FacingOrder.FacingOrderLookAtDirection(new Vec2(0, 1)));
+        _battle.SetTime(12);
+        _battle.Field.RideThrough(Troops(_battle.Cavalry), new FieldVector(0, 100), new FieldVector(0, 1));
+        _battle.Field.Tick(14);
+        Received.Select(received => received.ToString()).Should().Equal(
+            ["SetOrderWithPosition(Move)", "SetOrderWithPosition(LookAtDirection)", "SetOrderWithPosition(Move)", "SetOrderWithPosition(LookAtDirection)"],
+            "a formation that turns round among the enemies stops there");
+
+        _battle.Field.Tick(16);
+        _battle.Field.Tick(17);
+
+        Received.Skip(4).Should().ContainSingle("the facing was free before the ride").Which.ToString().Should().Be("SetOrder(LookAtEnemy)");
+        _battle.RejectedByGame.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Facing_fixed_by_the_player_stays_fixed_after_the_ride()
+    {
+        MoveTheCavalry();
+        _battle.Cavalry.With("FacingOrder", FacingOrder.FacingOrderLookAtDirection(new Vec2(0, 1)));
+        _battle.SetTime(10);
+        _battle.Field.RideThrough(Troops(_battle.Cavalry), new FieldVector(0, 100), new FieldVector(0, 1));
+
+        _battle.Field.Tick(20);
+
+        Received.Should().HaveCount(2);
+    }
+
+    private void MoveTheCavalry() =>
+        _battle.Cavalry.With("_movementOrder", ((object)default(MovementOrder)).With("OrderEnum", MovementOrder.MovementOrderEnum.Move));
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

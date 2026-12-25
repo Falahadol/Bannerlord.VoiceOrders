@@ -46,6 +46,12 @@ internal sealed class FakeBattlefield : IBattlefield
         Record(new IssuedOrder(OrderKind.MoveTo, troopsFromLeftToRight) { Call = nameof(FormUp), Point = frontCenter, Facing = facing, IsCorrection = isCorrection });
     }
 
+    public void RideThrough(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing)
+    {
+        SetOut(troopsFromLeftToRight, frontCenter);
+        Record(new IssuedOrder(OrderKind.MoveTo, troopsFromLeftToRight) { Call = nameof(RideThrough), Point = frontCenter, Facing = facing, IsCorrection = true });
+    }
+
     public void LookAt(IReadOnlyList<ITroop> troops, GroundPoint point) =>
         Record(new IssuedOrder(OrderKind.LookAtDirection, troops) { Call = nameof(LookAt), Point = point.Position });
 

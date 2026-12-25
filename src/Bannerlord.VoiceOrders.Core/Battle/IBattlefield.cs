@@ -23,6 +23,8 @@ public interface IBattlefield
 
     void FormUp(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing, bool isCorrection);
 
+    void RideThrough(IReadOnlyList<ITroop> troopsFromLeftToRight, FieldVector frontCenter, FieldVector facing);
+
     void LookAt(IReadOnlyList<ITroop> troops, GroundPoint point);
 
     void Engage(IReadOnlyList<ITroop> troops, OrderKind order, ITroop target);

@@ -29,5 +29,9 @@ internal sealed class RouteToPlayer : IRoute
 
     public bool IsTargetSettled => true;
 
+    public bool IsBreakingThrough => false;
+
+    public bool HasBrokenThrough => false;
+
     public Destination? Next() => _place;
 }

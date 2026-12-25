@@ -34,5 +34,12 @@
   {"text": "Конные лучники. Обстреливать вражескую пехоту, кружа вокруг нее.", "expected": [{"formations": ["HorseArcher"], "steps": [{"order": "Circle", "target": {"side": "Enemy", "formation": "Infantry"}}]}]},
   {"text": "Приказ конные лучники. Обстреливать вражескую конницу, не вступая в ближний бой.", "expected": [{"formations": ["HorseArcher"], "steps": [{"order": "Skirmish", "target": {"side": "Enemy", "formation": "Cavalry"}}]}]},
   {"text": "Лучники, обстреливать пехоту", "expected": [{"formations": ["Ranged"], "steps": [{"order": "FireAtWill", "target": {"side": "Enemy", "formation": "Infantry"}}]}]},
-  {"text": "конница отойти от вражеской пехоты", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "FallBack"}]}]}
+  {"text": "конница отойти от вражеской пехоты", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "FallBack"}]}]},
+  {"text": "Конница, насквозь пехоту.", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "Infantry"}, "approach": "Through"}]}]},
+  {"text": "Конница, пройдите пехоту насквозь.", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "Infantry"}, "approach": "Through"}]}]},
+  {"text": "Конница, пройдите сквозь лучников.", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "Ranged"}, "approach": "Through"}]}]},
+  {"text": "Конница, прорвитесь сквозь вражеский строй.", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "All"}, "approach": "Through"}]}]},
+  {"text": "Конница, построение клин, пробить строй пехоты.", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "ArrangementVee"}, {"order": "MoveTo", "target": {"side": "Enemy", "formation": "Infantry"}, "approach": "Through"}]}]},
+  {"text": "Конница, клином насквозь через пехоту и потом назад ко мне.", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "ArrangementVee"}, {"order": "MoveTo", "target": {"side": "Enemy", "formation": "Infantry"}, "approach": "Through"}, {"order": "FollowMe"}]}]},
+  {"text": "Конница, насквозь через лучников, потом развернитесь и в атаку.", "expected": [{"formations": ["Cavalry"], "steps": [{"order": "MoveTo", "target": {"side": "Enemy", "formation": "Ranged"}, "approach": "Through"}, {"order": "Charge"}]}]}
 ]

@@ -35,6 +35,12 @@ internal sealed class RouteToEnemy : IRoute
 
     public bool IsTargetSettled => true;
 
+    public bool IsBreakingThrough => _beyond is not null;
+
+    public bool HasBrokenThrough =>
+        _beyond is { } beyond
+        && (_pierced is not { UnitCount: > 0 } pierced || (_troops.Center() - pierced.Position).Dot(beyond.Facing) > TroopArea.Around([pierced], beyond.Facing).HalfDepth);
+
     public Destination? Next()
     {
         if (_beyond is not null)

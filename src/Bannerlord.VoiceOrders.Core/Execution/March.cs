@@ -10,6 +10,7 @@ internal sealed class March
     private const float SettleSeconds = 1;
     private const float RefreshSeconds = 2;
     private const float NoticeableShift = 5;
+    private const float LongestBreakthrough = 40;
 
     private readonly IBattlefield _field;
     private readonly List<ITroop> _troops;
@@ -74,8 +75,11 @@ internal sealed class March
             return;
         }
 
-        IsComplete = HasReachedTheEnd(now) || _standstill.IsLong(_troops.Center(), now);
+        IsComplete = HasReachedTheEnd(now) || (_standstill.IsLong(_troops.Center(), now) && !IsStillBreakingThrough(now));
     }
+
+    private bool IsStillBreakingThrough(float now) =>
+        _route is { IsBreakingThrough: true, HasBrokenThrough: false } && now - _orderedAt < LongestBreakthrough;
 
     private void FollowRoute(float now)
     {
@@ -87,13 +91,18 @@ internal sealed class March
         }
 
         var isCorrection = _destination is not null;
-        if (_destination is { } current && !IsNoticeablyDifferent(current, next))
+        var isTheSame = _destination is { } current && !IsNoticeablyDifferent(current, next);
+        if (isTheSame && !_route.IsBreakingThrough)
         {
             return;
         }
 
+        if (!isTheSame)
+        {
+            _orderedAt = now;
+        }
+
         _destination = next;
-        _orderedAt = now;
         if (next.IsHere)
         {
             _field.Issue(_troops, OrderKind.StandYourGround);
@@ -101,6 +110,12 @@ internal sealed class March
         }
 
         var fromLeftToRight = _troops.OrderBy(troop => troop.Position.Dot(next.Facing.Right)).ToList();
+        if (_route.IsBreakingThrough)
+        {
+            _field.RideThrough(fromLeftToRight, next.FrontCenter, next.Facing);
+            return;
+        }
+
         _field.FormUp(fromLeftToRight, next.FrontCenter, next.Facing, isCorrection);
     }
 

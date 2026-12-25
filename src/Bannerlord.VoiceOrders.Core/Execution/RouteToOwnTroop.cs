@@ -28,6 +28,10 @@ internal sealed class RouteToOwnTroop : IRoute
 
     public bool IsTargetSettled => _targets.OfKind(FormationKind.All).All(troop => troop.HasArrived);
 
+    public bool IsBreakingThrough => false;
+
+    public bool HasBrokenThrough => false;
+
     public Destination? Next()
     {
         var targets = _targets.OfKind(FormationKind.All);

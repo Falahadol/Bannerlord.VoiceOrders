@@ -128,6 +128,61 @@ public sealed class DividedTroopsTests
     }
 
     [Fact]
+    public void Riders_stuck_among_the_enemies_are_driven_on_again_and_again()
+    {
+        StickInTheEnemyLine();
+        var drivenBefore = Rides.Count;
+
+        Wait(20);
+
+        Rides.Count.Should().BeGreaterOrEqualTo(drivenBefore + 9, "one order to move is not enough to get out of a fight");
+        Rides.Select(ride => ride.Point).Distinct().Should().ContainSingle("they go on to the same place beyond the enemy");
+        _field.Orders.Should().NotContain(order => order.Order == OrderKind.Charge, "the attack comes after the ride");
+
+        for (var second = 0; second < 20; second++)
+        {
+            _cavalry.Walk(12);
+            Wait(1);
+        }
+
+        _cavalry.Position.Y.Should().BeGreaterThan(_enemy.Position.Y + 90);
+        _field.Orders.Last().Order.Should().Be(OrderKind.Charge);
+    }
+
+    [Fact]
+    public void Riders_who_cannot_break_through_get_the_next_order_after_all()
+    {
+        StickInTheEnemyLine();
+
+        Wait(45);
+
+        _field.Orders.Last().Order.Should().Be(OrderKind.Charge, "nobody waits forever");
+    }
+
+    [Fact]
+    public void Riders_are_driven_only_when_the_enemy_is_near()
+    {
+        _cavalry.Position = new FieldVector(0, 0);
+        Order("Cavalry", BreakThrough);
+        Wait(6);
+
+        Rides.Should().BeEmpty("far from the enemy they keep their formation");
+    }
+
+    private const string BreakThrough = """{"order":"MoveTo","target":{"side":"Enemy","formation":"Infantry"},"approach":"Through","distance":100}""";
+
+    private IReadOnlyList<IssuedOrder> Rides => _field.Orders.Where(order => order.Call == nameof(FakeBattlefield.RideThrough)).ToList();
+
+    private void StickInTheEnemyLine()
+    {
+        _cavalry.Position = new FieldVector(0, 270);
+        Order("Cavalry", BreakThrough + """,{"order":"Charge"}""");
+        Wait(3);
+        _cavalry.Position = new FieldVector(0, 299);
+        Wait(1);
+    }
+
+    [Fact]
     public void Skirmishers_shoot_and_step_back_only_from_those_who_come_for_them()
     {
         _enemy.Position = new FieldVector(0, 30);
