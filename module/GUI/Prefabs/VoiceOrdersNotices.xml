@@ -1,0 +1,17 @@
+<Prefab>
+  <Window>
+    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true" DoNotPassEventsToChildren="true">
+      <Children>
+        <ListPanel DataSource="{Lines}" WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="560" HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="27" MarginTop="24" StackLayout.LayoutMethod="VerticalTopToBottom">
+          <ItemTemplate>
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginBottom="2" Sprite="BlankWhiteSquare_9" Color="#000000FF" AlphaFactor="0.45">
+              <Children>
+                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginLeft="10" MarginRight="10" MarginTop="3" MarginBottom="3" Brush="MP.ChatLog.Text" Text="@Text" />
+              </Children>
+            </Widget>
+          </ItemTemplate>
+        </ListPanel>
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

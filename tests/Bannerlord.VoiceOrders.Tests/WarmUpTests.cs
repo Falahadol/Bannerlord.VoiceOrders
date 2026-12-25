@@ -49,8 +49,8 @@ public sealed class WarmUpTests
     public async Task Models_are_warmed_up_when_a_battle_is_loaded(Mission.MissionTeamAITypeEnum kind, bool isBattle)
     {
         var messages = new List<string>();
-        void OnMessage(InformationMessage message) => messages.Add(message.Information);
-        InformationManager.DisplayMessageInternal += OnMessage;
+        void OnMessage(string message) => messages.Add(message);
+        GameLog.Shown += OnMessage;
         var isAsked = false;
         var server = new StubServer()
             .Answer("/inference", _ => throw new HttpRequestException("connection refused"))
@@ -67,7 +67,7 @@ public sealed class WarmUpTests
         new VoiceOrdersMissionBehavior(battle.Mission, null, interpreter, new OrderJournal(_ => { }, _ => { }, () => default)).With("Mission", battle.Mission).AfterStart();
 
         await (isBattle ? Eventually.IsTrue(() => isAsked) : Task.Delay(TimeSpan.FromMilliseconds(300)));
-        InformationManager.DisplayMessageInternal -= OnMessage;
+        GameLog.Shown -= OnMessage;
         isAsked.Should().Be(isBattle);
         messages.Should().BeEmpty();
     }

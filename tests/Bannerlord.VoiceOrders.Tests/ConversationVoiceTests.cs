@@ -27,7 +27,7 @@ public sealed class ConversationVoiceTests : IDisposable
 
     public ConversationVoiceTests()
     {
-        InformationManager.DisplayMessageInternal += OnMessage;
+        GameLog.Shown += OnMessage;
         _conversation.Offer(_conversation.Item("Есть работа?"), _conversation.Item("Присягаю.", false, "Мал клан."), _conversation.Item("Прощай."));
         var talk = new PushToTalk(
             _key,
@@ -37,12 +37,12 @@ public sealed class ConversationVoiceTests : IDisposable
                 return _microphones[_microphones.Count - 1];
             },
             GameLog.Show);
-        _voice = new ConversationVoice(talk, Interpret, SpokenTalk.WithTalkKey(new ConversationLord(), new FakeModels().Interpreter, GameLog.Show, new TalkJournal(_ => { }, () => default)));
+        _voice = new ConversationVoice(talk, Interpret, SpokenTalk.WithTalkKey(new ConversationLord(), new FakeModels().Interpreter, GameLog.Show, new TalkJournal(_ => { }, () => default)), new SpokenPages(new FakeModels().Interpreter, null, new TalkJournal(_ => { }, () => default)));
     }
 
     public void Dispose()
     {
-        InformationManager.DisplayMessageInternal -= OnMessage;
+        GameLog.Shown -= OnMessage;
         _conversation.Dispose();
     }
 
@@ -70,7 +70,7 @@ public sealed class ConversationVoiceTests : IDisposable
         Understand(1);
 
         _conversation.Clicked.Should().BeEmpty();
-        _messages.Should().Contain("Voice Orders: \"Присягаю.\" is unavailable: Мал клан.");
+        _messages.Should().Contain("\"Присягаю.\" is unavailable: Мал клан.");
     }
 
     [Fact]
@@ -117,7 +117,6 @@ public sealed class ConversationVoiceTests : IDisposable
 
     [Theory]
     [InlineData("barter")]
-    [InlineData("no answers")]
     [InlineData("covered")]
     public void Speech_is_not_sent_when_there_is_nothing_to_answer(string reason)
     {
@@ -125,9 +124,6 @@ public sealed class ConversationVoiceTests : IDisposable
         {
             case "barter":
                 _conversation.ShowOnMap(isBarterActive: true);
-                break;
-            case "no answers":
-                _conversation.Offer();
                 break;
             default:
                 _conversation.CoverWithAnotherLayer();
@@ -138,7 +134,19 @@ public sealed class ConversationVoiceTests : IDisposable
         _voice.Tick();
 
         _askedAnswers.Should().BeNull();
-        _messages.Should().Contain("Voice Orders: there is nothing to answer now");
+        _messages.Should().Contain("there is nothing to answer now");
+    }
+
+    [Fact]
+    public void Speech_goes_to_the_page_when_there_are_no_answers()
+    {
+        _conversation.Offer();
+
+        Speak();
+        _voice.Tick();
+
+        _askedAnswers.Should().BeNull();
+        _messages.Should().NotContain("there is nothing to answer now", "a word may turn the page");
     }
 
     [Fact]
@@ -186,7 +194,7 @@ public sealed class ConversationVoiceTests : IDisposable
             TimeSpan.FromSeconds(10)).Should().BeTrue();
     }
 
-    private void OnMessage(InformationMessage message) => _messages.Add(message.Information);
+    private void OnMessage(string message) => _messages.Add(message);
 
     private Task<Interpretation<AnswerChoice>?> Interpret(Utterance utterance, AnswerQuestion question, CancellationToken cancellation)
     {

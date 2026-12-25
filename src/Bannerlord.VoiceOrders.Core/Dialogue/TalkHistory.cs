@@ -12,6 +12,8 @@ public sealed class TalkHistory
 
     public IReadOnlyList<TalkLine> Lines => _lines;
 
+    public IReadOnlyList<string> LordLines => _lines.Where(line => line.Speaker == TalkSpeaker.Lord).Select(line => line.Text).ToList();
+
     public void AddLord(string line)
     {
         if (_lines.LastOrDefault(said => said.Speaker == TalkSpeaker.Lord)?.Text != PlainText.From(line))

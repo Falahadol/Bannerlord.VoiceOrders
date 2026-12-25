@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Bannerlord.VoiceOrders.Core.Settings;
 
@@ -19,7 +21,8 @@ public sealed class TalkQuestion
         string state,
         TalkActions actions,
         string phrase,
-        MicrophoneMode microphone)
+        MicrophoneMode microphone,
+        IReadOnlyList<string>? said = null)
     {
         _brief = brief;
         _lastMeeting = lastMeeting;
@@ -29,6 +32,7 @@ public sealed class TalkQuestion
         Actions = actions;
         Phrase = phrase;
         Microphone = microphone;
+        Said = said ?? Array.Empty<string>();
     }
 
     public TalkActions Actions { get; }
@@ -36,6 +40,8 @@ public sealed class TalkQuestion
     public string Phrase { get; }
 
     public MicrophoneMode Microphone { get; }
+
+    public IReadOnlyList<string> Said { get; }
 
     public string Describe() =>
         string.Join(

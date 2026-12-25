@@ -13,11 +13,11 @@ public static class LordBrief
 
     private static readonly Dictionary<PersonalityTrait, (string Positive, string Negative)> TraitNames = new()
     {
-        [PersonalityTrait.Mercy] = ("милосердие", "жестокость"),
-        [PersonalityTrait.Valor] = ("храбрость", "осторожность"),
-        [PersonalityTrait.Honor] = ("честность", "бесчестность"),
-        [PersonalityTrait.Generosity] = ("щедрость", "скупость"),
-        [PersonalityTrait.Calculating] = ("расчётливость", "порывистость")
+        [PersonalityTrait.Mercy] = ("жалеешь людей", "людей не жалеешь, шутишь зло"),
+        [PersonalityTrait.Valor] = ("не робеешь", "осторожничаешь"),
+        [PersonalityTrait.Honor] = ("говоришь прямо", "хитришь и недоговариваешь"),
+        [PersonalityTrait.Generosity] = ("не жадничаешь", "жалеешь каждую монету"),
+        [PersonalityTrait.Calculating] = ("всё взвешиваешь", "вспыльчив и нетерпелив")
     };
 
     private static readonly (int Least, string Name)[] Relations =
@@ -38,7 +38,7 @@ public static class LordBrief
             Line("Твоя забота сейчас", lord.Trouble),
             Line("Твой отряд", lord.Party),
             Line("Хозяин твоего каравана", lord.CaravanOwner),
-            Line("Характер", DescribePersonality(lord.Personality)),
+            Line("Твой нрав", DescribePersonality(lord.Personality)),
             lord.IsRealmLeader ? "" : Line("Твой правитель", lord.RealmLeader),
             Line("Земли твоего клана", List(lord.ClanLands)),
             Line("Твоя семья", List(lord.Family)),
@@ -89,7 +89,7 @@ public static class LordBrief
         ", ",
         personality
             .Where(trait => trait.Value != 0)
-            .Select(trait => (trait.Value > 0 ? TraitNames[trait.Key].Positive : TraitNames[trait.Key].Negative) + (Math.Abs(trait.Value) >= StrongTrait ? " (сильно)" : "")));
+            .Select(trait => (trait.Value > 0 ? TraitNames[trait.Key].Positive : TraitNames[trait.Key].Negative) + (Math.Abs(trait.Value) >= StrongTrait ? " (очень)" : "")));
 
     private static string DescribePlace(LordFacts lord) => Join(
         lord.InSettlement is null ? "в поле" : $"в поселении {lord.InSettlement}",

@@ -18,5 +18,7 @@
     <Compile Include="..\Bannerlord.VoiceOrders.Core.Tests\FakeTalkKey.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeMicrophone.cs;..\Bannerlord.VoiceOrders.Core.Tests\StubServer.cs;..\Bannerlord.VoiceOrders.Core.Tests\Eventually.cs;..\Bannerlord.VoiceOrders.Core.Tests\FakeModels.cs;..\Bannerlord.VoiceOrders.Core.Tests\Sound.cs" LinkBase="Shared" />
     <None Include="..\..\module\GUI\**\*" LinkBase="GUI" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(GameFolder)\Modules\Native\GUI\NativeSpriteData.xml" LinkBase="GUI" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(GameFolder)\GUI\GauntletUI\Fonts\**\*.*fnt;$(GameFolder)\Modules\Native\GUI\Fonts\*.xml" LinkBase="GUI\Fonts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(GameFolder)\Modules\Native\GUI\Brushes\*.xml" LinkBase="GUI\Brushes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

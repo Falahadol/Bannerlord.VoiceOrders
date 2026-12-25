@@ -28,6 +28,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
 
     private static readonly TimeSpan InterpretationTimeout = TimeSpan.FromSeconds(20);
 
+    private readonly NoticePanel _notices = new();
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false });
     private readonly JournalFile _notDoneFile = new(() => FindPath(NotDoneFileName), MaxJournalBytes, GameLog.Show);
     private readonly JournalFile _journalFile = new(() => FindPath(JournalFileName), MaxJournalBytes, GameLog.Show);
@@ -43,6 +44,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     protected override void OnSubModuleLoad()
     {
         base.OnSubModuleLoad();
+        GameLog.Shown += _notices.Add;
 
         try
         {
@@ -65,7 +67,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
                 var microphone = new MicrophoneSwitch(new HandsFreeListening(OpenMicrophone, GameLog.Show, _interpreter.StartTranscribing));
                 _microphoneControl = new MicrophoneControl(microphone, key, IsTyping, new MicrophoneIcon());
                 var keyword = new Keyword(settings.Keyword);
-                _voice = new HandsFreeVoice(microphone, _interpreter, keyword, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, GameLog.Show, talks));
+                _voice = new HandsFreeVoice(microphone, _interpreter, keyword, SpokenTalk.HandsFree(new ConversationLord(), _interpreter, keyword, GameLog.Show, talks), new SpokenPages(_interpreter, keyword, talks), () => CharacterVoice.IsPlaying);
             }
             else
             {
@@ -103,6 +105,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         if (_isMenuShown)
         {
             _servers?.Tick();
+            _notices.Tick();
         }
 
         _conversationWarmUp?.Tick();
@@ -138,7 +141,8 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         new(
             CreatePushToTalk(key),
             async (utterance, question, cancellation) => await interpreter.InterpretAnswerAsync(utterance, question, cancellation),
-            SpokenTalk.WithTalkKey(new ConversationLord(), interpreter, GameLog.Show, talks));
+            SpokenTalk.WithTalkKey(new ConversationLord(), interpreter, GameLog.Show, talks),
+            new SpokenPages(interpreter, null, talks));
 
     private static PushToTalk CreatePushToTalk(ITalkKey key) => new(key, OpenMicrophone, GameLog.Show);
 

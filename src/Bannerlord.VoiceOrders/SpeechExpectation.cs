@@ -11,7 +11,10 @@ internal static class SpeechExpectation
         {
             if (Conversation.IsInProgress)
             {
-                return ConversationMenu.IsShownOn(Conversation.FocusedScreen) ? ExpectedSpeech.Answer : ExpectedSpeech.Nothing;
+                var screen = Conversation.FocusedScreen;
+                return ConversationMenu.IsShownOn(screen) ? ExpectedSpeech.Answer
+                    : ConversationPage.IsShownOn(screen) ? ExpectedSpeech.Continuation
+                    : ExpectedSpeech.Nothing;
             }
 
             return !IsGamePaused && Mission.Current?.GetMissionBehavior<VoiceOrdersMissionBehavior>() is { CanPlayerGiveOrders: true }

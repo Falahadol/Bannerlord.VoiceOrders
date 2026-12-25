@@ -11,15 +11,19 @@ internal sealed class ConversationVoice : IVoice
     private readonly PushToTalk _talk;
     private readonly SpokenAnswer _answer;
     private readonly SpokenTalk _lordTalk;
+    private readonly SpokenPages _pages;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private ConversationMenu? _menuInQuestion;
+    private ConversationPage? _page;
+    private TimeSpan _pressedAt;
     private TimeSpan? _addressedLordAt;
 
-    public ConversationVoice(PushToTalk talk, AnswerInterpreter interpret, SpokenTalk lordTalk)
+    public ConversationVoice(PushToTalk talk, AnswerInterpreter interpret, SpokenTalk lordTalk, SpokenPages pages)
     {
         _talk = talk;
         _answer = new SpokenAnswer(interpret, GameLog.Show);
         _lordTalk = lordTalk;
+        _pages = pages;
     }
 
     public void Tick()
@@ -36,6 +40,7 @@ internal sealed class ConversationVoice : IVoice
         }
 
         _answer.Tick();
+        _pages.Tick();
     }
 
     public void Close()
@@ -43,6 +48,7 @@ internal sealed class ConversationVoice : IVoice
         StopListening();
         _answer.Forget();
         _lordTalk.Forget();
+        _pages.Forget();
     }
 
     private void Listen(TimeSpan now)
@@ -57,13 +63,19 @@ internal sealed class ConversationVoice : IVoice
             {
                 _answer.Hear(utterance, menu);
             }
+            else if (_page is { } page)
+            {
+                _pages.Hear(utterance, new SpeechTiming(_pressedAt, now, () => _clock.Elapsed), page);
+            }
         }
 
         if (_talk.IsKeyPressed)
         {
             _addressedLordAt = _lordTalk.CanTalk ? now : null;
             _menuInQuestion = _lordTalk.CanTalk ? null : ConversationMenu.Find(() => Conversation.FocusedScreen);
-            if (_addressedLordAt is null && _menuInQuestion is null)
+            _page = _addressedLordAt is null && _menuInQuestion is null ? ConversationPage.Find(() => Conversation.FocusedScreen) : null;
+            _pressedAt = now;
+            if (_addressedLordAt is null && _menuInQuestion is null && _page is null)
             {
                 GameLog.Show("there is nothing to answer now");
             }
@@ -74,6 +86,7 @@ internal sealed class ConversationVoice : IVoice
     {
         _menuInQuestion = null;
         _addressedLordAt = null;
+        _page = null;
         _talk.Close();
     }
 }

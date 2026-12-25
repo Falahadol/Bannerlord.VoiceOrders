@@ -97,7 +97,7 @@ public sealed class SpeechExpectationTests : IDisposable
             conversation.ShowOnMap();
         }
 
-        SpeechExpectation.Current.Should().Be(ExpectedSpeech.Nothing, "the other side is still talking");
+        SpeechExpectation.Current.Should().Be(ExpectedSpeech.Continuation, "a word may turn the page");
 
         conversation.Offer(conversation.Item("Прощай."));
         SpeechExpectation.Current.Should().Be(ExpectedSpeech.Answer);

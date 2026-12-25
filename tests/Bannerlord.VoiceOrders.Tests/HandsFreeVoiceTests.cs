@@ -30,23 +30,24 @@ public sealed class HandsFreeVoiceTests : IDisposable
     private readonly MicrophoneSwitch _switch;
     private readonly HandsFreeVoice _voice;
     private volatile FakeMicrophone? _microphone;
+    private bool _isCharacterSpeaking;
 
     public HandsFreeVoiceTests()
     {
-        InformationManager.DisplayMessageInternal += OnMessage;
+        GameLog.Shown += OnMessage;
         _battle.LetThePlayerCommand();
         _behavior = CreateBehavior();
         _battle.Mission.With("MissionBehaviors", new List<MissionBehavior> { _behavior });
         var listening = new HandsFreeListening(sink => _microphone = new FakeMicrophone(sink), GameLog.Show, _models.Interpreter.StartTranscribing);
         _switch = new MicrophoneSwitch(listening);
         var keyword = new Keyword("приказ");
-        _voice = new HandsFreeVoice(_switch, _models.Interpreter, keyword, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))));
+        _voice = new HandsFreeVoice(_switch, _models.Interpreter, keyword, SpokenTalk.HandsFree(_lord, _models.Interpreter, keyword, GameLog.Show, new TalkJournal(_log.Add, () => new DateTime(2026, 12, 24, 22, 5, 7))), new SpokenPages(_models.Interpreter, keyword, new TalkJournal(_log.Add, () => default)), () => _isCharacterSpeaking);
     }
 
     public void Dispose()
     {
         _voice.Close();
-        InformationManager.DisplayMessageInternal -= OnMessage;
+        GameLog.Shown -= OnMessage;
         Internals.SetStatic(typeof(MBCommon), "IsPaused", false);
         Internals.SetStatic(typeof(Mission), "_current", null);
     }
@@ -59,7 +60,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
         TickUntil(() => _battle.Orders.Received.Count > 0);
 
         _battle.Orders.Received.Should().ContainSingle().Which.Type.Should().Be(OrderType.Charge);
-        _messages.Should().Contain("Voice Orders: heard \"Приказ, конница, в атаку.\"");
+        _messages.Should().Contain("heard \"Приказ, конница, в атаку.\"");
         Settle();
         _journal.Should().BeEmpty("the whole order was obeyed");
         _log.Should().ContainSingle().Which.Should().StartWith("2026-12-24 22:05:07\torder\theard: Приказ, конница, в атаку.\tunderstood by: dictionary\tplan: Cavalry: Charge\tgiven to: Cavalry -> 3\tnot done: -\tspeech 0.5");
@@ -85,7 +86,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     {
         Say("Приказ.");
 
-        TickUntil(() => _messages.Contains("Voice Orders: say the order"));
+        TickUntil(() => _messages.Contains("say the order"));
         Settle();
 
         _journal.Should().BeEmpty();
@@ -108,7 +109,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
     public void Troop_named_before_a_pause_gets_the_order_said_after_it()
     {
         Say("Приказ, конница…");
-        TickUntil(() => _messages.Contains("Voice Orders: say the order"));
+        TickUntil(() => _messages.Contains("say the order"));
 
         Say("Стоять!");
         TickUntil(() => _battle.Orders.Received.Count > 0);
@@ -143,7 +144,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
             Record();
         }
 
-        int CountFailures() => _messages.Count(message => message == "Voice Orders: Whisper failed: connection refused");
+        int CountFailures() => _messages.Count(message => message == "Whisper failed: connection refused");
     }
 
     [Fact]
@@ -166,7 +167,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
 
         _battle.Orders.Received.Should().BeEmpty();
         _models.QwenRequests.Should().Be(0);
-        _messages.Should().Equal("Voice Orders: listening to Headset");
+        _messages.Should().Equal("listening to Headset");
         _journal.Should().BeEmpty("strangers talk near this microphone");
         _log.Should().BeEmpty("strangers talk near this microphone");
     }
@@ -210,7 +211,7 @@ public sealed class HandsFreeVoiceTests : IDisposable
         _models.QwenAnswer = """{"option":0}""";
         Say(talk);
 
-        TickUntil(() => _messages.Contains("Voice Orders: no answer matches"));
+        TickUntil(() => _messages.Contains("no answer matches"));
         Settle();
 
         conversation.Clicked.Should().BeEmpty();
@@ -264,10 +265,41 @@ public sealed class HandsFreeVoiceTests : IDisposable
         Settle();
 
         _lord.Menu.LordLine.Should().Be("Что вам угодно?");
-        _messages.Should().Equal("Voice Orders: listening to Headset");
+        _messages.Should().Equal("listening to Headset");
         _battle.Orders.Received.Should().BeEmpty();
         _journal.Should().BeEmpty("strangers talk near this microphone");
         _log.Should().BeEmpty("strangers talk near this microphone");
+    }
+
+    [Theory]
+    [InlineData("Спасибо.", 1)]
+    [InlineData("Вас понял, дальше.", 1)]
+    [InlineData("Поставь чайник.", 0)]
+    public void Short_word_turns_the_page_like_a_click(string phrase, int turns)
+    {
+        using var conversation = new GameConversation();
+        Say(phrase);
+
+        TickUntil(() => _models.UnusedTranscripts == 0);
+        Settle();
+
+        conversation.PagesTurned.Should().Be(turns);
+        _models.QwenRequests.Should().Be(0);
+    }
+
+    [Fact]
+    public void Voice_of_the_lord_is_not_an_answer_to_him()
+    {
+        using var conversation = OfferAnswers();
+        _lord.Partner = "лорд";
+        _isCharacterSpeaking = true;
+        Say("Это ещё одно.");
+
+        TickUntil(() => _models.UnusedTranscripts == 0);
+        Settle();
+
+        _models.QwenRequests.Should().Be(0);
+        _lord.Menu.LordLine.Should().Be("Что вам угодно?");
     }
 
     [Fact]
@@ -363,5 +395,5 @@ public sealed class HandsFreeVoiceTests : IDisposable
             },
             TimeSpan.FromSeconds(10)).Should().BeTrue(string.Join("; ", _messages));
 
-    private void OnMessage(InformationMessage message) => _messages.Add(message.Information);
+    private void OnMessage(string message) => _messages.Add(message);
 }

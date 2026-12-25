@@ -24,6 +24,7 @@ public sealed class QwenClient
     private const int NoAnswer = 0;
     private const int MaxTalkTokens = 300;
     private const int MaxTroopTokens = 80;
+    private const double LivelyTemperature = 0.8;
 
     private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
     private static readonly string PlanSchema = ReadResource("plan-schema.json");
@@ -82,16 +83,39 @@ public sealed class QwenClient
     public async Task<TalkDecision> TalkAsync(TalkQuestion question, CancellationToken cancellation)
     {
         var schema = TalkDecision.SchemaFor(question.Actions, question.Microphone);
-        var content = await AskAsync(TalkPrompts[question.Microphone], question.Describe(), "talk", schema, MaxTalkTokens, cancellation).ConfigureAwait(false);
-        return TalkDecision.Parse(content, question.Actions);
+        var decision = await DecideAsync(question.Describe(), 0).ConfigureAwait(false);
+        if (decision.Reply.Length == 0)
+        {
+            return decision;
+        }
+
+        var fresh = SaidBefore.Remove(decision.Reply, question.Said);
+        if (fresh.Length > 0)
+        {
+            return decision.WithReply(fresh);
+        }
+
+        var another = await DecideAsync($"{question.Describe()}\n\nТы уже говорил: «{decision.Reply}» Ответь совсем другими словами.", LivelyTemperature).ConfigureAwait(false);
+        if (another.Reply.Length == 0)
+        {
+            return decision;
+        }
+
+        fresh = SaidBefore.Remove(another.Reply, question.Said);
+        return fresh.Length > 0 ? another.WithReply(fresh) : another;
+
+        async Task<TalkDecision> DecideAsync(string request, double temperature) =>
+            TalkDecision.Parse(
+                await AskAsync(TalkPrompts[question.Microphone], request, "talk", schema, MaxTalkTokens, cancellation, temperature).ConfigureAwait(false),
+                question.Actions);
     }
 
-    private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation)
+    private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation, double temperature = 0)
     {
         var request = new JObject
         {
             ["messages"] = new JArray(Message("system", instructions), Message("user", question)),
-            ["temperature"] = 0,
+            ["temperature"] = temperature,
             ["max_tokens"] = maxTokens,
             ["chat_template_kwargs"] = new JObject { ["enable_thinking"] = false },
             ["response_format"] = new JObject

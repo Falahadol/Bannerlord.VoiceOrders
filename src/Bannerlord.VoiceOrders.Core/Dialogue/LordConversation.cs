@@ -39,11 +39,23 @@ public sealed class LordConversation
 
     public void AddOutcome(string outcome) => _history.AddOutcome(outcome);
 
-    public void Say(string phrase, ITalkMenu menu, LordFacts facts, LordState state, TalkRecord? record = null)
+    public void Say(string phrase, ITalkMenu menu, LordFacts facts, LordState state, TalkRecord? record = null, bool mayBeEcho = false)
     {
-        var unanswered = StopThinking();
+        if (menu.IsOpen && !_talk.IsWaitingForAgreement && TalkWords.IsThanks(phrase) && TalkExits.FindWayBack(menu.Visible) is null)
+        {
+            record?.Invoke(phrase, "nothing to answer", null);
+            return;
+        }
+
         var named = FindNamed(menu.Visible, phrase);
         var isAgreement = _talk.IsWaitingForAgreement && (Confirmation.IsYes(phrase) || Confirmation.IsNo(phrase));
+        if (mayBeEcho && named is null && !isAgreement)
+        {
+            record?.Invoke("", "ignored, the character was speaking", null);
+            return;
+        }
+
+        var unanswered = StopThinking();
         if (!HearsOthers || named is not null || isAgreement)
         {
             ReportHeard(phrase);
@@ -110,7 +122,9 @@ public sealed class LordConversation
         }
 
         var words = SpokenText.Normalize(phrase);
-        return visible.FirstOrDefault(option => words.Length > 0 && SpokenText.Normalize(option.Answer.Text) == words);
+        return visible.FirstOrDefault(option => words.Length > 0 && SpokenText.Normalize(option.Answer.Text) == words)
+            ?? ReadAloud.Find(visible, phrase)
+            ?? (TalkWords.IsThanks(phrase) || TalkWords.IsReturn(phrase) ? TalkExits.FindWayBack(visible) : null);
     }
 
     private static string Describe(TalkOption option) => option.Answer.IsAvailable ? $"chose \"{option.Answer.Text}\"" : $"\"{option.Answer.Text}\" is unavailable";
@@ -135,7 +149,8 @@ public sealed class LordConversation
             LordBrief.Describe(state),
             new TalkActions(menu.Options),
             phrase,
-            _microphone);
+            _microphone,
+            _history.LordLines);
         if (!HearsOthers)
         {
             _history.AddPlayer(phrase);

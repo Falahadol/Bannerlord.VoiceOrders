@@ -5,6 +5,9 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 
 public sealed class TalkActions
 {
+    private const string Farewell = " (игрок прощается и уходит)";
+    private const string Door = " (игрок просит о разговоре, но не говорит о чём)";
+
     private readonly IReadOnlyList<TalkOption> _unavailable;
 
     public TalkActions(IReadOnlyList<TalkOption> options)
@@ -18,7 +21,7 @@ public sealed class TalkActions
     public string Describe()
     {
         var lines = new List<string> { "Действия:" };
-        lines.AddRange(Available.Select((option, index) => $"{index + 1}. {option.Answer.Text}"));
+        lines.AddRange(Available.Select((option, index) => $"{index + 1}. {option.Answer.Text}{Explain(option)}"));
         if (_unavailable.Count > 0)
         {
             lines.Add("Сейчас нельзя:");
@@ -27,4 +30,7 @@ public sealed class TalkActions
 
         return string.Join("\n", lines);
     }
+
+    private static string Explain(TalkOption option) =>
+        TalkExits.IsFarewell(option) ? Farewell : option.Id == DiscussionDoor.PeacefulDoor ? Door : "";
 }

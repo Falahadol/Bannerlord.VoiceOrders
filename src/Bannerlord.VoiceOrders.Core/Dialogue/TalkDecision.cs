@@ -8,6 +8,8 @@ namespace Bannerlord.VoiceOrders.Core.Dialogue;
 public sealed class TalkDecision
 {
     private const string ToLordField = "toLord";
+    private const string KindField = "kind";
+    private const string Request = "request";
     private const string AsksField = "asks";
     private const string ActionField = "action";
     private const string ReplyField = "reply";
@@ -16,7 +18,8 @@ public sealed class TalkDecision
     private const int GreatestMood = 2;
     private const int MaxAsksLength = 200;
     private const int MinReplyLength = 2;
-    private const int MaxReplyLength = 300;
+    private const int MaxReplyLength = 200;
+    private const int ComfortableReplyLength = 140;
 
     private static readonly TalkDecision ToSomeoneElse = new(false, null, "", 0);
 
@@ -36,6 +39,8 @@ public sealed class TalkDecision
 
     public int Mood { get; }
 
+    public TalkDecision WithReply(string reply) => new(IsToLord, Action, reply, Mood);
+
     public static JObject SchemaFor(TalkActions actions, MicrophoneMode microphone)
     {
         var hearsOthers = microphone == MicrophoneMode.Keyword;
@@ -45,10 +50,11 @@ public sealed class TalkDecision
             shapes.Add(Shape(ToLord(false)));
         }
 
-        shapes.Add(Turn(hearsOthers, Text(0, MaxAsksLength), OneOf(NoAction, NoAction), Text(MinReplyLength, MaxReplyLength)));
+        shapes.Add(Turn(hearsOthers, new[] { "question", "talk" }, Text(0, 0), OneOf(NoAction, NoAction), Text(MinReplyLength, MaxReplyLength)));
+        shapes.Add(Turn(hearsOthers, new[] { Request }, Text(1, MaxAsksLength), OneOf(NoAction, NoAction), Text(MinReplyLength, MaxReplyLength)));
         if (actions.Available.Count > 0)
         {
-            shapes.Add(Turn(hearsOthers, Text(1, MaxAsksLength), OneOf(NoAction + 1, actions.Available.Count), Text(0, 0)));
+            shapes.Add(Turn(hearsOthers, new[] { Request }, Text(1, MaxAsksLength), OneOf(NoAction + 1, actions.Available.Count), Text(0, 0)));
         }
 
         return new JObject { ["anyOf"] = shapes };
@@ -64,7 +70,7 @@ public sealed class TalkDecision
 
         var asks = PlainText.From(ReadText(answer, AsksField));
         var action = ReadNumber(answer, ActionField, NoAction, actions.Available.Count);
-        var reply = PlainText.Shorten(PlainText.From(ReadText(answer, ReplyField)), MaxReplyLength);
+        var reply = PlainText.KeepWholeSentences(PlainText.From(ReadText(answer, ReplyField)), ComfortableReplyLength);
         var mood = ReadNumber(answer, MoodField, -GreatestMood, GreatestMood);
 
         if (action == NoAction)
@@ -77,9 +83,9 @@ public sealed class TalkDecision
             : throw Unusable(json, "acts without the player's request");
     }
 
-    private static JObject Turn(bool hearsOthers, JObject asks, JObject action, JObject reply)
+    private static JObject Turn(bool hearsOthers, string[] kinds, JObject asks, JObject action, JObject reply)
     {
-        var fields = new[] { new JProperty(AsksField, asks), new JProperty(ActionField, action), new JProperty(ReplyField, reply), new JProperty(MoodField, OneOf(-GreatestMood, GreatestMood)) };
+        var fields = new[] { new JProperty(KindField, new JObject { ["type"] = "string", ["enum"] = new JArray(kinds) }), new JProperty(AsksField, asks), new JProperty(ActionField, action), new JProperty(ReplyField, reply), new JProperty(MoodField, OneOf(-GreatestMood, GreatestMood)) };
         return Shape(hearsOthers ? fields.Prepend(ToLord(true)).ToArray() : fields);
     }
 

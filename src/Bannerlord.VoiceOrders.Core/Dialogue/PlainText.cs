@@ -1,3 +1,4 @@
+using System;
 using System.Text.RegularExpressions;
 
 namespace Bannerlord.VoiceOrders.Core.Dialogue;
@@ -11,6 +12,13 @@ public static class PlainText
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.CultureInvariant);
 
     public static string From(string text) => Whitespace.Replace(Markup.Replace(text, ""), " ").Trim();
+
+    public static string KeepWholeSentences(string text, int maxLength)
+    {
+        var start = text.Substring(0, Math.Min(text.Length, maxLength));
+        var sentenceEnd = start.LastIndexOfAny(SentenceEnds);
+        return sentenceEnd > 0 ? start.Substring(0, sentenceEnd + 1) : Shorten(text, maxLength);
+    }
 
     public static string Shorten(string text, int maxLength)
     {

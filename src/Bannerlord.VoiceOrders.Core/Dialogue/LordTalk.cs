@@ -20,6 +20,13 @@ public sealed class LordTalk
 
     public void Follow(TalkDecision decision, ITalkMenu menu)
     {
+        if (_question is { } asked && menu.IsOpen && decision.Action == asked.Option)
+        {
+            Forget();
+            Choose(asked.Option, menu);
+            return;
+        }
+
         CancelQuestion();
         Forget();
         if (!menu.IsOpen)
