@@ -7,6 +7,7 @@ namespace Bannerlord.VoiceOrders.Core.Tests;
 
 internal sealed class FakeSiege : ISiege
 {
+    private ISiegeObject? _innerGate;
     private readonly FakeBattlefield _field;
 
     public FakeSiege(FakeBattlefield field) => _field = field;
@@ -28,7 +29,11 @@ internal sealed class FakeSiege : ISiege
 
     public IReadOnlyList<ITroop> Helpers => _field.Own.Where(troop => troop.UnitCount > 0).ToList();
 
-    public ISiegeObject? ClosedInnerGate { get; set; }
+    public ISiegeObject? ClosedInnerGate
+    {
+        get => _innerGate is { State: SiegeObjectState.Closed } ? _innerGate : null;
+        set => _innerGate = value;
+    }
 
     public List<ITroop> Inside { get; } = new();
 

@@ -495,6 +495,24 @@ internal sealed class GroupRun
             _restToDestroy.Remove(next);
             Give(OrderKind.Destroy, troops, next);
         }
+        else if (work.IsBreakingTheGate && !IsNextStepDue && _field.Siege?.ClosedInnerGate is { } innerGate)
+        {
+            GoOnToTheInnerGate(troops, innerGate);
+        }
+    }
+
+    private bool IsNextStepDue => _nextStep < _plan.Steps.Count && _plan.Steps[_nextStep].WaitFor is null or { Event: WaitEvent.Arrived, Formation: null };
+
+    private void GoOnToTheInnerGate(IReadOnlyList<ITroop> troops, ISiegeObject innerGate)
+    {
+        if (IsEveryoneCalled)
+        {
+            Give(OrderKind.Destroy, troops, innerGate);
+        }
+        else
+        {
+            BreakThrough(innerGate, troops, false);
+        }
     }
 
     private void StartMarchToPoint(GroundPoint point, float now)

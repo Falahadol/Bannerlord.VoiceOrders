@@ -1469,6 +1469,82 @@ public sealed class SiegeOrdersTests
 
     private const string Charge = """{"order":"Charge"}""";
 
+    [Fact]
+    public void Troop_that_broke_the_outer_gate_goes_on_to_the_inner_one()
+    {
+        var (outer, inner) = AddClosedGates();
+        Start("Infantry", Step("Destroy", "Gate"));
+        Wait(5);
+
+        BreakOuterGate(outer, inner);
+
+        VerifyOrder(1, OrderKind.Destroy, _infantry);
+        _field.Orders.Select(order => order.Object).Should().Equal(outer, inner);
+
+        inner.State = SiegeObjectState.Destroyed;
+        Wait(20);
+        _field.Orders.Should().HaveCount(2, "both gates are broken");
+    }
+
+    [Theory]
+    [InlineData("Infantry\",\"Ranged", true)]
+    [InlineData("All", false)]
+    public void Shooters_break_the_inner_gate_only_when_everybody_was_called(string called, bool doArchersShoot)
+    {
+        _archers.MissileRange = 150;
+        var (outer, inner) = AddClosedGates();
+        Start(called, Step("Destroy", "Gate"));
+
+        BreakOuterGate(outer, inner);
+
+        var orders = _field.Orders.Skip(1).ToList();
+        orders[0].Object.Should().BeSameAs(inner);
+        orders[0].Troops.Contains(_archers).Should().Be(!doArchersShoot);
+        orders.Should().HaveCount(doArchersShoot ? 2 : 1);
+    }
+
+    [Fact]
+    public void Attack_ordered_after_the_gate_begins_when_both_gates_are_broken()
+    {
+        var (outer, inner) = AddClosedGates();
+        Start("Infantry", Step("Destroy", "Gate"), Charge);
+
+        BreakOuterGate(outer, inner);
+        _field.Orders.Last().Object.Should().BeSameAs(inner);
+        _field.Orders.Should().HaveCount(2);
+
+        inner.State = SiegeObjectState.Destroyed;
+        Wait(5);
+        VerifyOrder(2, OrderKind.Charge, _infantry);
+    }
+
+    [Fact]
+    public void Way_back_ordered_after_the_gate_is_not_put_off_by_the_inner_one()
+    {
+        var (outer, inner) = AddClosedGates();
+        Start("Infantry", Step("Destroy", "Gate"), """{"order":"FallBack"}""");
+
+        BreakOuterGate(outer, inner);
+
+        _field.Orders.Select(order => order.Object).Should().NotContain(inner, "the player has said what to do after the gate");
+    }
+
+    private (FakeSiegeObject Outer, FakeSiegeObject Inner) AddClosedGates()
+    {
+        var outer = _siege.Add(SiegeObjectKind.Gate, y: 100, isOurs: false);
+        outer.State = SiegeObjectState.Closed;
+        var inner = _siege.Add(SiegeObjectKind.Gate, y: 110, isOurs: false);
+        inner.State = SiegeObjectState.Closed;
+        return (outer, inner);
+    }
+
+    private void BreakOuterGate(FakeSiegeObject outer, FakeSiegeObject inner)
+    {
+        outer.State = SiegeObjectState.Destroyed;
+        _siege.ClosedInnerGate = inner;
+        Wait(1);
+    }
+
     private FakeSiegeObject AddInnerGate()
     {
         _siege.Add(SiegeObjectKind.Gate, isOurs: false).State = SiegeObjectState.Destroyed;
