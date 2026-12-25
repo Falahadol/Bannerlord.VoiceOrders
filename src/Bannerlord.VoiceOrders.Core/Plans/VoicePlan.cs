@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Linq;
 
 namespace Bannerlord.VoiceOrders.Core.Plans;
 
@@ -20,10 +21,13 @@ public sealed class VoicePlan
 
     public static VoicePlan Parse(string json, string phrase = "")
     {
-        var plan = JsonConvert.DeserializeObject<VoicePlan>(json, SerializerSettings) ?? throw new JsonSerializationException("The plan is empty.");
+        var plan = Read(JToken.Parse(json)) ?? throw new JsonSerializationException("The plan is empty.");
         SpokenRetreat.ReadAsFallBack(plan.Groups, phrase);
         return plan;
     }
+
+    private static VoicePlan? Read(JToken answer) =>
+        (answer is JArray shortAnswer ? ShortAnswer.Expand(shortAnswer) : answer).ToObject<VoicePlan>(JsonSerializer.Create(SerializerSettings));
 
     internal static VoicePlan Of(IReadOnlyList<FormationKind> formations, OrderKind order, string said) =>
         Of(GroupPlan.Of(formations, PlanStep.Of(order, said)));
