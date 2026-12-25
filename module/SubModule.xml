@@ -8,7 +8,7 @@
   <ModuleType value="Community" />
   <DependedModules>
     <DependedModule Id="Native" DependentVersion="v1.5.7" Optional="false" />
-    <DependedModule Id="RBM" Optional="true" />
+    <DependedModule Id="RBM" DependentVersion="v4.8.6" Optional="true" />
   </DependedModules>
   <SubModules>
     <SubModule>
