@@ -46,6 +46,11 @@ internal static class NumberWords
 
     public static string PluralGenitive(int number) => number == Third ? "третьих" : OrdinalStems[number - 1] + "ых";
 
+    public static string OrdinalInAnyForm(int number) =>
+        number == Third
+            ? "трет(?:ий|ь(?:я|е|ю|и|ей|его|ему|ем|их|им|ими))"
+            : $"{OrdinalStems[number - 1]}(?:ый|ой|ая|ое|ую|ые|ого|ому|ом|ых|ым|ыми)";
+
     public static string Cardinal(int number) => Cardinals[number - 1];
 
     public static string DropEndings(string text) => DigitsWithEnding.Replace(text, "$1");

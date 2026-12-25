@@ -28,13 +28,17 @@ public sealed class InventedDetailsTests
             using var reader = new StreamReader(assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(name => name.EndsWith("system-prompt.txt")))!);
             var lines = reader.ReadToEnd().Split('\n').Select(line => line.Trim()).ToList();
             return lines
-                .Zip(lines.Skip(1), (phrase, answer) => new object[] { phrase, answer })
+                .Zip(lines.Skip(1), (phrase, answer) => (phrase, answer))
+                .Select((example, index) => new object[] { example.phrase, example.answer, ReportBefore(example.phrase, lines.Take(index)) })
                 .Where(example => (string)example[1] is var answer && answer.StartsWith("[{") && !answer.Contains("\"do\":[]"))
                 .ToList();
         }
     }
 
-    public static IEnumerable<object[]> ExpectedPlans => PhraseSets.Orders.Select(plan => new object[] { plan.Phrase, plan.Answer });
+    public static IEnumerable<object[]> ExpectedPlans => PhraseSets.Orders.Select(plan => new object[] { plan.Phrase, plan.Answer, "" });
+
+    private static string ReportBefore(string phrase, IEnumerable<string> lines) =>
+        phrase.StartsWith("Приказ:") ? string.Join("\n", lines.Reverse().TakeWhile(line => line != "Отряды:")) : "";
 
     [Theory]
     [InlineData("Пехота, бегом к холму", 70)]
@@ -147,8 +151,25 @@ public sealed class InventedDetailsTests
     [Theory]
     [MemberData(nameof(ExamplesForTheModel))]
     [MemberData(nameof(ExpectedPlans))]
-    public async Task Right_answers_stay_as_they_are(string phrase, string answer) =>
+    public async Task Right_answers_stay_as_they_are(string phrase, string answer, string report)
+    {
+        PlaceTroopsOf(report);
+
         WithoutReplacements((await Read(phrase, answer)).Describe()).Should().Be(VoicePlan.Parse(answer).Describe());
+    }
+
+    private void PlaceTroopsOf(string report) =>
+        _field.Own.AddRange(
+            from Match line in Regex.Matches(report, @"^(\d) — ([^,]+), \d+ чел\.", RegexOptions.Multiline)
+            select new FakeTroop(KindsInReport[line.Groups[2].Value], 0, 0) { Number = int.Parse(line.Groups[1].Value) });
+
+    private static readonly IReadOnlyDictionary<string, FormationKind> KindsInReport = new Dictionary<string, FormationKind>
+    {
+        ["пехота"] = FormationKind.Infantry,
+        ["лучники"] = FormationKind.Ranged,
+        ["конница"] = FormationKind.Cavalry,
+        ["конные лучники"] = FormationKind.HorseArcher
+    };
 
     private static string WithoutReplacements(string description) => Regex.Replace(description, @" or Group\d", "");
 

@@ -134,6 +134,7 @@ public sealed class SpeechInterpreter
         var choices = new List<Interpretation<IReadOnlyList<FormationKind>>>();
         foreach (var group in plan.Groups)
         {
+            InventedNumbers.ReplaceWithKind(group, report);
             if (TroopQuestion.About(group, report) is not { } question)
             {
                 continue;

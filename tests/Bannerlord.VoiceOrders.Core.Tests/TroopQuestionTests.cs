@@ -77,6 +77,90 @@ public sealed class TroopQuestionTests
         order.TroopChoices.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("стрелки слева", "Ranged2", "it means the second archers, not the second troop")]
+    [InlineData("стрелки слева", "Ranged4", "there are only two such troops")]
+    [InlineData("отряд лучников слева", "Group1", "the first troop is infantry")]
+    [InlineData("стрелки слева", "Group7", "there is no such troop")]
+    public async Task Invented_number_is_asked_about(string to, string who, string because)
+    {
+        _models.QwenSays(Orders(Group(to, who)), Chosen("Group2"));
+
+        var order = await Interpret(Phrase);
+
+        order.Meaning!.Describe().Should().Be("Group2: HoldFire", because);
+        _models.QwenRequests.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("Ranged2")]
+    [InlineData("Ranged4")]
+    [InlineData("Group1")]
+    public async Task Invented_number_is_dropped_even_when_no_troop_is_chosen(string who)
+    {
+        _models.QwenSays(Orders(Group("стрелки слева", who)), Chosen("Ranged"));
+        (await Interpret(Phrase)).Meaning!.Describe().Should().Be("Ranged: HoldFire");
+
+        _models.QwenSays(Orders(Group("стрелки слева", who)));
+        (await Interpret(Phrase)).Meaning!.Describe().Should().Be("Ranged: HoldFire", "the server has failed");
+
+        _models.QwenSays(Orders(Group("стрелки слева", who)));
+        _models.QwenHangs();
+        (await Interpret(Phrase)).Meaning!.Describe().Should().Be("Ranged: HoldFire", "the server is late");
+    }
+
+    [Theory]
+    [InlineData("пехота слева", "Infantry3", "Infantry", "there is only one such troop")]
+    [InlineData("пехота слева", "Group2", "Infantry", "there is only one such troop")]
+    [InlineData("лучники", "Ranged1", "Ranged", "the kind alone means all of them")]
+    [InlineData("конница слева", "Group2", "Cavalry", "archers must not obey instead")]
+    public async Task Invented_number_is_dropped_without_a_question(string to, string who, string expected, string because)
+    {
+        _models.QwenSays(Orders(Group(to, who)));
+
+        (await Interpret(Phrase)).Meaning!.Describe().Should().Be($"{expected}: HoldFire", because);
+        _models.QwenRequests.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("вторые лучники слева", "Ranged2")]
+    [InlineData("лучники из второго отряда", "Ranged2")]
+    [InlineData("лучники номер два", "Ranged2")]
+    [InlineData("2-я группа лучников слева", "Ranged2")]
+    [InlineData("пехота из третьей группы", "Group4")]
+    [InlineData("лучники справа", "Group4")]
+    [InlineData("те, кто справа", "Group4")]
+    [InlineData("пехота и лучники справа", "Group4")]
+    [InlineData("", "Ranged2")]
+    public async Task Number_that_may_be_right_is_kept(string to, string who)
+    {
+        _models.QwenSays(Orders(Group(to, who)));
+
+        (await Interpret(Phrase)).Meaning!.Describe().Should().Be($"{who}: HoldFire");
+        _models.QwenRequests.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("первые лучники", "Ranged1", "вторые", "Ranged", "Ranged1: HoldFire; Ranged2 or Group2: HoldFire")]
+    [InlineData("первая группа", "Group1", "вторая", "Ranged2", "Group1: HoldFire; Group2: HoldFire")]
+    public async Task Number_that_follows_from_the_words_before_is_kept(string first, string firstWho, string second, string secondWho, string expected)
+    {
+        _models.QwenSays(Orders(Group(first, firstWho), Group(second, secondWho)));
+
+        (await Interpret(Phrase)).Meaning!.Describe().Should().Be(expected);
+        _models.QwenRequests.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Horse_archers_are_not_taken_for_archers()
+    {
+        Add(FormationKind.HorseArcher, 5, -80);
+        Add(FormationKind.HorseArcher, 6, 80);
+        _models.QwenSays(Orders(Group("конные лучники слева", "Group2")), Chosen("Group5"));
+
+        (await Interpret(Phrase)).Meaning!.Describe().Should().Be("Group5: HoldFire");
+    }
+
     [Fact]
     public async Task Nothing_is_asked_without_a_report()
     {
