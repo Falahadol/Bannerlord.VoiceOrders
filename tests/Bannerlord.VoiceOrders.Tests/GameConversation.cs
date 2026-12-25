@@ -23,7 +23,7 @@ internal sealed class GameConversation : IDisposable
     private readonly ConversationManager _manager = Internals.CreateWithoutEngine<ConversationManager>()
         .With("IsConversationInProgress", true)
         .With("_conversationAgents", new List<IAgent>())
-        .With("CurOptions", new List<ConversationSentenceOption> { default, default });
+        .With("CurOptions", OptionsThatStopTheEngine());
     private readonly MissionConversationVM _screen = Internals.CreateWithoutEngine<MissionConversationVM>();
     private readonly MapConversationVM _map = Internals.CreateWithoutEngine<MapConversationVM>();
 
@@ -80,6 +80,18 @@ internal sealed class GameConversation : IDisposable
 
     public void ChooseWithoutMissionTick() => _screen.With("<SelectedAnOptionOrLinkThisFrame>k__BackingField", true);
 
+    public void OfferIds(params string[] ids) =>
+        _manager.With("CurOptions", ids.Select(id => new ConversationSentenceOption { Id = id }).ToList());
+
+    public void ShowReplyTo(int index)
+    {
+        _manager.LastSelectedButtonIndex = index;
+        _manager.With("CurOptions", OptionsThatStopTheEngine());
+        Offer();
+    }
+
+    public void Resume() => _manager.With("IsConversationInProgress", true);
+
     public void End() => _manager.With("IsConversationInProgress", false);
 
     public void Dispose()
@@ -87,6 +99,8 @@ internal sealed class GameConversation : IDisposable
         Internals.SetStatic(typeof(Campaign), "Current", null);
         Internals.SetStatic(typeof(ScreenManager), "FocusedLayer", null);
     }
+
+    private static List<ConversationSentenceOption> OptionsThatStopTheEngine() => new() { default, default };
 
     private static void Focus(params (string Movie, ViewModel DataSource)[] movies)
     {

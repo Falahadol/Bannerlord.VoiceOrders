@@ -30,12 +30,15 @@ public static class TalkExits
         "player_ask_for_permission_to_enter_lords_hall_2",
         "tavernkeeper_talk_to_leave",
         "tavernmaid_leave",
-        "talk_bard_player_leave"
+        "talk_bard_player_leave",
+        "vo_squad_leave"
     };
 
     private static readonly HashSet<string> WaysBack = new() { DiscussionDoor.WayBack, "lord_talk_ask_something_2_4" };
 
-    public static bool IsFarewell(TalkOption option) => Farewells.Contains(option.Id);
+    public static bool IsFarewell(TalkOption option) => IsFarewell(option.Id);
+
+    public static bool IsFarewell(string? optionId) => optionId is not null && Farewells.Contains(optionId);
 
     public static TalkOption? FindWayBack(IEnumerable<TalkOption> visible) =>
         visible.FirstOrDefault(option => WaysBack.Contains(option.Id) && option.Answer.IsAvailable);

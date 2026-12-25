@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
@@ -40,6 +41,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private IVoice? _voice;
     private MicrophoneControl? _microphoneControl;
     private ConversationWarmUp? _conversationWarmUp;
+    private FarewellPages? _farewells;
     private ModelServers? _servers;
     private StoryTeller? _storyTeller;
     private int? _directorIntervalDays;
@@ -83,6 +85,8 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
                 _voice = CreateConversationVoice(_interpreter, key, talks);
             }
 
+            var clock = Stopwatch.StartNew();
+            _farewells = new FarewellPages(() => clock.Elapsed, () => CharacterVoice.IsPlaying);
             _conversationWarmUp = new ConversationWarmUp(_interpreter.WarmUpForAnswersAsync);
         }
         catch (Exception exception) when (exception is IOException or JsonException or NotSupportedException or ArgumentException)
@@ -125,6 +129,7 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         _conversationWarmUp?.Tick();
         _microphoneControl?.Tick();
         _voice?.Tick();
+        _farewells?.Tick();
         _notDoneFile.Tick();
         _journalFile.Tick();
     }
