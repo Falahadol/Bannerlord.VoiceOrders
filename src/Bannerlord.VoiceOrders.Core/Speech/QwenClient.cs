@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bannerlord.VoiceOrders.Core.Battle;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Director;
 using Bannerlord.VoiceOrders.Core.Plans;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Newtonsoft.Json;
@@ -24,11 +25,13 @@ public sealed class QwenClient
     private const int NoAnswer = 0;
     private const int MaxTalkTokens = 300;
     private const int MaxTroopTokens = 80;
+    private const int MaxStoryTokens = 700;
 
     private static readonly string SystemPrompt = ReadResource("system-prompt.txt");
     private static readonly string PlanSchema = ReadResource("plan-schema.json");
     private static readonly string PlanSchemaWithOrders = DemandOrders(PlanSchema);
     private static readonly string AnswerPrompt = ReadResource("answer-prompt.txt");
+    private static readonly string StoryPrompt = ReadResource("story-prompt.txt");
 
     private static readonly Dictionary<MicrophoneMode, string> TalkPrompts = new()
     {
@@ -85,6 +88,9 @@ public sealed class QwenClient
         var content = await AskAsync(TalkPrompts[question.Microphone], question.Describe(), "talk", schema, MaxTalkTokens, cancellation).ConfigureAwait(false);
         return TalkDecision.Parse(content, question.Actions);
     }
+
+    public async Task<Story> TellStoryAsync(StoryQuestion question, CancellationToken cancellation) =>
+        question.Read(await AskAsync(StoryPrompt, question.Describe(), "story", question.Schema(), MaxStoryTokens, cancellation).ConfigureAwait(false));
 
     private async Task<string> AskAsync(string instructions, string question, string schemaName, JObject schema, int maxTokens, CancellationToken cancellation)
     {

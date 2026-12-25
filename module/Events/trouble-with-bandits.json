@@ -1,0 +1,50 @@
+{
+  "plot": "Знакомый жалуется, что ему житья не дают разбойники, и просит игрока помочь.",
+  "person": {
+    "rank": "Commoner",
+    "minRelation": -10,
+    "maxRelation": 100
+  },
+  "restDays": 40,
+  "answers": [
+    {
+      "meaning": "пообещать прогнать разбойников и выманить их на себя",
+      "effects": [
+        {
+          "kind": "Bandits",
+          "amount": 12
+        },
+        {
+          "kind": "Relation",
+          "amount": 5
+        },
+        {
+          "kind": "Renown",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "meaning": "дать денег на охрану",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -150
+        },
+        {
+          "kind": "Relation",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "meaning": "сказать, что это не дело игрока",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": -3
+        }
+      ]
+    }
+  ]
+}

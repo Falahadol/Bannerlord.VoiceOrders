@@ -1,0 +1,50 @@
+{
+  "plot": "Лорд зовёт игрока на пир и ждёт от него ответа.",
+  "person": {
+    "rank": "Lord",
+    "minRelation": 0,
+    "maxRelation": 100,
+    "sides": [
+      "SameRealm",
+      "Neutral"
+    ]
+  },
+  "restDays": 45,
+  "answers": [
+    {
+      "meaning": "приехать с богатыми дарами",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -350
+        },
+        {
+          "kind": "Relation",
+          "amount": 6
+        },
+        {
+          "kind": "Renown",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "meaning": "приехать без даров",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "meaning": "передать, что дела не отпускают",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": -2
+        }
+      ]
+    }
+  ]
+}

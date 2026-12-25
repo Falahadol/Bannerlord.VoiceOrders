@@ -1,0 +1,46 @@
+{
+  "plot": "Недруг устал от вражды и предлагает помириться.",
+  "person": {
+    "rank": "Any",
+    "minRelation": -100,
+    "maxRelation": -10
+  },
+  "restDays": 60,
+  "answers": [
+    {
+      "meaning": "принять мир и закрепить его подарком",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -300
+        },
+        {
+          "kind": "Relation",
+          "amount": 15
+        }
+      ]
+    },
+    {
+      "meaning": "принять мир на словах",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": 7
+        }
+      ]
+    },
+    {
+      "meaning": "отвергнуть мир",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": -5
+        },
+        {
+          "kind": "Renown",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

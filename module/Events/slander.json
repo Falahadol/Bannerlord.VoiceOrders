@@ -1,0 +1,41 @@
+{
+  "plot": "Недруг распускает об игроке дурные слухи.",
+  "person": {
+    "rank": "Any",
+    "minRelation": -100,
+    "maxRelation": -5
+  },
+  "restDays": 40,
+  "answers": [
+    {
+      "meaning": "заплатить певцам, чтобы они рассказывали о подвигах игрока",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -200
+        },
+        {
+          "kind": "Renown",
+          "amount": 6
+        }
+      ]
+    },
+    {
+      "meaning": "ответить публичной насмешкой",
+      "effects": [
+        {
+          "kind": "Renown",
+          "amount": 3
+        },
+        {
+          "kind": "Relation",
+          "amount": -5
+        }
+      ]
+    },
+    {
+      "meaning": "не обращать внимания",
+      "effects": []
+    }
+  ]
+}

@@ -23,7 +23,7 @@ public sealed class LordMemory
         _report = report;
     }
 
-    public PastMeetings Past => _past ??= new PastMeetings(Read(), _today);
+    public PastMeetings Past => _past ??= new PastMeetings(ReadMeetings(), _today);
 
     public void Keep(IReadOnlyList<TalkLine> lines)
     {
@@ -39,7 +39,7 @@ public sealed class LordMemory
         }
     }
 
-    private IReadOnlyList<Meeting> Read()
+    public IReadOnlyList<Meeting> ReadMeetings()
     {
         try
         {

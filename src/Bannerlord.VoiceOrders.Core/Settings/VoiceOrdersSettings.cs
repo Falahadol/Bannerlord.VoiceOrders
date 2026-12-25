@@ -14,7 +14,7 @@ public sealed class VoiceOrdersSettings
     };
 
     [JsonConstructor]
-    private VoiceOrdersSettings(MicrophoneMode microphoneMode, string pushToTalkKey, string keyword, Uri whisperUrl, Uri qwenUrl, string? startServersScript)
+    private VoiceOrdersSettings(MicrophoneMode microphoneMode, string pushToTalkKey, string keyword, Uri whisperUrl, Uri qwenUrl, string? startServersScript, int? directorIntervalDays)
     {
         MicrophoneMode = microphoneMode;
         PushToTalkKey = pushToTalkKey;
@@ -22,6 +22,9 @@ public sealed class VoiceOrdersSettings
         WhisperUrl = whisperUrl;
         QwenUrl = qwenUrl;
         StartServersScript = startServersScript;
+        DirectorIntervalDays = directorIntervalDays is null or > 0
+            ? directorIntervalDays
+            : throw new JsonSerializationException($"directorIntervalDays has to be positive, not {directorIntervalDays}.");
     }
 
     [JsonProperty("microphoneMode")]
@@ -41,6 +44,9 @@ public sealed class VoiceOrdersSettings
 
     [JsonProperty("startServersScript", Required = Required.DisallowNull)]
     public string? StartServersScript { get; }
+
+    [JsonProperty("directorIntervalDays", Required = Required.DisallowNull)]
+    public int? DirectorIntervalDays { get; }
 
     public static VoiceOrdersSettings Parse(string json) =>
         JsonConvert.DeserializeObject<VoiceOrdersSettings>(json, SerializerSettings)

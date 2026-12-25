@@ -1,0 +1,50 @@
+{
+  "plot": "Знакомый присылает к игроку людей, которые хотят служить в его отряде.",
+  "person": {
+    "rank": "Any",
+    "minRelation": 5,
+    "maxRelation": 100,
+    "sides": [
+      "SameRealm",
+      "Neutral"
+    ]
+  },
+  "restDays": 40,
+  "answers": [
+    {
+      "meaning": "взять их и заплатить им вперёд",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -150
+        },
+        {
+          "kind": "Troops",
+          "amount": 7
+        },
+        {
+          "kind": "Relation",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "meaning": "взять тех, кто готов идти без платы",
+      "effects": [
+        {
+          "kind": "Troops",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "meaning": "отослать их домой",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": -1
+        }
+      ]
+    }
+  ]
+}

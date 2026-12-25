@@ -1,0 +1,43 @@
+{
+  "plot": "Знакомый вспомнил прошлый разговор с игроком и прислал спросить, помнит ли игрок свои слова.",
+  "person": {
+    "rank": "Any",
+    "minRelation": -30,
+    "maxRelation": 100,
+    "remembersTalk": true
+  },
+  "restDays": 20,
+  "answers": [
+    {
+      "meaning": "подтвердить сказанное и передать небольшой подарок",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -100
+        },
+        {
+          "kind": "Relation",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "meaning": "подтвердить сказанное на словах",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "meaning": "ответить, что слова ничего не значили",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": -5
+        }
+      ]
+    }
+  ]
+}

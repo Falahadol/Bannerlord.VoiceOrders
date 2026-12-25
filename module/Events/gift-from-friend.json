@@ -1,0 +1,50 @@
+{
+  "plot": "Знакомый присылает игроку подарок в знак расположения.",
+  "person": {
+    "rank": "Any",
+    "minRelation": 10,
+    "maxRelation": 100
+  },
+  "restDays": 40,
+  "answers": [
+    {
+      "meaning": "принять с благодарностью",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": 300
+        },
+        {
+          "kind": "Relation",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "meaning": "принять и отправить ответный подарок",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -200
+        },
+        {
+          "kind": "Relation",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "meaning": "вежливо вернуть подарок",
+      "effects": [
+        {
+          "kind": "Renown",
+          "amount": 3
+        },
+        {
+          "kind": "Relation",
+          "amount": -1
+        }
+      ]
+    }
+  ]
+}

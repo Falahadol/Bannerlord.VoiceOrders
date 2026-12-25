@@ -1,0 +1,46 @@
+{
+  "plot": "Знакомый попал в нужду и через гонца просит у игрока денег.",
+  "person": {
+    "rank": "Any",
+    "minRelation": -10,
+    "maxRelation": 100
+  },
+  "restDays": 40,
+  "answers": [
+    {
+      "meaning": "дать всё, что просят",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -400
+        },
+        {
+          "kind": "Relation",
+          "amount": 6
+        }
+      ]
+    },
+    {
+      "meaning": "дать немного",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -100
+        },
+        {
+          "kind": "Relation",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "meaning": "отказать",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": -3
+        }
+      ]
+    }
+  ]
+}

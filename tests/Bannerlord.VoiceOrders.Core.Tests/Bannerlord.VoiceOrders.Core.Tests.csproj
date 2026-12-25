@@ -15,5 +15,6 @@
     <None Include="..\phrases\*.json" Link="phrases\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="short-answers.ru.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\module\settings.json" Link="shipped-settings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\module\Events\*.json" Link="Events\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

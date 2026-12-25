@@ -1,0 +1,46 @@
+{
+  "plot": "Лорд предлагает замолвить слово за игрока перед другими лордами королевства.",
+  "person": {
+    "rank": "Lord",
+    "minRelation": 10,
+    "maxRelation": 100,
+    "sides": [
+      "SameRealm"
+    ]
+  },
+  "restDays": 45,
+  "answers": [
+    {
+      "meaning": "согласиться и оплатить угощение для лордов",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -300
+        },
+        {
+          "kind": "Influence",
+          "amount": 25
+        }
+      ]
+    },
+    {
+      "meaning": "согласиться без трат",
+      "effects": [
+        {
+          "kind": "Influence",
+          "amount": 8,
+          "chance": 60
+        }
+      ]
+    },
+    {
+      "meaning": "отказаться: игрок сам добьётся уважения",
+      "effects": [
+        {
+          "kind": "Renown",
+          "amount": 3
+        }
+      ]
+    }
+  ]
+}

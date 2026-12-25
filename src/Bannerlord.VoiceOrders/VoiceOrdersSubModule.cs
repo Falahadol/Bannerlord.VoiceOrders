@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using Bannerlord.VoiceOrders.Core.Audio;
 using Bannerlord.VoiceOrders.Core.Dialogue;
+using Bannerlord.VoiceOrders.Core.Director;
 using Bannerlord.VoiceOrders.Core.Journal;
 using Bannerlord.VoiceOrders.Core.Settings;
 using Bannerlord.VoiceOrders.Core.Speech;
@@ -21,6 +22,7 @@ namespace Bannerlord.VoiceOrders;
 public sealed class VoiceOrdersSubModule : MBSubModuleBase
 {
     private const string ModuleId = "Bannerlord.VoiceOrders";
+    private const string EventsFolderName = "Events";
     private const string SettingsFileName = "settings.json";
     private const string NotDoneFileName = "VoiceOrdersNotDone.txt";
     private const string JournalFileName = "VoiceOrdersLog.txt";
@@ -37,6 +39,8 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
     private MicrophoneControl? _microphoneControl;
     private ConversationWarmUp? _conversationWarmUp;
     private ModelServers? _servers;
+    private StoryTeller? _storyTeller;
+    private int? _directorIntervalDays;
     private string? _startupProblem;
     private bool _isMenuShown;
 
@@ -54,9 +58,12 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
                 _ = _servers.StartMissing();
             }
 
+            var qwen = new QwenClient(_http, settings.QwenUrl);
+            _storyTeller = qwen.TellStoryAsync;
+            _directorIntervalDays = settings.DirectorIntervalDays;
             _interpreter = new SpeechInterpreter(
                 new WhisperClient(_http, settings.WhisperUrl),
-                new QwenClient(_http, settings.QwenUrl),
+                qwen,
                 InterpretationTimeout);
             var talks = new TalkJournal(_journalFile.Write, () => DateTime.Now);
             var key = new KeyboardTalkKey(ReadTalkKey(settings));
@@ -93,7 +100,11 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         base.OnGameStart(game, gameStarterObject);
         if (gameStarterObject is CampaignGameStarter)
         {
-            LordMeetings.FollowNewCampaign();
+            var meetings = LordMeetings.FollowNewCampaign();
+            if (_directorIntervalDays is { } intervalDays && _storyTeller is { } tell)
+            {
+                FollowNewCampaign(meetings, intervalDays, tell);
+            }
         }
     }
 
@@ -132,6 +143,15 @@ public sealed class VoiceOrdersSubModule : MBSubModuleBase
         {
             mission.AddMissionBehavior(new SiegeWatchBehavior(_ => false));
         }
+    }
+
+    private void FollowNewCampaign(LordMeetings meetings, int intervalDays, StoryTeller tell)
+    {
+        var events = StoryEventFolder.Read(Path.Combine(ModuleHelper.GetModuleFullPath(ModuleId), EventsFolderName), GameLog.Show);
+        var random = new Random();
+        var director = new StoryDirector(events, new StoryPacing(intervalDays, random), tell, new CampaignStoryWorld(meetings, random), random, GameLog.Show, _journalFile.Write);
+        CampaignEvents.DailyTickEvent.AddNonSerializedListener(director, director.StartDay);
+        CampaignEvents.TickEvent.AddNonSerializedListener(director, _ => director.Tick());
     }
 
     private static ConversationVoice CreateConversationVoice(SpeechInterpreter interpreter, ITalkKey key, TalkJournal talks) =>

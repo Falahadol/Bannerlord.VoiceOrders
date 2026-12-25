@@ -1,0 +1,43 @@
+{
+  "plot": "Недруг нанял разбойников, чтобы они подстерегли игрока на дороге. Об этом рассказал перебежчик.",
+  "person": {
+    "rank": "Any",
+    "minRelation": -100,
+    "maxRelation": -15
+  },
+  "restDays": 60,
+  "answers": [
+    {
+      "meaning": "откупиться от разбойников",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -300
+        }
+      ]
+    },
+    {
+      "meaning": "идти навстречу и дать бой",
+      "effects": [
+        {
+          "kind": "Bandits",
+          "amount": 14
+        },
+        {
+          "kind": "Renown",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "meaning": "свернуть с дороги и надеяться, что они отстанут",
+      "effects": [
+        {
+          "kind": "Bandits",
+          "amount": 14,
+          "chance": 40
+        }
+      ]
+    }
+  ]
+}

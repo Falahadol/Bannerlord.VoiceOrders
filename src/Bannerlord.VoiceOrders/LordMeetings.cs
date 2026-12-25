@@ -25,7 +25,7 @@ internal sealed class LordMeetings
 
     private CampaignMeetings Meetings => _meetings ??= new CampaignMeetings(FindFolder(), GameLog.Show);
 
-    public static void FollowNewCampaign()
+    public static LordMeetings FollowNewCampaign()
     {
         var current = new LordMeetings();
         CampaignEvents.OnBarterAcceptedEvent.AddNonSerializedListener(current, current.OnBarterAccepted);
@@ -34,13 +34,16 @@ internal sealed class LordMeetings
         CampaignEvents.OnBeforeSaveEvent.AddNonSerializedListener(current, () => current.Meetings.StartSaving(CampaignTime.Now.ToDays));
         CampaignEvents.OnSaveOverEvent.AddNonSerializedListener(current, (isSuccessful, saveName) => current.Meetings.FinishSaving(isSuccessful, saveName));
         Current = current;
+        return current;
     }
 
     public LordMemory OpenMemory(Hero lord)
     {
         _outcomes.Clear();
-        return Meetings.Open(lord.StringId, CampaignTime.Now.ToDays);
+        return OpenArchive(lord.StringId);
     }
+
+    public LordMemory OpenArchive(string id) => Meetings.Open(id, CampaignTime.Now.ToDays);
 
     public string? TakeOutcome() => _outcomes.Count > 0 ? _outcomes.Dequeue() : null;
 

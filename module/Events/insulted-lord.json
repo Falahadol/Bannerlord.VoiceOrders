@@ -1,0 +1,47 @@
+{
+  "plot": "Лорд считает, что игрок задел его честь, и требует объяснений.",
+  "person": {
+    "rank": "Lord",
+    "minRelation": -100,
+    "maxRelation": 5
+  },
+  "restDays": 40,
+  "answers": [
+    {
+      "meaning": "извиниться и послать подарок",
+      "effects": [
+        {
+          "kind": "Gold",
+          "amount": -250
+        },
+        {
+          "kind": "Relation",
+          "amount": 7
+        }
+      ]
+    },
+    {
+      "meaning": "объясниться без извинений",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": 2,
+          "chance": 50
+        }
+      ]
+    },
+    {
+      "meaning": "дерзко ответить при свидетелях",
+      "effects": [
+        {
+          "kind": "Relation",
+          "amount": -6
+        },
+        {
+          "kind": "Renown",
+          "amount": 5
+        }
+      ]
+    }
+  ]
+}

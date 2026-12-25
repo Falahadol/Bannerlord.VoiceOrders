@@ -67,6 +67,18 @@ public sealed class VoiceOrdersSettingsTests
     }
 
     [Fact]
+    public void Director_works_only_with_an_interval()
+    {
+        VoiceOrdersSettings.Parse(_json.ToString()).DirectorIntervalDays.Should().BeNull("without the key there are no events");
+
+        _json["directorIntervalDays"] = 7;
+        VoiceOrdersSettings.Parse(_json.ToString()).DirectorIntervalDays.Should().Be(7);
+
+        _json["directorIntervalDays"] = 0;
+        Parsing().Should().Throw<JsonException>().WithMessage("*directorIntervalDays*");
+    }
+
+    [Fact]
     public void Reads_the_keyword_mode()
     {
         _json["microphoneMode"] = "Keyword";
